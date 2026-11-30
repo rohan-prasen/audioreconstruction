@@ -1,5 +1,5 @@
 [package]
-name = "audioreconstructor-native"
+name = "audioreconstructor_native"
 version = "1.0.0"
 edition = "2024"
 
