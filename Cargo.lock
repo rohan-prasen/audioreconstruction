@@ -99,7 +99,7 @@ dependencies = [
 
 [[package]]
 name = "audioreconstructor"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "audioreconstructor-core",
  "clap",
@@ -107,7 +107,7 @@ dependencies = [
 
 [[package]]
 name = "audioreconstructor-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "onnx",
  "onnxruntime",
@@ -115,8 +115,9 @@ dependencies = [
 
 [[package]]
 name = "audioreconstructor-native"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
+ "audioreconstructor",
  "audioreconstructor-core",
  "audioreconstructor-tui",
  "pyo3",
@@ -124,7 +125,7 @@ dependencies = [
 
 [[package]]
 name = "audioreconstructor-tui"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "audioreconstructor-core",
  "crossterm",
