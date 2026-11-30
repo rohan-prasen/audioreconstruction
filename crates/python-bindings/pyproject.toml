@@ -1,0 +1,30 @@
+[project]
+name = "audioreconstructor-native"
+version = "0.1.0"
+description = "Python bindings for the Audioreconstructor Rust workspace"
+readme = "README.md"
+authors = [
+    { name = "Rohan Prasen Kedari", email = "rohanprasenkedari@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.maturin]
+module-name = "audioreconstructor_native._core"
+python-packages = ["audioreconstructor_native"]
+python-source = "src"
+
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "src/**/*.rs" },
+    { file = "../*/Cargo.toml" },
+    { file = "../core/src/**/*.rs" },
+    { file = "../tui/src/**/*.rs" },
+    { file = "../../Cargo.toml" },
+    { file = "../../Cargo.lock" },
+]
+
+[build-system]
+requires = ["maturin>=1.0,<2.0"]
+build-backend = "maturin"

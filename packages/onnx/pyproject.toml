@@ -1,0 +1,27 @@
+[project]
+name = "audioreconstruction-onnx"
+version = "1.0.0"
+description = "The ONNX package for the audioreconstruction project which exports the model in onnx format and has the onnx inference script."
+requires-python = ">=3.12"
+dependencies = [
+    "mutagen>=1.47",
+    "numpy>=1.26",
+    "onnxruntime==1.20.1",
+    "scipy>=1.16",
+    "soundfile>=0.13.1",
+]
+
+[project.optional-dependencies]
+export = ["audioreconstruction-model", "onnx>=1.17.0"]
+
+[tool.uv.sources]
+audioreconstruction-model = { workspace = true }
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["audioreconstruction_onnx"]
+package-dir = { audioreconstruction_onnx = "." }
+include-package-data = false

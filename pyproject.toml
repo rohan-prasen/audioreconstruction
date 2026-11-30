@@ -1,46 +1,41 @@
 [project]
 name = "audioreconstruction"
-version = "1.2.1"
-description = "This is the python application that created and serves audioreconstruction"
-license = "MIT"
+version = "2.0.0.dev1"
+description = "An adversarial neural network that restores the high fidelity audio lost during lossy compression"
+license = "MIT AND GPL-2.0-or-later"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 
 authors = [
   {name = "Rohan Prasen Kedari", email = "rohanprasenkedari@gmail.com"},
 ]
 
 dependencies = [
-    "click>=8.4.0",
-    "fastapi>=0.136.1",
-    "libtorch>=1.2.0.1",
-    "mutagen>=1.47.0",
-    "pesq>=0.0.4",
-    "pytest>=9.0.3",
-    "python-dotenv>=1.2.2",
-    "python-multipart>=0.0.29",
-    "rich>=15.0.0",
-    "safetensors>=0.7.0",
-    "soundfile>=0.13.1",
-    "torch>=2.12.0",
-    "torchaudio>=2.11.0",
-    "torchcodec>=0.12.0",
-    "tqdm>=4.67.3",
-    "uvicorn>=0.47.0",
-    "packaging>=26.2",
-    "modal>=1.4.3",
-    "librosa>=0.11.0",
-    "slowapi>=0.1.9",
-    "azure-storage-blob>=12.30.2",
+    "audioreconstruction-api",
+    "audioreconstruction-backend",
+    "audioreconstruction-benchmarks",
+    "audioreconstruction-onnx[export]",
+    "audioreconstructor",
 ]
 
 [dependency-groups]
 dev = [
-    "ruff>=0.15.13",
-    "onnx>=1.17.0",
-    "onnxruntime==1.20.1",
-    "audioreconstructor>=1.2.0",
-    "redis>=8.1.0",
-    "pytest>=9.1.1",
     "pre-commit>=4.6.2",
+    "pytest>=9.1.1",
+    "ruff>=0.15.13",
 ]
+native = ["audioreconstructor-native"]
+
+[tool.uv.workspace]
+members = ["crates/python-bindings", "packages/*"]
+
+[tool.uv.sources]
+audioreconstruction-api = { workspace = true }
+audioreconstruction-backend = { workspace = true }
+audioreconstruction-benchmarks = { workspace = true }
+audioreconstruction-onnx = { workspace = true }
+audioreconstructor = { workspace = true }
+audioreconstructor-native = { workspace = true }
+
+[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib"]

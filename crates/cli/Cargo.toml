@@ -1,0 +1,8 @@
+[package]
+name = "audioreconstructor"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+audioreconstructor-core = { version = "0.1.0", path = "../core" }
+clap = { version = "4.6.10", features = ["derive"] }

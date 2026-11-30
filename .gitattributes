@@ -1,8 +1,8 @@
-model/checkpoints/best/generator.pt filter=lfs diff=lfs merge=lfs -text
-model/checkpoints/best/generator.safetensors filter=lfs diff=lfs merge=lfs -text
-model/checkpoints/best/training_state.pt filter=lfs diff=lfs merge=lfs -text
-model/checkpoints/best/discriminator.pt filter=lfs diff=lfs merge=lfs -text
-model/checkpoints/best/discriminator.safetensors filter=lfs diff=lfs merge=lfs -text
+packages/model/checkpoints/best/generator.pt filter=lfs diff=lfs merge=lfs -text
+packages/model/checkpoints/best/generator.safetensors filter=lfs diff=lfs merge=lfs -text
+packages/model/checkpoints/best/training_state.pt filter=lfs diff=lfs merge=lfs -text
+packages/model/checkpoints/best/discriminator.pt filter=lfs diff=lfs merge=lfs -text
+packages/model/checkpoints/best/discriminator.safetensors filter=lfs diff=lfs merge=lfs -text
 media/recordings/demo.gif filter=lfs diff=lfs merge=lfs -text
-onnx/exported/model.onnx filter=lfs diff=lfs merge=lfs -text
+packages/onnx/exported/model.onnx filter=lfs diff=lfs merge=lfs -text
 media/recordings/cli-demo.gif filter=lfs diff=lfs merge=lfs -text

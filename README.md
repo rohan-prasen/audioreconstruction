@@ -19,7 +19,7 @@ Try it for free in your browser or run it locally from the command line.
 
 ## Reconstruction quality
 
-The model reconstructed MP3 encodes of a lossless FLAC at three bitrates. Each reconstruction was scored against the original with [`test/eval_flac.py`](test/eval_flac.py).
+The model reconstructed MP3 encodes of a lossless FLAC at three bitrates. Each reconstruction was scored against the original with [`packages/benchmarks/eval_flac.py`](packages/benchmarks/eval_flac.py).
 
 **Results from one 30-second demo track**
 
@@ -39,7 +39,7 @@ The model reconstructed MP3 encodes of a lossless FLAC at three bitrates. Each r
 SNR changed by **−5.52 dB** across the aligned recording, with no gain adjustment. Wideband PESQ is a speech-quality metric shown here as a supplementary score on 16 kHz mono audio.
 
 > **Reproduce the FLAC comparison:** transcode any lossless FLAC to MP3, reconstruct it, then run
-> `uv run python -m test.eval_flac original.flac reconstructed.flac`.
+> `uv run python -m benchmarks.eval_flac original.flac reconstructed.flac`.
 
 ### Hear it (before / after)
 
@@ -110,7 +110,7 @@ audioreconstructor doctor                                      # diagnose enviro
 On first run, `setup` downloads the native executable, `model.onnx`, and `config.json`
 from the matching GitHub Release, verifies each against a SHA-256 manifest, and caches
 them per-version. Supports 64-bit Linux and Windows, plus macOS Apple Silicon and Intel.
-See [`onnx/cli/README.md`](onnx/cli/README.md) for execution providers and cache locations.
+See [`packages/cli/README.md`](packages/cli/README.md) for execution providers and cache locations.
 
 ## How It Works
 
@@ -138,50 +138,31 @@ Inference processes audio in `segment_length` chunks (131072 samples ≈ 3 s). T
 
 ```
 audioreconstruction/
-├── model/             # PyTorch model: definition, training, evaluation, export
-│   ├── generator.py       # 1D U-Net generator (~28M params)
-│   ├── discriminator.py   # Multi-scale discriminator (~25M params)
-│   ├── losses.py          # Spectral + adversarial + feature-matching losses
-│   ├── config.py          # ModelConfig / TrainConfig / DataConfig dataclasses
-│   ├── prepare_data.py    # FFmpeg transcoder: FLAC → MP3 @ 128/256/320k
-│   ├── dataset.py         # AudioPairDataset + train/val splits
-│   ├── train.py           # Full GAN training loop (mixed precision)
-│   ├── evaluate.py        # load_generator + chunked inference + PESQ/SNR
-│   └── export.py          # Strip discriminator → generator-only safetensors
-│
-├── backend/           # Local dev FastAPI server (imports model/ directly)
-├── server/            # Production FastAPI server → Modal.com GPU (self-contained copy of inference code)
-│   ├── app.py             # Routes, rate limiting, CORS, logging
-│   ├── batcher.py         # Dynamic batching of concurrent segment requests
-│   ├── blob_storage.py    # Azure Blob SAS minting + blob moves
-│   ├── audio_io.py        # soundfile I/O + ID3 → Vorbis metadata copy
-│   └── modal_app.py       # Modal App/image definition (T4 GPU)
-│
-├── onnx/              # Torch-free ONNX delivery path (own uv.lock)
-│   ├── export.py          # PyTorch generator → model.onnx
-│   ├── inference.py       # onnxruntime inference subprocess
-│   ├── audioreconstructor.spec  # PyInstaller → native binary
-│   └── cli/               # `audioreconstructor` PyPI package (Click + Rich TUI)
-│
-├── frontend/          # React 19 + Vite 8 + Tailwind CSS 4 single-page app
-├── test/              # Standalone audio-similarity CLIs (PESQ/SNR/LSD/SI-SDR/Mel-SSIM)
-├── docs/              # Contributing, security, code of conduct, agent routing
-├── design/            # UI design briefs and mockups
-├── openspec/          # Change proposals (planned/in-flight features)
-├── media/             # Demo GIFs, sample audio, screenshots
-│
-├── CLAUDE.md / AGENTS.md   # Agent guide (byte-identical mirrors)
-├── PRODUCT.md              # Product intent and target user
-├── DESIGN.md              # Design system (color tokens, typography)
-└── pyproject.toml         # Root Python project (uv)
+├── apps/web/              # React 19, Vite 8 and Tailwind CSS 4
+├── packages/
+│   ├── api/               # Production FastAPI app, Azure uploads and Modal image
+│   ├── backend/           # Local multipart inference server
+│   ├── benchmarks/        # PESQ, SNR, LSD, SI-SDR and Mel-SSIM evaluation
+│   ├── cli/               # Published audioreconstructor CLI (Click and Rich)
+│   ├── packages/model/             # PyTorch model, data prep, training and checkpoint export
+│   └── onnx/              # ONNX export, torch-free inference and PyInstaller spec
+├── crates/                # Rust CLI, core, TUI and PyO3 bindings
+├── docs/                  # Contributing, security and agent routing
+├── design/                # UI briefs and mockups
+├── openspec/              # Change proposals
+├── media/                 # Demo GIFs, sample audio and screenshots
+├── AGENTS.md              # Agent guide, linked from CLAUDE.md and GEMINI.md
+├── PRODUCT.md             # Product intent and target user
+├── DESIGN.md              # Design system
+└── uv.lock, pnpm-lock.yaml, Cargo.lock
 ```
 
 ### Two inference servers — why both?
 
-- **`backend/`** is a simple dev server: imports `model/` directly, one request at a time, permissive CORS. Checkpoint path from `CHECKPOINT_DIR` (default `model/checkpoints/best/`). **Not deployed.**
-- **`server/`** is the production server on Modal.com. It keeps its **own copy** of the inference-only model code (`server/model/`) because Modal packages `server/` as an isolated container image. It adds dynamic batching, rate limiting, strict CORS, structured logging, and a pre-signed-upload flow.
+- **`packages/backend/`** is a simple dev server: imports `packages/model/` directly, one request at a time, permissive CORS. Checkpoint path from `CHECKPOINT_DIR` (default `packages/model/checkpoints/best/`). **Not deployed.**
+- **`packages/api/`** is the production server on Modal.com. It keeps its **own copy** of the inference-only model code (`packages/api/model/`) because Modal packages `packages/api/` as an isolated container image. It adds dynamic batching, rate limiting, strict CORS, structured logging, and a pre-signed-upload flow.
 
-**When changing inference behavior for production, edit `server/`.**
+**When changing inference behavior for production, edit `packages/api/`.**
 
 ### Pre-signed uploads (production only)
 
@@ -197,10 +178,11 @@ Audio never passes through the GPU container. The browser uploads straight to Az
 
 ### Prerequisites
 
-- **Python 3.12** (pinned in `.python-version`; root project requires `>=3.10`)
-- **Node.js >= 20**
+- **Python 3.12** (pinned in `.python-version`; the published CLI supports Python 3.10–3.13)
+- **Node.js** (pinned in `.nvmrc`)
 - [uv](https://docs.astral.sh/uv/) — Python package manager
-- [Bun](https://bun.sh/) — JS package manager (npm also works)
+- **pnpm** (pinned in `package.json`)
+- **Git LFS** — required for checkpoint and ONNX weights
 - [FFmpeg](https://ffmpeg.org/) — required only for training-data preparation
 
 ### Setup
@@ -208,31 +190,35 @@ Audio never passes through the GPU container. The browser uploads straight to Az
 ```bash
 git clone git@github.com:rohan-prasen/audioreconstruction.git
 cd audioreconstruction
+git lfs pull
 
 # Python dependencies
-uv sync
+uv sync --locked
 
 # Frontend dependencies
-cd frontend && bun install
+pnpm install --frozen-lockfile
 ```
 
-> **Model weights** are hosted on HuggingFace — [download here](https://huggingface.co/rohanprasen-kedari/audioreconstruction/tree/main/checkpoints/best). Place `generator.safetensors` under `./model/checkpoints/best/`. (Training produces checkpoints there; inference loads the generator only.)
+> **Model weights** are hosted on HuggingFace — [download here](https://huggingface.co/rohanprasen-kedari/audioreconstruction/tree/main/checkpoints/best). Place `generator.safetensors` under `./packages/model/checkpoints/best/`. (Training produces checkpoints there; inference loads the generator only.)
 
 ### Run locally
 
 ```bash
-# Terminal 1 — local backend (loads model/ directly)
-uv run uvicorn backend.main:app --reload       # http://localhost:8000
+# Terminal 1 — API used by the web app
+uv run uvicorn api.app:app --reload       # http://localhost:8000
 
 # Terminal 2 — frontend (proxies /api/* to the backend in dev)
-cd frontend && bun dev                          # http://localhost:5173
+pnpm dev                          # http://localhost:5173
 ```
 
-See [`frontend/CLAUDE.md`](frontend/CLAUDE.md) for the frontend state model, retry/back-off logic, and styling.
+Set the Azure variables below before testing uploads. To use the multipart API independently, run
+`uv run uvicorn backend.main:app --reload`.
+
+See [`apps/web/CLAUDE.md`](apps/web/CLAUDE.md) for the frontend state model, retry/back-off logic, and styling.
 
 ## Training Your Own Model
 
-The `model/` pipeline runs as `python -m model.<module>`. CUDA is required for training.
+The `packages/model/` pipeline runs as `python -m model.<module>`. CUDA is required for training.
 
 ```bash
 # 1. Place source FLACs in data/lossless/, then transcode to MP3 (needs FFmpeg)
@@ -240,10 +226,10 @@ uv run python -m model.prepare_data            # → data/lossy/{128,256,320}/*.
 
 # 2. Train (defaults: 200 epochs, batch 4, lr 1e-4; saves best by val spectral loss)
 uv run python -m model.train
-uv run python -m model.train --resume model/checkpoints/epoch_50
+uv run python -m model.train --resume packages/model/checkpoints/epoch_50
 
 # 3. Export generator-only weights (strips discriminator) for distribution
-uv run python -m model.export --checkpoint model/checkpoints/best
+uv run python -m model.export --checkpoint packages/model/checkpoints/best
 ```
 
 **Data layout:**
@@ -265,32 +251,36 @@ Weights use **safetensors exclusively** (never `.pt` for model weights).
 
 ```bash
 # Reconstruct and (optionally) score against reference FLACs — single file or directory
-uv run python -m model.evaluate --checkpoint model/checkpoints/best --input song.mp3 --output output/
-uv run python -m model.evaluate --checkpoint model/checkpoints/best \
+uv run python -m model.evaluate --checkpoint packages/model/checkpoints/best --input song.mp3 --output output/
+uv run python -m model.evaluate --checkpoint packages/model/checkpoints/best \
   --input data/lossy/128/ --output output/ --reference data/lossless/
 ```
 
-`evaluate` computes **PESQ** and **SNR** when references are supplied. The `test/`
+`evaluate` computes **PESQ** and **SNR** when references are supplied. The `packages/benchmarks/`
 directory holds standalone similarity CLIs (not a pytest suite) for comparing file pairs:
 
 ```bash
-uv run python -m test.eval_flac "original.flac" "reconstructed.flac"
-uv run python -m test.eval_mp3  "reference.flac" "compressed.mp3"
+uv run python -m benchmarks.eval_flac "original.flac" "reconstructed.flac"
+uv run python -m benchmarks.eval_mp3  "reference.flac" "compressed.mp3"
 ```
 
 Lower-level metric modules live alongside them: `snr.py`, `pesq.py`, `lsd.py`,
-`mel_ssim.py`, `si_sdr.py`. See [`test/README.md`](test/README.md).
+`mel_ssim.py`, `si_sdr.py`. See [`packages/benchmarks/README.md`](packages/benchmarks/README.md).
 
 ## Deployment
 
 ### Production server → Modal.com
 
 ```bash
-cd server && modal deploy modal_app.py          # requires `modal` CLI auth
+uv run modal deploy packages/api/modal_app.py          # requires `modal` CLI auth
 ```
 
 Runs on a **T4 GPU** (`min_containers=0`, `max_containers=2`, scales to zero when idle).
 Rate-limited via `slowapi`, CORS locked to the frontend origin.
+
+### Frontend → Vercel
+
+Set the Vercel project root to `apps/web` and retain `VITE_BACKEND_URL` for the Modal API.
 
 ### Azure Blob Storage
 
@@ -304,23 +294,27 @@ The production server needs these environment variables (supplied on Modal via t
 
 Build the native binary with PyInstaller → generate the SHA-256 `manifest.json` →
 upload the binary + `model.onnx` + `config.json` + `manifest.json` to a GitHub Release
-tagged `audioreconstructor-v<version>` → bump `onnx/cli/pyproject.toml` to match.
-**The package version and release tag must stay in lockstep.** See [`onnx/cli/README.md`](onnx/cli/README.md).
+tagged `audioreconstructor-v<version>` → bump `packages/cli/pyproject.toml` to match.
+**The package version and release tag must stay in lockstep.** See [`packages/cli/README.md`](packages/cli/README.md).
 
 ## Development Commands
 
 ```bash
 # Root Python project
 uv run ruff check .                 # lint
-uv run pytest                       # tests (no test_*.py in the root project yet)
+uv run pytest                       # CLI and ONNX metadata tests
 
-# Published CLI package (onnx/cli/)
-cd onnx/cli && uv run pytest        # unittest-based tests
-cd onnx/cli && uv run ruff check .  # lint
+# Published CLI package (packages/cli/)
+uv run pytest packages/cli/tests        # unittest-based tests
+uv run ruff check packages/cli  # lint
 
 # Frontend
-cd frontend && bun lint             # ESLint
-cd frontend && bun run build        # production build
+pnpm lint             # ESLint
+pnpm build        # production build
+
+# Rust workspace and optional Python bindings
+cargo test --workspace --locked
+uv sync --locked --group native
 ```
 
 ## Tech Stack
@@ -351,9 +345,9 @@ cd frontend && bun run build        # production build
 | [`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md) | Full architecture guide for agents (mirrors of each other) |
 | [`PRODUCT.md`](PRODUCT.md) | Product purpose and target user |
 | [`DESIGN.md`](DESIGN.md) | Design system — color tokens, typography |
-| [`frontend/CLAUDE.md`](frontend/CLAUDE.md) | Frontend state model, retry logic, styling |
-| [`onnx/cli/README.md`](onnx/cli/README.md) | CLI usage, execution providers, cache locations |
-| [`test/README.md`](test/README.md) | Audio-similarity evaluation scripts |
+| [`apps/web/CLAUDE.md`](apps/web/CLAUDE.md) | Frontend state model, retry logic, styling |
+| [`packages/cli/README.md`](packages/cli/README.md) | CLI usage, execution providers, cache locations |
+| [`packages/benchmarks/README.md`](packages/benchmarks/README.md) | Audio-similarity evaluation scripts |
 | [`openspec/changes/`](openspec/changes/) | Planned / in-flight change proposals |
 
 ## Contributing

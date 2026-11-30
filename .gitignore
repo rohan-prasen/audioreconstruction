@@ -28,9 +28,15 @@ wheels/
 output/
 
 # model checkpoints
-model/checkpoints/*
-!model/checkpoints/best/*
-!model/checkpoints/config.json
+/packages/model/checkpoints/*
+!/packages/model/checkpoints/best/
+/packages/model/checkpoints/best/*
+!/packages/model/checkpoints/best/generator.pt
+!/packages/model/checkpoints/best/generator.safetensors
+!/packages/model/checkpoints/best/discriminator.pt
+!/packages/model/checkpoints/best/discriminator.safetensors
+!/packages/model/checkpoints/best/training_state.pt
+!/packages/model/checkpoints/config.json
 
 
 media/recordings/*
@@ -48,3 +54,9 @@ design/index.html
 .claude-flow/*
 graphify-out/cost.json
 graphify-out/
+node_modules
+
+# Rust build output and locally built Python extensions
+target/
+/crates/python-bindings/src/audioreconstructor_native/_core*.so
+/crates/python-bindings/src/audioreconstructor_native/_core*.pyd

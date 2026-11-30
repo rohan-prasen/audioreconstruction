@@ -26,37 +26,46 @@ jobs:
           enable-cache: true
 
       - name: Set up Python
-        run: uv python install 3.10
+        run: uv python install
 
       - name: Install dependencies
         run: uv sync --locked
 
       - name: Run Ruff
-        run: uv run ruff check .
+        run: uv run --locked ruff check .
 
       - name: Run tests
-        run: uv run pytest
+        run: uv run --locked pytest
 
   frontend-checks:
     name: Frontend checks
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: frontend
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v4
         with:
-          bun-version: latest
+          node-version-file: .nvmrc
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build
 
-      - name: Run lint
-        run: bun lint
+  rust-checks:
+    name: Rust and Python bindings
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: Build frontend
-        run: bun run build
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - run: cargo test --workspace --locked
+
+      - name: Build and import Python bindings
+        run: |
+          uv sync --locked --package audioreconstructor-native --no-dev
+          uv run --locked --no-sync python -c 'from audioreconstructor_native import hello; assert hello() == "Hello from audioreconstructor-native!"'

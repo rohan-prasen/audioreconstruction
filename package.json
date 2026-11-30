@@ -1,0 +1,23 @@
+{
+  "name": "audioreconstruction",
+  "version": "1.0.0",
+  "description": "An adversarial neural network that restores the high fidelity audio lost during lossy compression",
+  "scripts": {
+    "dev": "pnpm --filter audioreconstruction-web dev",
+    "lint": "pnpm --filter audioreconstruction-web lint",
+    "build": "pnpm --filter audioreconstruction-web build"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.23.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.23.0",
+  "type": "module",
+  "private": true
+}
