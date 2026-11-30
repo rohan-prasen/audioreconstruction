@@ -1,0 +1,8 @@
+[workspace]
+members = [
+    "crates/cli",
+    "crates/core",
+    "crates/python-bindings",
+    "crates/tui",
+]
+resolver = "3"

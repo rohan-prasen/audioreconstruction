@@ -1,0 +1,12 @@
+azure-storage-blob>=12.31.1
+fastapi>=0.165.0
+mutagen>=1.47.0
+pydantic>=2
+numpy>=2.5.5
+python-multipart>=0.0.34
+safetensors>=0.8.0
+slowapi>=0.1.10
+soundfile>=0.14.0
+torch>=2.15.0
+torchaudio>=2.11.1
+uvicorn>=0.55.0

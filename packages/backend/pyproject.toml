@@ -1,0 +1,27 @@
+[project]
+name = "audioreconstruction-backend"
+version = "1.0.0"
+description = "A backend for the audioreconstruction project which helps us manage the audio processing pipeline locally."
+requires-python = ">=3.12"
+dependencies = [
+    "audioreconstruction-model",
+    "fastapi>=0.136.1",
+    "python-dotenv>=1.2.2",
+    "python-multipart>=0.0.29",
+    "soundfile>=0.13.1",
+    "torch>=2.12.0",
+    "torchaudio>=2.11.0",
+    "uvicorn>=0.47.0",
+]
+
+[tool.uv.sources]
+audioreconstruction-model = { workspace = true }
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["backend"]
+package-dir = { backend = "." }
+include-package-data = false

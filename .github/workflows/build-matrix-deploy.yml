@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: "Package version to validate (defaults to onnx/cli/pyproject.toml)"
+        description: "Package version to validate (defaults to packages/cli/pyproject.toml)"
         required: false
         type: string
   release:
@@ -57,17 +57,17 @@ jobs:
           python-version: "3.12"
 
       - name: Install build dependencies
-        run: python -m pip install -r onnx/requirements.txt
+        run: python -m pip install -r packages/onnx/requirements.txt
 
       - name: Build one-file binary
-        working-directory: onnx
+        working-directory: packages/onnx
         run: pyinstaller --clean --noconfirm audioreconstructor.spec
 
       - name: Smoke test binary
         shell: bash
         run: |
           set +e
-          binary="onnx/dist/audioreconstructor"
+          binary="packages/onnx/dist/audioreconstructor"
           if [[ "${{ runner.os }}" == "Windows" ]]; then
             binary="${binary}.exe"
           fi
@@ -81,20 +81,20 @@ jobs:
       - name: Rename binary
         shell: bash
         run: |
-          source="onnx/dist/audioreconstructor"
+          source="packages/onnx/dist/audioreconstructor"
           if [[ "${{ runner.os }}" == "Windows" ]]; then
             source="${source}.exe"
           fi
-          mv "$source" "onnx/dist/${{ matrix.asset }}"
+          mv "$source" "packages/onnx/dist/${{ matrix.asset }}"
 
       - name: Make Unix binary executable
         if: runner.os != 'Windows'
-        run: chmod +x "onnx/dist/${{ matrix.asset }}"
+        run: chmod +x "packages/onnx/dist/${{ matrix.asset }}"
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
-          path: onnx/dist/${{ matrix.asset }}
+          path: packages/onnx/dist/${{ matrix.asset }}
           if-no-files-found: error
 
   validate-frontend:
@@ -107,21 +107,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v6
+
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
 
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
       - name: Verify Node.js and build frontend
-        working-directory: frontend
         run: |
           node --version
-          bun install --frozen-lockfile
-          bun run lint
-          bun run build
+          pnpm install --frozen-lockfile
+          pnpm lint
+          pnpm build
 
   package-release-assets:
     name: Package release assets
@@ -140,7 +137,7 @@ jobs:
         shell: bash
         run: |
           if [[ -z "$RELEASE_VERSION" ]]; then
-            RELEASE_VERSION="$(python3 -c 'import pathlib, re; text=pathlib.Path("onnx/cli/pyproject.toml").read_text(); print(re.search(r"^version = \"([^\"]+)\"$", text, re.MULTILINE).group(1))')"
+            RELEASE_VERSION="$(python3 -c 'import pathlib, re; text=pathlib.Path("packages/cli/pyproject.toml").read_text(); print(re.search(r"^version = \"([^\"]+)\"$", text, re.MULTILINE).group(1))')"
           fi
           if [[ "${{ github.event_name }}" == "release" && "${{ github.event.release.tag_name }}" != "audioreconstructor-v${RELEASE_VERSION}" ]]; then
             echo "Release tag ${{ github.event.release.tag_name }} does not match version $RELEASE_VERSION" >&2
@@ -156,12 +153,12 @@ jobs:
 
       - name: Add model assets
         run: |
-          cp onnx/exported/model.onnx release-assets/model.onnx
-          cp onnx/exported/config.json release-assets/config.json
+          cp packages/onnx/exported/model.onnx release-assets/model.onnx
+          cp packages/onnx/exported/config.json release-assets/config.json
 
       - name: Generate release manifest
         run: |
-          python3 onnx/cli/tools/generate_manifest.py \
+          python3 packages/cli/tools/generate_manifest.py \
             --version "$RELEASE_VERSION" \
             --assets-dir release-assets
 
