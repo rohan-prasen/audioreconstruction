@@ -327,7 +327,7 @@ uv sync --locked --group native
 | Frontend   | React 19, Vite 8, Tailwind CSS 4, Framer Motion |
 | CLI        | ONNX Runtime, Click, Rich, PyInstaller          |
 | Metrics    | PESQ, SNR, LSD, SI-SDR, Mel-SSIM                 |
-| Tooling    | uv (Python), Bun (JS), Ruff (lint)              |
+| Tooling    | uv (Python), pnpm (JS), Ruff (lint)             |
 
 ## Key Constraints
 
