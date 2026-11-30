@@ -1,6 +1,6 @@
 [project]
 name = "audioreconstructor-native"
-version = "0.1.0"
+version = "1.0.0"
 description = "Python bindings for the Audioreconstructor Rust workspace"
 readme = "README.md"
 authors = [
