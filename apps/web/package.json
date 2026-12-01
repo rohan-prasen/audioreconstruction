@@ -1,7 +1,7 @@
 {
-    "name": "audioreconstruction-web",
+    "name": "audioreconstruction-webapp",
     "private": true,
-    "version": "0.0.0",
+    "version": "1.0.0",
     "type": "module",
     "scripts": {
         "dev": "vite",
@@ -11,6 +11,7 @@
     },
     "dependencies": {
         "@tailwindcss/vite": "^4.3.0",
+        "@workspace/ui": "workspace:*",
         "framer-motion": "^12.39.0",
         "ogl": "^1.0.11",
         "react": "^19.2.6",
@@ -28,5 +29,8 @@
         "globals": "^17.6.0",
         "shadcn": "^4.7.0",
         "vite": "^8.0.12"
+    },
+    "engines": {
+        "node": "24.x"
     }
 }

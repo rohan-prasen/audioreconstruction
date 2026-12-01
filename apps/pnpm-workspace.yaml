@@ -1,0 +1,10 @@
+packages:
+  - "*"
+
+allowBuilds:
+  esbuild: true
+
+sharedWorkspaceLockfile: true
+engineStrict: true
+saveExact: true
+nodeLinker: isolated
