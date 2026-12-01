@@ -40,17 +40,22 @@ jobs:
   frontend-checks:
     name: Frontend checks
     runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps
     steps:
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: apps/package.json
 
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
+          node-version-file: apps/.nvmrc
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
+      - run: pnpm -r run lint
       - run: pnpm build
 
   rust-checks:
