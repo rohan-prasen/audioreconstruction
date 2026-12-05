@@ -54,7 +54,7 @@ float32 polyphase arithmetic. The RMS bound limits those crossings to at most
 1.5625% of sample values. Compare frame counts and positions exactly, including
 the samples at the segment boundary and the final frame.
 
-The tagged MP3 keeps the Unicode title, track `3/10`, album, and artist value
+The tagged MP3 keeps the Unicode title, track `3/10`, disc `1/2`, album, and artist value
 joined with a NUL. The front cover is selected as a PNG with description
 `front` and SHA-256
 `f7eb6b342605e8216ba4879b8241900e954ac2855a0973a2a848bdc85086448a`.
@@ -73,3 +73,12 @@ current model, checked its tensor contract, and reconstructed one segment
 on CPU. The runtime's [official wheel artifacts](https://pypi.org/project/onnxruntime/1.20.1/#files)
 include Linux x86-64, Windows x86-64, and a macOS universal2 build. Native
 execution on the other platforms remains a separate integration check.
+
+The native audio dependency is libsndfile 1.2.x (LGPL-2.1-or-later),
+linked from the host. The Rust libsndfile bindings, ID3 parser and FLAC
+metadata library are MIT-licensed.
+
+The full Rust CPU conversion passed all eight PCM and metadata comparisons
+on macOS arm64 with ORT 1.20.1 and libsndfile 1.2.2. The exact-rate fixtures
+matched sample for sample. The largest observed resampled difference was one
+PCM16 count, and the highest RMS error was 0.054233 counts on the 32 kHz FLAC.

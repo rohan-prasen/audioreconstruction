@@ -11,7 +11,7 @@ import numpy as np
 import soundfile as sf
 from audioreconstruction_onnx.inference import convert
 from mutagen.flac import FLAC
-from mutagen.id3 import APIC, COMM, ID3, TALB, TIT2, TPE1, TRCK
+from mutagen.id3 import APIC, COMM, ID3, TALB, TIT2, TPE1, TPOS, TRCK
 
 ASSETS = Path(__file__).resolve().parents[3] / "packages/onnx/exported"
 SEGMENT = 131_072
@@ -73,6 +73,7 @@ def generate(directory: Path) -> list[Path]:
     tags.add(TPE1(encoding=3, text=["First artist", "Second artist"]))
     tags.add(TALB(encoding=3, text="Core fixtures"))
     tags.add(TRCK(encoding=3, text="3/10"))
+    tags.add(TPOS(encoding=3, text="1/2"))
     tags.add(COMM(encoding=3, lang="eng", desc="notes", text="fixture comment"))
     tags.add(APIC(encoding=3, mime="image/png", type=4, desc="back", data=PNG))
     tags.add(APIC(encoding=3, mime="image/png", type=3, desc="front", data=PNG))
@@ -133,7 +134,14 @@ def measure(source: Path, first: Path, repeat: Path) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    directory = parser.parse_args().directory
+    parser.add_argument(
+        "--compare", action="store_true", help="compare existing Rust outputs"
+    )
+    args = parser.parse_args()
+    directory = args.directory
+    if args.compare:
+        compare(directory)
+        return
     sources = generate(directory / "input")
     for run in ("reference", "repeat"):
         (directory / run).mkdir(exist_ok=True)
@@ -154,6 +162,39 @@ def main() -> None:
         except sf.LibsndfileError:
             report[name] = {"decodes": False}
     (directory / "reference.json").write_text(json.dumps(report, indent=2) + "\n")
+
+
+def compare(directory: Path) -> None:
+    report = json.loads((directory / "reference.json").read_text())
+    for name, expected in report.items():
+        if "output" not in expected:
+            continue
+        reference, rate = sf.read(
+            directory / "reference" / f"{name}.flac", dtype="int16", always_2d=True
+        )
+        path = directory / "rust" / f"{name}.flac"
+        actual, actual_rate = sf.read(path, dtype="int16", always_2d=True)
+        assert (
+            [*actual.shape, actual_rate]
+            == expected["output"]
+            == [*reference.shape, rate]
+        ), name
+        assert sf.info(path).subtype == expected["subtype"], name
+        difference = actual.astype(np.float64) - reference
+        maximum = int(np.abs(difference).max())
+        rms = float(np.sqrt(np.mean(difference**2)))
+        budget = (0, 0.0) if expected["input"][2] == rate else (1, 0.125)
+        assert maximum <= budget[0] and rms <= budget[1], (name, maximum, rms)
+        flac = FLAC(path)
+        assert dict(flac.tags or {}) == expected["tags"], (name, flac.tags)
+        pictures = [
+            [int(p.type), p.mime, p.desc, hashlib.sha256(p.data).hexdigest()]
+            for p in flac.pictures
+        ]
+        assert pictures == expected["pictures"], (name, pictures)
+        print(
+            f"{name}: {len(actual)} frames, PCM max {maximum}, RMS {rms:.6f}, metadata matches"
+        )
 
 
 if __name__ == "__main__":

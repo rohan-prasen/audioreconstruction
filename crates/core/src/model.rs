@@ -10,7 +10,7 @@ use ort::{
 };
 use thiserror::Error;
 
-use crate::{ConfigError, ModelConfig, Progress, audio, segments::run_segments};
+use crate::{ConfigError, ModelConfig, Progress, audio, metadata, segments::run_segments};
 
 /// An ONNX Runtime environment provisioned with a local shared library.
 pub struct Runtime(Environment);
@@ -19,6 +19,12 @@ pub struct Runtime(Environment);
 pub struct ReconstructionModel {
     config: ModelConfig,
     session: Session,
+}
+
+/// Diagnostics from a successfully published FLAC.
+#[derive(Debug)]
+pub struct ReconstructionReport {
+    pub metadata_warning: Option<String>,
 }
 
 #[derive(Debug, Error)]
@@ -93,7 +99,7 @@ impl ReconstructionModel {
         input: impl AsRef<Path>,
         output: impl AsRef<Path>,
         progress: Option<&mut dyn FnMut(Progress)>,
-    ) -> Result<(), ReconstructionError> {
+    ) -> Result<ReconstructionReport, ReconstructionError> {
         let (input, output) = (input.as_ref(), output.as_ref());
         let output_error = |source| ReconstructionError::Output {
             path: output.into(),
@@ -122,10 +128,11 @@ impl ReconstructionModel {
             .map_err(output_error)?
             .into_temp_path();
         audio::write_flac(&staged, &channels, self.config).map_err(output_error)?;
+        let metadata_warning = metadata::copy(input, &staged).map_err(output_error)?;
         staged
             .persist(output)
             .map_err(|error| output_error(error.error))?;
-        Ok(())
+        Ok(ReconstructionReport { metadata_warning })
     }
 
     fn reconstruct_prepared(

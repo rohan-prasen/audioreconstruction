@@ -4,7 +4,7 @@
 - [x] 1.2 Add deterministic fixture generation within the core test scope. Cover MP3, WAV, FLAC, mono, distinct stereo channels, wider-than-stereo input, silence, 32/44.1/48 kHz and a denominator-limit case, exact segment boundaries, and a short tail. Verify fixture identities and decoded shapes with the reference.
 - [x] 1.3 Capture repeat Python CPU results for the fixture set. Record exact structural expectations, decoded PCM max/RMS budgets, the ID3 tag and picture expectations, and the rationale for each tolerance before comparing the Rust candidate.
 - [x] 1.4 Run a native Rust ONNX binding spike against the exported model on macOS arm64. Demonstrate model open and one CPU run with the expected tensor type and dimensions, verify a viable runtime/ABI path for the other three targets, and verify the default Rust workspace can still build without inference enabled.
-- [ ] 1.5 Qualify the proposed decoder, resampler, FLAC writer, and tag dependency choices with the smallest useful probes. Record native dependency and license constraints, exact PCM subtype, and the legacy codec fixtures that the reference actually decodes.
+- [x] 1.5 Qualify the proposed decoder, resampler, FLAC writer, and tag dependency choices with the smallest useful probes. Record native dependency and license constraints, exact PCM subtype, and the legacy codec fixtures that the reference actually decodes.
 
 ## 2. Add the local model and configuration boundary
 
@@ -30,9 +30,9 @@
 
 - [x] 5.1 Encode reconstructed samples as PCM 16-bit FLAC using the supplied output path. Verify stream info, sample quantization, clipping behavior, and frame counts by reopening the output with an independent reader.
 - [ ] 5.2 Stage and finalize output before publishing it, with input/destination identity protection. Test same-path, symlink, and hardlink aliases where supported, replacement of a previous result, simulated write and finalization failures, and cleanup of partial output. Exercise the actual destination replacement on Windows.
-- [ ] 5.3 Port the reference ID3v2 and ID3v1 text mappings. Check ordinary tags, Unicode, track/disc formatting, multiple values and comments, ID3v1 fallback, and untagged or malformed metadata against the Python fixtures.
-- [ ] 5.4 Port cover selection. Test first nonempty front cover, fallback to the first nonempty attachment, and the exact picture type, MIME type, description, and bytes.
-- [ ] 5.5 Wire the reusable model's file-to-file library method through decode, inference, encode, and metadata. Test a complete conversion and verify results and diagnostics are Rust values with no launcher output.
+- [x] 5.3 Port the reference ID3v2 and ID3v1 text mappings. Check ordinary tags, Unicode, track/disc formatting, multiple values and comments, ID3v1 fallback, and untagged or malformed metadata against the Python fixtures.
+- [x] 5.4 Port cover selection. Test first nonempty front cover, fallback to the first nonempty attachment, and the exact picture type, MIME type, description, and bytes.
+- [x] 5.5 Wire the reusable model's file-to-file library method through decode, inference, encode, and metadata. Test a complete conversion and verify results and diagnostics are Rust values with no launcher output.
 
 ## 6. Qualify provider selection and fallback
 
@@ -42,7 +42,7 @@
 
 ## 7. Prove parity and close the core-only change
 
-- [ ] 7.1 Run full CPU file-to-file parity against the current Python worker using identical assets and predeclared budgets. Compare structure, PCM around boundaries and the last frames, source tag values, and cover bytes.
+- [x] 7.1 Run full CPU file-to-file parity against the current Python worker using identical assets and predeclared budgets. Compare structure, PCM around boundaries and the last frames, source tag values, and cover bytes.
 - [ ] 7.2 Run the feature-enabled real-model tests on Linux x86-64, Windows x86-64, macOS arm64, and macOS x86-64. Record tested versions and platform results. Run default `cargo test --workspace --locked` without adding inference provisioning to sibling crates.
 - [ ] 7.3 Document how callers load assets, select providers, use a model repeatedly, and run the core test suite with local runtime/model paths. Validate examples from the documented commands and distinguish validated provider coverage from a fallback-only run.
 - [ ] 7.4 Run formatting, lint, and tests, and update the repository graph after implementation. Review the diff for the core-only boundary. Verify the Python worker, standalone CLI proposal, CLI/TUI/binding code, applications, model files, and release workflows are untouched.

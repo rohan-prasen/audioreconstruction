@@ -4,6 +4,8 @@
 mod audio;
 mod config;
 #[cfg(feature = "onnx")]
+mod metadata;
+#[cfg(feature = "onnx")]
 mod model;
 #[cfg(feature = "onnx")]
 mod resample;
@@ -12,6 +14,6 @@ mod segments;
 
 pub use config::{ConfigError, ModelConfig};
 #[cfg(feature = "onnx")]
-pub use model::{ReconstructionError, ReconstructionModel, Runtime};
+pub use model::{ReconstructionError, ReconstructionModel, ReconstructionReport, Runtime};
 #[cfg(feature = "onnx")]
 pub use segments::Progress;

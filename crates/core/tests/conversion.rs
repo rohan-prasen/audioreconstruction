@@ -29,7 +29,11 @@ fn reconstructs_reference_files() {
     ] {
         let input = fixtures.join("input").join(name);
         let output = rust.join(format!("{name}.flac"));
-        model.reconstruct_file(input, &output, None).unwrap();
+        let report = model.reconstruct_file(input, &output, None).unwrap();
+        assert_eq!(
+            report.metadata_warning.is_none(),
+            matches!(name, "tagged.mp3" | "id3v1.mp3")
+        );
         assert_eq!(&fs::read(output).unwrap()[..4], b"fLaC");
     }
     let temporary = tempfile::tempdir().unwrap();
