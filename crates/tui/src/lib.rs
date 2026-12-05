@@ -1,14 +1,14 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Output-only inline terminal UI library for the Audioreconstructor CLI.
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+pub mod model;
+pub mod plain;
+pub mod render;
+pub mod session;
+pub mod shimmer;
+pub mod theme;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use model::{
+    BatchFailure, ByteProgress, CheckKind, CheckRow, FallbackNotice, FileProgress, FileSummary,
+    HealthStatus, ProviderLabel, RenderConfig,
+};
+pub use theme::{ColorMode, MotionMode, Theme};

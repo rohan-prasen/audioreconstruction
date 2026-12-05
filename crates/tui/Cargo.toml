@@ -4,6 +4,6 @@ version = "1.0.0"
 edition = "2024"
 
 [dependencies]
-audioreconstructor-core = { version = "1.0.0", path = "../core" }
 crossterm = "0.29.0"
 ratatui = "0.30.2"
+unicode-width = "0.2.3"

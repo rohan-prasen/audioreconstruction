@@ -135,9 +135,9 @@ dependencies = [
 name = "audioreconstructor-tui"
 version = "1.0.0"
 dependencies = [
- "audioreconstructor-core",
  "crossterm",
  "ratatui",
+ "unicode-width",
 ]
 
 [[package]]
