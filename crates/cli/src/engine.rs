@@ -1,7 +1,8 @@
 //! Reconstruction engine abstraction and `audioreconstructor-core` adapter.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use audioreconstructor_core::{
@@ -79,13 +80,37 @@ impl Engine for CoreEngine {
         assets: &ResolvedAssets,
         preference: ProviderPreference,
     ) -> Result<Box<dyn LoadedModel>, CliError> {
-        let runtime =
-            Runtime::load(&assets.ort).map_err(|err| CliError::Runtime(err.to_string()))?;
+        let runtime = shared_runtime(&assets.ort)?;
         let model = runtime
             .load_model(&assets.model, &assets.config, preference)
             .map_err(|err| CliError::Runtime(err.to_string()))?;
         Ok(Box::new(CoreLoadedModel { model }))
     }
+}
+
+fn shared_runtime(ort_path: &Path) -> Result<Runtime, CliError> {
+    static PROCESS_RUNTIME: OnceLock<Mutex<Option<(PathBuf, Runtime)>>> = OnceLock::new();
+    let canonical = ort_path.canonicalize().map_err(|err| {
+        CliError::Runtime(format!(
+            "Could not locate ONNX Runtime '{}': {err}",
+            ort_path.display()
+        ))
+    })?;
+    let slot = PROCESS_RUNTIME.get_or_init(|| Mutex::new(None));
+    let mut guard = slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((loaded_path, runtime)) = guard.as_ref() {
+        if loaded_path == &canonical {
+            return Ok(runtime.clone());
+        }
+        return Err(CliError::Runtime(format!(
+            "ONNX Runtime is already initialized from '{}'; cannot reload from '{}'",
+            loaded_path.display(),
+            canonical.display()
+        )));
+    }
+    let runtime = Runtime::load(&canonical).map_err(|err| CliError::Runtime(err.to_string()))?;
+    *guard = Some((canonical, runtime.clone()));
+    Ok(runtime)
 }
 
 struct CoreLoadedModel {
@@ -129,7 +154,8 @@ impl LoadedModel for CoreLoadedModel {
         let output = temp.path().join("selftest_reconstructed.flac");
 
         let config = self.model.config();
-        let wav_bytes = build_synthetic_pcm16_wav(config.sample_rate(), config.channels() as u16, 64);
+        let wav_bytes =
+            build_synthetic_pcm16_wav(config.sample_rate(), config.channels() as u16, 64);
         fs::write(&input, wav_bytes)
             .map_err(|err| CliError::Io(format!("Could not write self-test WAV: {err}")))?;
 
