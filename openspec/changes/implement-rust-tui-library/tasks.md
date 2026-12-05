@@ -11,9 +11,9 @@
 
 ## 3. Pure Ratatui view renderers (headless `TestBackend` verified)
 
-- [ ] 3.1 Implement the compact rounded header banner (`audioreconstructor`, caller-supplied version e.g. `v2.0.0`, plain-language subtitle) and standalone `note` and `error` panels in `crates/tui/src/render.rs`. Verify `TestBackend` snapshot tests confirm exact text, green/red/neutral styling, and `NO_COLOR` fallback.
-- [ ] 3.2 Implement `setup` / `doctor` checklist rendering (pending, active/downloading with byte progress bar, cached, pass, skip, warn, fail rows, plus `healthy`/`unhealthy` footer) in `crates/tui/src/render.rs`. Verify `TestBackend` tests check every `CheckKind` state and final health styling.
-- [ ] 3.3 Implement single-file and multi-file folder `enhance` live viewport rendering (shimmer status line, bounded progress bar, percentage, optional segment count, provider badge, amber fallback subline, batch progress footer) and scrollback commit blocks (completed file row, failed file row, single-file saved result with metadata warning, and batch summary panel) in `crates/tui/src/render.rs`. Verify `TestBackend` tests check single-file, batch, fallback, metadata warning, failure summary, and narrow widths (36, 60, 80, 120 cols).
+- [x] 3.1 Implement the compact rounded header banner (`audioreconstructor`, caller-supplied version e.g. `v2.0.0`, plain-language subtitle) and standalone `note` and `error` panels in `crates/tui/src/render.rs`. Verify `TestBackend` snapshot tests confirm exact text, green/red/neutral styling, and `NO_COLOR` fallback.
+- [x] 3.2 Implement `setup` / `doctor` checklist rendering (pending, active/downloading with byte progress bar, cached, pass, skip, warn, fail rows, plus `healthy`/`unhealthy` footer) in `crates/tui/src/render.rs`. Verify `TestBackend` tests check every `CheckKind` state and final health styling.
+- [x] 3.3 Implement single-file and multi-file folder `enhance` live viewport rendering (shimmer status line, bounded progress bar, percentage, optional segment count, provider badge, amber fallback subline, batch progress footer) and scrollback commit blocks (completed file row, failed file row, single-file saved result with metadata warning, and batch summary panel) in `crates/tui/src/render.rs`. Verify `TestBackend` tests check single-file, batch, fallback, metadata warning, failure summary, and narrow widths (36, 60, 80, 120 cols).
 
 ## 4. Non-TTY plain-text fallback and inline live session driver
 
