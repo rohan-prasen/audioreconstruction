@@ -81,6 +81,32 @@ cargo test -p audioreconstructor-core --features onnx --locked \
   preferred_accelerator_executes_model_nodes -- --ignored --nocapture
 ```
 
+### Windows x86-64
+
+Run the CPU tests on a Windows host with the native x64 Rust toolchain,
+the Python reference environment, FFmpeg, and the ONNX Runtime 1.20.1
+DLL. The fixture set needs a libsndfile build with MP3, Vorbis, and Opus
+decoding. With a vcpkg installation and environment variable `VCPKG_ROOT`
+set, the PowerShell equivalent is:
+
+```powershell
+& "$env:VCPKG_ROOT\vcpkg.exe" install libsndfile:x64-windows
+$env:VCPKGRS_DYNAMIC = "1"
+$env:PATH = "$env:VCPKG_ROOT\installed\x64-windows\bin;$env:PATH"
+$env:AUDIORECONSTRUCTOR_TEST_ORT = "C:\path\to\onnxruntime.dll"
+$env:AUDIORECONSTRUCTOR_TEST_FIXTURES = Join-Path $env:TEMP ("audioreconstructor-" + [guid]::NewGuid())
+python crates/core/tests/reference.py "$env:AUDIORECONSTRUCTOR_TEST_FIXTURES"
+cargo test -p audioreconstructor-core --features onnx --locked -- --include-ignored --skip preferred_accelerator_executes_model_nodes
+python crates/core/tests/reference.py "$env:AUDIORECONSTRUCTOR_TEST_FIXTURES" --compare
+```
+
+The file conversion test exercises replacement of an existing destination
+and verifies the source survives an alias or publication error. To qualify
+DirectML on compatible hardware, set `AUDIORECONSTRUCTOR_TEST_ORT` to a
+DirectML-enabled ONNX Runtime DLL (with its companion libraries present)
+and run the provider trace command above. The trace must contain
+`DmlExecutionProvider` node events.
+
 Unit tests and fixture scripts live under [tests](tests/). See the
 [reference and acceptance budgets](tests/reference.md) for recorded platform
 coverage and limits.
