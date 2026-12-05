@@ -24,7 +24,6 @@ dev = [
     "pytest>=9.1.1",
     "ruff>=0.15.13",
 ]
-native = ["audioreconstructor-native"]
 
 [tool.uv.workspace]
 members = ["crates/python-bindings", "packages/*"]
@@ -35,7 +34,6 @@ audioreconstruction-backend = { workspace = true }
 audioreconstruction-benchmarks = { workspace = true }
 audioreconstruction-onnx = { workspace = true }
 audioreconstructor = { workspace = true }
-audioreconstructor-native = { workspace = true }
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib"]
