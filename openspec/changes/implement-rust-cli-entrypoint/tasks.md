@@ -9,8 +9,8 @@
 
 ## 3. Versioned asset caching, manifest validation, and downloads
 
-- [ ] 3.1 Implement `crates/cli/src/cache.rs` for target detection (Linux x86-64, Windows x86-64, macOS arm64/x86-64), OS-standard cache roots keyed by version (`2.0.0`), schema-v1 `manifest.json` validation, SHA-256 + byte-size verification, local flag/env asset overrides, and safe pruning of older versioned cache directories without following symlinks. Verify unit tests cover every OS path layout, valid/invalid manifests, SHA-256 mismatch detection, override precedence, and symlink-safe pruning.
-- [ ] 3.2 Implement streaming HTTPS downloads with `ureq` (temp `.part` staging, live byte progress callbacks, 3 retry attempts with linear backoff on 5xx/network errors, fail-fast on 4xx, SHA-256/size verification before atomic rename). Verify automated tests against a local `TcpListener` mock HTTP server exercise happy-path download, cached-asset skip (zero downloads), transient 500 retry recovery, 404 fail-fast, and corrupt-checksum rejection preserving existing files.
+- [x] 3.1 Implement `crates/cli/src/cache.rs` for target detection (Linux x86-64, Windows x86-64, macOS arm64/x86-64), OS-standard cache roots keyed by version (`2.0.0`), schema-v1 `manifest.json` validation, SHA-256 + byte-size verification, local flag/env asset overrides, and safe pruning of older versioned cache directories without following symlinks. Verify unit tests cover every OS path layout, valid/invalid manifests, SHA-256 mismatch detection, override precedence, and symlink-safe pruning.
+- [x] 3.2 Implement streaming HTTPS downloads with `ureq` (temp `.part` staging, live byte progress callbacks, 3 retry attempts with linear backoff on 5xx/network errors, fail-fast on 4xx, SHA-256/size verification before atomic rename). Verify automated tests against a local `TcpListener` mock HTTP server exercise happy-path download, cached-asset skip (zero downloads), transient 500 retry recovery, 404 fail-fast, and corrupt-checksum rejection preserving existing files.
 
 ## 4. In-process `crates/core` engine adapter and `crates/tui` command orchestration
 
