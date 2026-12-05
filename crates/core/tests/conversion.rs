@@ -91,4 +91,41 @@ fn reconstructs_reference_files() {
         .reconstruct_file(&source, &existing_file, None)
         .unwrap();
     assert_eq!(&fs::read(existing_file).unwrap()[..4], b"fLaC");
+
+    let late_alias = temporary.path().join("late.flac");
+    assert!(matches!(
+        model.reconstruct_file(
+            &source,
+            &late_alias,
+            Some(&mut |_| {
+                fs::hard_link(&source, &late_alias).unwrap();
+            })
+        ),
+        Err(ReconstructionError::Output { .. })
+    ));
+    assert_eq!(fs::read(&source).unwrap(), original);
+    assert_eq!(fs::read(late_alias).unwrap(), original);
+
+    #[cfg(unix)]
+    {
+        let anchored = temporary.path().join("anchored");
+        let redirect = temporary.path().join("redirect");
+        fs::create_dir(&anchored).unwrap();
+        std::os::unix::fs::symlink(&anchored, &redirect).unwrap();
+        model
+            .reconstruct_file(
+                &source,
+                redirect.join("original.wav"),
+                Some(&mut |_| {
+                    fs::remove_file(&redirect).unwrap();
+                    std::os::unix::fs::symlink(temporary.path(), &redirect).unwrap();
+                }),
+            )
+            .unwrap();
+        assert_eq!(
+            &fs::read(anchored.join("original.wav")).unwrap()[..4],
+            b"fLaC"
+        );
+        assert_eq!(fs::read(source).unwrap(), original);
+    }
 }

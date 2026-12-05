@@ -148,33 +148,38 @@ impl ReconstructionModel {
             path: output.into(),
             source,
         };
-        if output.try_exists().map_err(output_error)?
-            && same_file::is_same_file(input, output).map_err(|error| {
-                ReconstructionError::Input(format!("{}: {error}", input.display()))
-            })?
-        {
-            return Err(output_error(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "source and destination are the same file",
-            )));
-        }
-        let mut channels = audio::prepare(input, self.config)
+        let input = input
+            .canonicalize()
             .map_err(|error| ReconstructionError::Input(format!("{}: {error}", input.display())))?;
-        self.reconstruct_prepared(&mut channels, progress)?;
+        let identity = same_file::Handle::from_path(&input)
+            .map_err(|error| ReconstructionError::Input(format!("{}: {error}", input.display())))?;
         let directory = output
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        let staged = tempfile::Builder::new()
-            .suffix(".flac")
-            .tempfile_in(directory)
-            .map_err(output_error)?
-            .into_temp_path();
+            .unwrap_or_else(|| Path::new("."))
+            .canonicalize()
+            .map_err(output_error)?;
+        let filename = output.file_name().ok_or_else(|| {
+            output_error(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected an output filename",
+            ))
+        })?;
+        // Anchor both paths before calling user progress code.
+        let destination = directory.join(filename);
+        check_destination(&identity, &destination).map_err(output_error)?;
+        let mut channels = audio::prepare(&input, self.config)
+            .map_err(|error| ReconstructionError::Input(format!("{}: {error}", input.display())))?;
+        self.reconstruct_prepared(&mut channels, progress)?;
+        let staging = tempfile::Builder::new()
+            .prefix(".audioreconstructor-")
+            .tempdir_in(directory)
+            .map_err(output_error)?;
+        let staged = staging.path().join("result.flac");
         audio::write_flac(&staged, &channels, self.config).map_err(output_error)?;
-        let metadata_warning = metadata::copy(input, &staged).map_err(output_error)?;
-        staged
-            .persist(output)
-            .map_err(|error| output_error(error.error))?;
+        let metadata_warning = metadata::copy(&input, &staged).map_err(output_error)?;
+        check_destination(&identity, &destination).map_err(output_error)?;
+        fs::rename(staged, destination).map_err(output_error)?;
         Ok(ReconstructionReport {
             provider: self.session.provider,
             fallback: self.session.fallback.clone(),
@@ -195,6 +200,18 @@ impl ReconstructionModel {
                 |session| run_segment(session, shape, input, output),
             )
         })
+    }
+}
+
+fn check_destination(source: &same_file::Handle, destination: &Path) -> io::Result<()> {
+    match same_file::Handle::from_path(destination) {
+        Ok(handle) if source == &handle => Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "source and destination are the same file",
+        )),
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
     }
 }
 
