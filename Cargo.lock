@@ -130,12 +130,14 @@ dependencies = [
 
 [[package]]
 name = "audioreconstructor-native"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "audioreconstructor",
  "audioreconstructor-core",
  "audioreconstructor-tui",
+ "clap",
  "pyo3",
+ "tempfile",
 ]
 
 [[package]]
