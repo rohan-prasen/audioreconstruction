@@ -9,19 +9,29 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Padding, Paragraph, Widget, Wrap};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
+use crate::logo::{LOGO_HEIGHT, LOGO_ROWS, LOGO_WIDTH};
 use crate::model::{
     BatchFailure, ByteProgress, CheckKind, CheckRow, FallbackNotice, FileProgress, FileSummary,
     HealthStatus,
 };
-use crate::shimmer::{active_phrase, shimmer_spans, spinner_glyph};
+use crate::shimmer::{active_phrase, banner_shimmer_spans, shimmer_spans, spinner_glyph};
 use crate::theme::Theme;
 
 /// Fixed height for the inline single-file enhancement viewport.
 pub const ENHANCE_SINGLE_HEIGHT: u16 = 3;
 /// Fixed height for the inline batch enhancement viewport.
 pub const ENHANCE_BATCH_HEIGHT: u16 = 5;
-/// Fixed height for the versioned header banner.
+/// Fixed height for the compact narrow-terminal header banner fallback.
 pub const BANNER_HEIGHT: u16 = 4;
+/// Fixed height for the wide Codex-style Braille emblem header banner.
+pub const BANNER_LOGO_HEIGHT: u16 = 8;
+/// Minimum terminal width required to render the side-by-side Braille emblem banner.
+pub const BANNER_LOGO_MIN_WIDTH: u16 = 62;
+
+const BANNER_LOGO_GAP: usize = 3;
+const BANNER_TITLE: &str = "audioreconstructor";
+const BANNER_SUBTITLE: &str = "Lossy MP3 → lossless FLAC";
+const BANNER_COMPACT_SUBTITLE: &str = "restore lossy audio to lossless FLAC";
 
 /// Immutable snapshot rendered into the live enhancement inline viewport.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -211,14 +221,127 @@ pub fn format_version_tag(version: &str) -> String {
     format!("v{trimmed}")
 }
 
-/// Renders the compact rounded header banner (`audioreconstructor`, version, subtitle).
+/// Returns the banner height for a given terminal width (8 lines with Braille emblem, 4 lines compact).
+pub fn banner_height(width: u16) -> u16 {
+    if width >= BANNER_LOGO_MIN_WIDTH {
+        BANNER_LOGO_HEIGHT
+    } else {
+        BANNER_HEIGHT
+    }
+}
+
+/// Returns the effective shimmer sweep column span for a banner at `width`.
+pub fn banner_shimmer_columns(width: u16) -> usize {
+    if width >= BANNER_LOGO_MIN_WIDTH {
+        LOGO_WIDTH + BANNER_LOGO_GAP + BANNER_TITLE.len()
+    } else {
+        BANNER_TITLE.len()
+    }
+}
+
+/// Renders the settled versioned header banner (`audioreconstructor`, version, subtitle).
+///
+/// Renders the compact side-by-side Braille emblem card when `area` is at least
+/// `BANNER_LOGO_MIN_WIDTH × BANNER_LOGO_HEIGHT`, and falls back to the 4-line dot banner otherwise.
 pub fn render_banner(area: Rect, buf: &mut Buffer, version: &str, theme: &Theme) {
+    render_banner_frame(area, buf, version, None, theme);
+}
+
+/// Renders one frame of the versioned header banner, optionally applying a unified intro shimmer wave.
+///
+/// Pass `shimmer_frame = None` for the settled static banner, or `Some(frame)` during the
+/// one-shot startup sweep.
+pub fn render_banner_frame(
+    area: Rect,
+    buf: &mut Buffer,
+    version: &str,
+    shimmer_frame: Option<u64>,
+    theme: &Theme,
+) {
+    if area.width >= BANNER_LOGO_MIN_WIDTH && area.height >= BANNER_LOGO_HEIGHT {
+        render_logo_banner_frame(area, buf, version, shimmer_frame, theme);
+    } else {
+        render_compact_banner_frame(area, buf, version, shimmer_frame, theme);
+    }
+}
+
+fn render_logo_banner_frame(
+    area: Rect,
+    buf: &mut Buffer,
+    version: &str,
+    shimmer_frame: Option<u64>,
+    theme: &Theme,
+) {
+    let version_tag = format_version_tag(version);
+    let title_line_width = BANNER_TITLE.len() + 2 + version_tag.len();
+    let copy_width = title_line_width.max(UnicodeWidthStr::width(BANNER_SUBTITLE));
+    let desired_width = (4 + LOGO_WIDTH + BANNER_LOGO_GAP + copy_width + 2)
+        .max(usize::from(BANNER_LOGO_MIN_WIDTH))
+        .min(72) as u16;
+    let box_area = Rect {
+        width: area.width.min(desired_width),
+        height: area.height.min(BANNER_LOGO_HEIGHT),
+        ..area
+    };
+
+    let inner_width = usize::from(box_area.width.saturating_sub(4));
+    let copy_budget = inner_width.saturating_sub(LOGO_WIDTH + BANNER_LOGO_GAP);
+    let title_budget = copy_budget.saturating_sub(version_tag.len() + 2).max(4);
+    let title_text = truncate_end(BANNER_TITLE, title_budget);
+    let sub_text = truncate_end(BANNER_SUBTITLE, copy_budget);
+    let total_cols = LOGO_WIDTH + BANNER_LOGO_GAP + title_text.chars().count();
+    let gap = " ".repeat(BANNER_LOGO_GAP);
+
+    let mut lines = Vec::with_capacity(LOGO_HEIGHT);
+    for (row_idx, logo_row) in LOGO_ROWS.iter().enumerate() {
+        let mut spans = banner_shimmer_spans(
+            logo_row,
+            0,
+            row_idx,
+            shimmer_frame,
+            total_cols,
+            theme.body,
+            theme,
+        );
+        if row_idx == 1 {
+            spans.push(Span::raw(gap.clone()));
+            spans.extend(banner_shimmer_spans(
+                &title_text,
+                LOGO_WIDTH + BANNER_LOGO_GAP,
+                row_idx,
+                shimmer_frame,
+                total_cols,
+                theme.primary,
+                theme,
+            ));
+            spans.push(Span::styled(format!("  {version_tag}"), theme.muted));
+        } else if row_idx == 2 {
+            spans.push(Span::raw(gap.clone()));
+            spans.push(Span::styled(sub_text.clone(), theme.muted));
+        }
+        lines.push(Line::from(spans));
+    }
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(theme.border)
+        .padding(Padding::horizontal(1));
+    Paragraph::new(lines).block(block).render(box_area, buf);
+}
+
+fn render_compact_banner_frame(
+    area: Rect,
+    buf: &mut Buffer,
+    version: &str,
+    shimmer_frame: Option<u64>,
+    theme: &Theme,
+) {
     if area.width < 4 || area.height < 3 {
         return;
     }
     let version_tag = format_version_tag(version);
-    let subtitle = "restore lossy audio to lossless FLAC";
-    let desired_width = (subtitle.len() + 10).max(48) as u16;
+    let desired_width = (BANNER_COMPACT_SUBTITLE.len() + 10).max(48) as u16;
     let box_area = Rect {
         width: area.width.min(desired_width),
         height: area.height.min(BANNER_HEIGHT),
@@ -227,15 +350,24 @@ pub fn render_banner(area: Rect, buf: &mut Buffer, version: &str, theme: &Theme)
 
     let inner_width = usize::from(box_area.width.saturating_sub(6));
     let title_budget = inner_width.saturating_sub(version_tag.len() + 4);
-    let title_text = truncate_end("audioreconstructor", title_budget.max(4));
-    let sub_text = truncate_end(subtitle, inner_width.saturating_sub(2));
+    let title_text = truncate_end(BANNER_TITLE, title_budget.max(4));
+    let sub_text = truncate_end(BANNER_COMPACT_SUBTITLE, inner_width.saturating_sub(2));
+    let total_cols = title_text.chars().count();
+
+    let mut first_line = vec![Span::styled("● ", theme.success)];
+    first_line.extend(banner_shimmer_spans(
+        &title_text,
+        0,
+        0,
+        shimmer_frame,
+        total_cols,
+        theme.primary,
+        theme,
+    ));
+    first_line.push(Span::styled(format!("  {version_tag}"), theme.muted));
 
     let lines = vec![
-        Line::from(vec![
-            Span::styled("● ", theme.success),
-            Span::styled(title_text, theme.primary),
-            Span::styled(format!("  {version_tag}"), theme.muted),
-        ]),
+        Line::from(first_line),
         Line::from(vec![Span::raw("  "), Span::styled(sub_text, theme.muted)]),
     ];
 

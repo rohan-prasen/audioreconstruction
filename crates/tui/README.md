@@ -15,6 +15,16 @@ for pipes and `NO_COLOR` environments.
   output stays legible on both dark and light terminals. Reserves green for
   success (`✓`, `healthy`), amber/yellow for warnings and provider fallbacks
   (`!`), and red for errors (`✗`, error panels).
+- **Brand logo banner & intro shimmer:** Renders a pre-baked 26×6 Unicode
+  Braille representation of `public/dark-logo.svg` beside
+  `audioreconstructor v<version>` and the plain-language subtitle inside a
+  compact Codex-style rounded frame (8 lines tall on terminals `>= 62` columns).
+  On motion-capable TTYs, plays a brief (~0.6s) unified one-shot shimmer sweep
+  left-to-right across both the Braille emblem and title before committing the
+  settled card to scrollback; degrades to a 4-line compact dot banner on narrow
+  terminals (`< 62` columns), renders instantaneously with zero delay under
+  `NO_COLOR` / `REDUCED_MOTION` / `TERM=dumb`, and stays clean single-line
+  plain text on non-TTY streams.
 - **Shimmer & audiophile copy:** Sweeps a subtle horizontal highlight across
   calm status phrases while a track is being restored, driven smoothly by an
   internal background ticker thread on interactive TTYs.

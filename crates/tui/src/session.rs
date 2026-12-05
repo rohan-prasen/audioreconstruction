@@ -16,12 +16,16 @@ use crate::model::{
 };
 use crate::plain;
 use crate::render::{
-    BANNER_HEIGHT, EnhanceLiveState, batch_summary_height, error_height, note_height,
-    render_banner, render_batch_summary, render_check_row, render_enhance_live, render_error,
-    render_file_done_row, render_file_failed_row, render_health_line, render_note,
+    EnhanceLiveState, banner_height, banner_shimmer_columns, batch_summary_height, error_height,
+    note_height, render_banner_frame, render_batch_summary, render_check_row, render_enhance_live,
+    render_error, render_file_done_row, render_file_failed_row, render_health_line, render_note,
     render_single_result, render_warning_subline, single_result_height,
 };
+use crate::shimmer::banner_shimmer_frame_count;
 use crate::theme::Theme;
+
+/// Frame pacing for the one-shot startup banner shimmer sweep (~588ms for 21 frames).
+const BANNER_INTRO_FRAME_DELAY: Duration = Duration::from_millis(28);
 
 type SharedPlainWriter = Arc<Mutex<Box<dyn Write + Send>>>;
 
@@ -74,14 +78,34 @@ impl Tui {
         self.theme
     }
 
-    /// Renders the compact versioned header banner (e.g. `version = "2.0.0"`).
+    /// Renders the versioned header banner (e.g. `version = "2.0.0"`).
+    ///
+    /// On motion-capable interactive TTYs, plays a brief one-shot intro shimmer sweep across the
+    /// Braille emblem and title before committing the settled banner to scrollback. Skips
+    /// animation with zero delay when `NO_COLOR`, `REDUCED_MOTION`, or non-TTY output is active.
     pub fn banner(&self, version: &str) -> io::Result<()> {
         match &self.target {
             OutputTarget::InteractiveStdout => {
                 let theme = self.theme;
-                commit_inline_block(BANNER_HEIGHT, |area, buf| {
-                    render_banner(area, buf, version, &theme);
-                })
+                let width = current_terminal_width();
+                let height = banner_height(width);
+                if theme.motion_enabled {
+                    let backend = CrosstermBackend::new(io::stdout());
+                    let mut guard = InlineTerminalGuard::new(backend, height)?;
+                    play_banner_intro(
+                        &mut guard.terminal,
+                        version,
+                        height,
+                        width,
+                        theme,
+                        BANNER_INTRO_FRAME_DELAY,
+                    )?;
+                    Ok(())
+                } else {
+                    commit_inline_block(height, |area, buf| {
+                        render_banner_frame(area, buf, version, None, &theme);
+                    })
+                }
             }
             OutputTarget::PlainStdout => plain::write_banner(&mut io::stdout().lock(), version),
             OutputTarget::PlainCustom(writer) => {
@@ -682,6 +706,39 @@ fn run_enhance_loop<B: Backend>(
             }
         }
     }
+}
+
+fn play_banner_intro<B: Backend>(
+    terminal: &mut Terminal<B>,
+    version: &str,
+    height: u16,
+    width: u16,
+    theme: Theme,
+    frame_delay: Duration,
+) -> io::Result<u64> {
+    let mut rendered_frames = 0u64;
+    if theme.motion_enabled {
+        let frame_count = banner_shimmer_frame_count(banner_shimmer_columns(width));
+        for frame in 0..frame_count {
+            terminal
+                .draw(|f| {
+                    render_banner_frame(f.area(), f.buffer_mut(), version, Some(frame), &theme);
+                })
+                .map_err(|err| io::Error::other(err.to_string()))?;
+            rendered_frames += 1;
+            if !frame_delay.is_zero() {
+                thread::sleep(frame_delay);
+            }
+        }
+        let _ = terminal.clear();
+    }
+
+    terminal
+        .insert_before(height.max(1), |buf| {
+            render_banner_frame(*buf.area(), buf, version, None, &theme);
+        })
+        .map_err(|err| io::Error::other(err.to_string()))?;
+    Ok(rendered_frames)
 }
 
 fn commit_inline_block(height: u16, draw: impl FnOnce(Rect, &mut Buffer)) -> io::Result<()> {

@@ -38,6 +38,7 @@
 //! # Ok::<(), std::io::Error>(())
 //! ```
 
+pub mod logo;
 pub mod model;
 pub mod plain;
 pub mod render;

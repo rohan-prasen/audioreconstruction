@@ -187,3 +187,60 @@ fn early_drop_of_plain_sessions_does_not_panic_or_emit_incomplete_summary() {
     }
     assert!(sink.as_string().is_empty());
 }
+
+#[test]
+fn banner_intro_plays_bounded_shimmer_sweep_and_skips_when_motion_disabled() {
+    let width = 80u16;
+    let height = banner_height(width);
+
+    // Motion enabled plays the bounded intro shimmer sequence cleanly against TestBackend.
+    let motion_theme = Theme::new(true, true);
+    let backend = TestBackend::new(width, height + 2);
+    let mut guard = InlineTerminalGuard::new(backend, height).unwrap();
+    let frames = play_banner_intro(
+        &mut guard.terminal,
+        "2.0.0",
+        height,
+        width,
+        motion_theme,
+        Duration::ZERO,
+    )
+    .unwrap();
+    assert_eq!(
+        frames,
+        banner_shimmer_frame_count(banner_shimmer_columns(width))
+    );
+    drop(guard);
+
+    // Reduced motion / NO_COLOR renders 0 shimmer frames and commits immediately.
+    for static_theme in [Theme::new(true, false), Theme::new(false, false)] {
+        let backend = TestBackend::new(width, height + 2);
+        let mut guard = InlineTerminalGuard::new(backend, height).unwrap();
+        let frames = play_banner_intro(
+            &mut guard.terminal,
+            "2.0.0",
+            height,
+            width,
+            static_theme,
+            Duration::ZERO,
+        )
+        .unwrap();
+        assert_eq!(frames, 0);
+        drop(guard);
+    }
+
+    // Plain non-TTY banner stays single-line ASCII without Braille art or ANSI escapes.
+    let sink = SharedBuf::default();
+    let tui = Tui::plain(Box::new(sink.clone()));
+    tui.banner("2.0.0").unwrap();
+    let plain_out = sink.as_string();
+    assert_eq!(plain_out.lines().count(), 1);
+    assert!(plain_out.contains("audioreconstructor v2.0.0"));
+    assert!(!plain_out.contains('\x1b'));
+    assert!(
+        !plain_out
+            .chars()
+            .any(|ch| ('\u{2800}'..='\u{28FF}').contains(&ch)),
+        "plain banner must not emit Braille art: {plain_out}"
+    );
+}

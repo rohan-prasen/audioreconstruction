@@ -92,7 +92,7 @@ fn banner_and_error_panel_render_with_semantic_colors_and_no_color() {
     assert!(banner_text.contains("v2.0.0"));
     assert!(banner_text.contains("restore lossy audio to lossless FLAC"));
     assert!(banner_text.contains('╭'));
-    // Green indicator dot inside the banner
+    // Green indicator dot inside the compact narrow banner
     assert_eq!(banner_buf[(2, 1)].symbol(), "●");
     assert_eq!(banner_buf[(2, 1)].fg, Color::Green);
 
@@ -109,6 +109,89 @@ fn banner_and_error_panel_render_with_semantic_colors_and_no_color() {
     });
     assert!(plain_err_text.contains("could not decode audio file"));
     assert_eq!(plain_err_buf[(0, 0)].fg, Color::Reset);
+}
+
+#[test]
+fn wide_banner_renders_braille_logo_reset_bg_shimmer_and_narrow_fallbacks() {
+    let color_theme = Theme::new(true, true);
+    assert_eq!(banner_height(80), BANNER_LOGO_HEIGHT);
+    assert_eq!(banner_height(60), BANNER_HEIGHT);
+
+    // Wide 80-col settled banner renders the 26x6 Braille emblem alongside title + subtitle.
+    let (wide_text, wide_buf) = render_to_text(80, BANNER_LOGO_HEIGHT, |area, buf| {
+        render_banner(area, buf, "2.0.0", &color_theme)
+    });
+    assert!(wide_text.contains('╭'));
+    assert!(wide_text.contains('╰'));
+    assert!(wide_text.contains("audioreconstructor"));
+    assert!(wide_text.contains("v2.0.0"));
+    assert!(wide_text.contains("Lossy MP3 → lossless FLAC"));
+    assert!(
+        wide_text.contains(crate::logo::LOGO_ROWS[1]),
+        "wide banner missing Braille emblem row: {wide_text}"
+    );
+    // Every cell preserves Color::Reset background so light and dark terminals stay legible.
+    for y in 0..BANNER_LOGO_HEIGHT {
+        for x in 0..80 {
+            assert_eq!(wide_buf[(x, y)].bg, Color::Reset);
+        }
+    }
+
+    // Active shimmer sweeps across logo columns early and across title columns later.
+    let (_, early_buf) = render_to_text(80, BANNER_LOGO_HEIGHT, |area, buf| {
+        render_banner_frame(area, buf, "2.0.0", Some(3), &color_theme)
+    });
+    let (_, late_buf) = render_to_text(80, BANNER_LOGO_HEIGHT, |area, buf| {
+        render_banner_frame(area, buf, "2.0.0", Some(13), &color_theme)
+    });
+    // Row 2 inside border (y = 2) holds logo row 1 starting at x = 2 and title starting at x = 31.
+    assert!(
+        early_buf[(6, 2)].modifier.contains(Modifier::BOLD),
+        "expected early shimmer peak on logo glyph"
+    );
+    assert!(
+        !early_buf[(36, 2)].modifier.contains(Modifier::BOLD),
+        "expected title not yet bold on early shimmer frame"
+    );
+    assert!(
+        late_buf[(36, 2)].modifier.contains(Modifier::BOLD),
+        "expected late shimmer peak on audioreconstructor title"
+    );
+    assert!(
+        !late_buf[(6, 2)].modifier.contains(Modifier::BOLD),
+        "expected early logo glyph dimmed after wave passed"
+    );
+
+    // NO_COLOR renders monochrome without ANSI colors and ignores shimmer frames.
+    let no_color = Theme::new(false, false);
+    let (mono_a, mono_buf_a) = render_to_text(80, BANNER_LOGO_HEIGHT, |area, buf| {
+        render_banner_frame(area, buf, "2.0.0", Some(3), &no_color)
+    });
+    let (_, mono_buf_b) = render_to_text(80, BANNER_LOGO_HEIGHT, |area, buf| {
+        render_banner_frame(area, buf, "2.0.0", None, &no_color)
+    });
+    assert!(mono_a.contains(crate::logo::LOGO_ROWS[0]));
+    assert_eq!(mono_buf_a, mono_buf_b);
+    for y in 0..BANNER_LOGO_HEIGHT {
+        for x in 0..80 {
+            assert_eq!(mono_buf_a[(x, y)].fg, Color::Reset);
+            assert_eq!(mono_buf_a[(x, y)].bg, Color::Reset);
+        }
+    }
+
+    // Narrow viewports fall back cleanly to the compact dot header without panicking.
+    for width in [36u16, 48, 60] {
+        let h = banner_height(width);
+        let (narrow_text, _) = render_to_text(width, h, |area, buf| {
+            render_banner_frame(area, buf, "2.0.0", Some(2), &color_theme)
+        });
+        assert!(narrow_text.contains('●'), "width {width} missing dot");
+        assert!(narrow_text.contains("v2.0.0"), "width {width} missing version");
+        assert!(
+            !narrow_text.contains(crate::logo::LOGO_ROWS[1]),
+            "width {width} should not draw wide Braille logo"
+        );
+    }
 }
 
 #[test]

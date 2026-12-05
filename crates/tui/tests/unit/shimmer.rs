@@ -44,3 +44,67 @@ fn active_phrase_honors_override_finalizing_and_rotation() {
         ENHANCE_PHRASES[1]
     );
 }
+
+#[test]
+fn banner_shimmer_sweeps_across_logo_and_title_with_bounded_frames() {
+    let theme = Theme::new(true, true);
+    let total_cols = 47; // 26 logo + 3 gap + 18 title
+    let frames = banner_shimmer_frame_count(total_cols);
+    assert!((16..=24).contains(&frames), "unexpected frame count: {frames}");
+
+    // Early frame peaks inside the Braille logo columns (0..26) while title stays at base.
+    let early_logo = banner_shimmer_style(4, 1, 3, total_cols, &theme);
+    let early_title = banner_shimmer_style(32, 1, 3, total_cols, &theme);
+    assert_eq!(early_logo, theme.shimmer_peak);
+    assert_eq!(early_title, theme.shimmer_base);
+
+    // Later frame peaks inside the `audioreconstructor` title columns (29..47) while early logo dims.
+    let late_logo = banner_shimmer_style(4, 1, 13, total_cols, &theme);
+    let late_title = banner_shimmer_style(34, 1, 13, total_cols, &theme);
+    assert_eq!(late_logo, theme.shimmer_base);
+    assert_eq!(late_title, theme.shimmer_peak);
+
+    // Spans preserve exact text and fall back cleanly when settled (`None`) or motion disabled.
+    let active = banner_shimmer_spans(
+        "audioreconstructor",
+        29,
+        1,
+        Some(13),
+        total_cols,
+        theme.primary,
+        &theme,
+    );
+    let rejoined: String = active.iter().map(|s| s.content.as_ref()).collect();
+    assert_eq!(rejoined, "audioreconstructor");
+    assert!(active.iter().any(|s| s.style == theme.shimmer_peak));
+
+    let settled = banner_shimmer_spans(
+        "audioreconstructor",
+        29,
+        1,
+        None,
+        total_cols,
+        theme.primary,
+        &theme,
+    );
+    assert_eq!(settled.len(), 1);
+    assert_eq!(settled[0].style, theme.primary);
+
+    for static_theme in [Theme::new(true, false), Theme::new(false, false)] {
+        let spans = banner_shimmer_spans(
+            "audioreconstructor",
+            29,
+            1,
+            Some(13),
+            total_cols,
+            static_theme.primary,
+            &static_theme,
+        );
+        assert_eq!(spans.len(), 1);
+        assert_eq!(spans[0].style, static_theme.primary);
+        assert_eq!(
+            banner_shimmer_style(4, 1, 3, total_cols, &static_theme),
+            static_theme.shimmer_base
+        );
+    }
+}
