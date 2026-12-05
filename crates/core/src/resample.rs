@@ -16,20 +16,22 @@ pub(crate) fn polyphase(channels: &mut [Vec<f32>], rate: u32, target: u32) -> io
     let half = 10 * span;
     let cutoff = 1.0 / span as f64;
     let window_scale = bessel_i0(5.0);
-    let mut kernel: Vec<_> = (0..=2 * half)
-        .map(|index| {
-            let distance = index as f64 - half as f64;
-            let phase = PI * cutoff * distance;
-            let sinc = if phase == 0.0 {
-                1.0
-            } else {
-                phase.sin() / phase
-            };
-            let relative = distance / half as f64;
-            let weight = bessel_i0(5.0 * (1.0 - relative * relative).sqrt());
-            cutoff * sinc * weight / window_scale
-        })
-        .collect();
+    let mut kernel = Vec::new();
+    kernel
+        .try_reserve_exact(2 * half + 1)
+        .map_err(io::Error::other)?;
+    kernel.extend((0..=2 * half).map(|index| {
+        let distance = index as f64 - half as f64;
+        let phase = PI * cutoff * distance;
+        let sinc = if phase == 0.0 {
+            1.0
+        } else {
+            phase.sin() / phase
+        };
+        let relative = distance / half as f64;
+        let weight = bessel_i0(5.0 * (1.0 - relative * relative).sqrt());
+        cutoff * sinc * weight / window_scale
+    }));
     let gain: f64 = kernel.iter().sum();
     for value in &mut kernel {
         *value = ((*value / gain) as f32 * up as f32) as f64;

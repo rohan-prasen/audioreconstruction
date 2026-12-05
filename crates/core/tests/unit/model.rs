@@ -1,6 +1,25 @@
 use super::*;
 
 #[test]
+fn failed_output_finalization_leaves_existing_files_and_cleans_staging() {
+    let directory = tempfile::tempdir().unwrap();
+    let input = directory.path().join("input.wav");
+    let destination = directory.path().join("output.flac");
+    fs::write(&input, b"source").unwrap();
+    fs::write(&destination, b"previous FLAC").unwrap();
+    let source = same_file::Handle::from_path(&input).unwrap();
+    let error = publish_output(&source, &destination, |staged| {
+        fs::write(staged, b"partial FLAC")?;
+        Err::<(), _>(io::Error::other("finalization failed"))
+    })
+    .unwrap_err();
+    assert_eq!(error.to_string(), "finalization failed");
+    assert_eq!(fs::read(&input).unwrap(), b"source");
+    assert_eq!(fs::read(&destination).unwrap(), b"previous FLAC");
+    assert_eq!(directory.path().read_dir().unwrap().count(), 2);
+}
+
+#[test]
 fn rejects_incorrect_tensor_contracts() {
     let tensor = |ty| ValueType::Tensor {
         ty,

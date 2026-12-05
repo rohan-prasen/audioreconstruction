@@ -81,6 +81,13 @@ fn reconstructs_reference_files() {
 
     let existing_file = temporary.path().join("existing.flac");
     fs::write(&existing_file, b"previous").unwrap();
+    let mut directory_spelling = existing_file.as_os_str().to_os_string();
+    directory_spelling.push(std::path::MAIN_SEPARATOR_STR);
+    assert!(matches!(
+        model.reconstruct_file(&source, &directory_spelling, None),
+        Err(ReconstructionError::Output { .. })
+    ));
+    assert_eq!(fs::read(&existing_file).unwrap(), b"previous");
     for input in ["missing.wav", "aac.aac", "aac.m4a"] {
         assert!(matches!(
             model.reconstruct_file(fixtures.join("input").join(input), &existing_file, None),

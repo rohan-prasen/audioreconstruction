@@ -32,6 +32,9 @@ fn classifies_invalid_configs() {
     for data in [
         r#"{"sample_rate":44100,"segment_length":1,"in_channels":0}"#.to_owned(),
         r#"{"sample_rate":0,"segment_length":1,"in_channels":2}"#.to_owned(),
+        r#"{"sample_rate":44100,"segment_length":1,"in_channels":9}"#.to_owned(),
+        r#"{"sample_rate":65536,"segment_length":1,"in_channels":2}"#.to_owned(),
+        r#"{"sample_rate":655360,"segment_length":1,"in_channels":2}"#.to_owned(),
         format!(
             r#"{{"sample_rate":44100,"segment_length":{},"in_channels":2}}"#,
             usize::MAX

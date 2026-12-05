@@ -47,8 +47,12 @@ impl ModelConfig {
             .segment_length
             .checked_mul(config.in_channels)
             .and_then(|samples| samples.checked_mul(mem::size_of::<f32>()));
-        if !(1..=i32::MAX as u32).contains(&config.sample_rate)
-            || config.in_channels > i32::MAX as usize
+        // FLAC can encode rates above 65,535 Hz in units of 10 Hz.
+        let valid_rate = (1..=65_535).contains(&config.sample_rate)
+            || ((65_536..=655_350).contains(&config.sample_rate)
+                && config.sample_rate.is_multiple_of(10));
+        if !valid_rate
+            || !(1..=8).contains(&config.in_channels)
             || !tensor_size.is_some_and(|size| (1..=isize::MAX as usize).contains(&size))
         {
             return Err(ConfigError::Dimensions { path: path.into() });

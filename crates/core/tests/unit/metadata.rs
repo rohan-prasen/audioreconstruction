@@ -1,6 +1,12 @@
 use super::*;
 
 #[test]
+fn rejects_blocks_larger_than_the_flac_length_field() {
+    assert!(check_block_size(MAX_BLOCK_SIZE, "cover").is_ok());
+    assert!(check_block_size(MAX_BLOCK_SIZE + 1, "Vorbis comments").is_err());
+}
+
+#[test]
 fn unreadable_source_tags_are_diagnostic_only() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("invalid.mp3");

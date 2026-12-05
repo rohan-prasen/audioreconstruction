@@ -14,6 +14,7 @@ const TEXT_FIELDS: &[(&str, &str)] = &[
     ("TCOM", "COMPOSER"),
     ("TCOP", "COPYRIGHT"),
 ];
+const MAX_BLOCK_SIZE: usize = 0x00ff_ffff;
 
 pub(crate) fn copy(source: &Path, destination: &Path) -> io::Result<Option<String>> {
     let v2 = Tag::read_from_path(source);
@@ -71,6 +72,16 @@ pub(crate) fn copy(source: &Path, destination: &Path) -> io::Result<Option<Strin
     for (key, value) in fields {
         flac.set_vorbis(key, vec![value]);
     }
+    if let Some(comments) = flac.vorbis_comments() {
+        let size = comments
+            .comments
+            .iter()
+            .flat_map(|(key, values)| values.iter().map(move |value| key.len() + value.len() + 5))
+            .sum::<usize>()
+            + 8
+            + comments.vendor_string.len();
+        check_block_size(size, "Vorbis comments")?;
+    }
     if let Some(picture) = picture {
         let mut bytes = Picture {
             mime_type: picture.mime_type.clone(),
@@ -79,18 +90,23 @@ pub(crate) fn copy(source: &Path, destination: &Path) -> io::Result<Option<Strin
             ..Picture::new()
         }
         .to_bytes();
-        if bytes.len() > 0x00ff_ffff {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "cover exceeds the FLAC metadata block limit",
-            ));
-        }
+        check_block_size(bytes.len(), "cover")?;
         // The original APIC type can be outside metaflac's picture enum.
         bytes[..4].copy_from_slice(&u32::from(u8::from(picture.picture_type)).to_be_bytes());
         flac.push_block(Block::Unknown((6, bytes)));
     }
     flac.write_to_path(destination).map_err(io::Error::other)?;
     Ok(None)
+}
+
+fn check_block_size(size: usize, label: &str) -> io::Result<()> {
+    if size > MAX_BLOCK_SIZE {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{label} exceeds the FLAC metadata block limit"),
+        ));
+    }
+    Ok(())
 }
 
 fn chosen_picture(tag: &Tag) -> Option<&id3::frame::Picture> {
