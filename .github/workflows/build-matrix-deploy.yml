@@ -53,28 +53,51 @@ jobs:
       - name: Download platform ONNX Runtime shared libraries
         shell: bash
         run: |
-          set -euo pipefail
-          mkdir -p release-assets ort-tmp
+          python3 - <<'PY'
+          import hashlib, io, json, os, urllib.request, zipfile
+          from pathlib import Path
 
-          base="https://github.com/microsoft/onnxruntime/releases/download/v${ORT_VERSION}"
+          ort_version = os.environ["ORT_VERSION"]
+          out_dir = Path("release-assets")
+          out_dir.mkdir(parents=True, exist_ok=True)
 
-          # Linux x86_64
-          curl -fSL "${base}/onnxruntime-linux-x64-${ORT_VERSION}.tgz" -o ort-tmp/linux.tgz
-          tar -xzf ort-tmp/linux.tgz -C ort-tmp
-          cp "ort-tmp/onnxruntime-linux-x64-${ORT_VERSION}/lib/libonnxruntime.so.${ORT_VERSION}" \
-            release-assets/libonnxruntime-linux-amd64.so
-
-          # macOS universal2 (arm64 + x86_64)
-          curl -fSL "${base}/onnxruntime-osx-universal2-${ORT_VERSION}.tgz" -o ort-tmp/macos.tgz
-          tar -xzf ort-tmp/macos.tgz -C ort-tmp
-          cp "ort-tmp/onnxruntime-osx-universal2-${ORT_VERSION}/lib/libonnxruntime.${ORT_VERSION}.dylib" \
-            release-assets/libonnxruntime-macos-universal2.dylib
-
-          # Windows x64
-          curl -fSL "${base}/onnxruntime-win-x64-${ORT_VERSION}.zip" -o ort-tmp/win.zip
-          unzip -q ort-tmp/win.zip -d ort-tmp
-          cp "ort-tmp/onnxruntime-win-x64-${ORT_VERSION}/lib/onnxruntime.dll" \
-            release-assets/onnxruntime-windows-amd64.dll
+          meta = json.loads(
+              urllib.request.urlopen(f"https://pypi.org/pypi/onnxruntime/{ort_version}/json").read()
+          )
+          targets = [
+              (
+                  "manylinux_2_28_x86_64",
+                  f"onnxruntime/capi/libonnxruntime.so.{ort_version}",
+                  "libonnxruntime-linux-amd64.so",
+              ),
+              (
+                  "macosx_13_0_universal2",
+                  f"onnxruntime/capi/libonnxruntime.{ort_version}.dylib",
+                  "libonnxruntime-macos-universal2.dylib",
+              ),
+              (
+                  "win_amd64",
+                  "onnxruntime/capi/onnxruntime.dll",
+                  "onnxruntime-windows-amd64.dll",
+              ),
+          ]
+          for wheel_tag, member_path, out_name in targets:
+              entry = next(
+                  u for u in meta["urls"]
+                  if "cp312" in u["filename"] and wheel_tag in u["filename"]
+              )
+              print(f"Downloading {entry['filename']}...")
+              raw = urllib.request.urlopen(entry["url"]).read()
+              expected_sha = entry["digests"]["sha256"]
+              actual_sha = hashlib.sha256(raw).hexdigest()
+              if actual_sha != expected_sha:
+                  raise SystemExit(f"SHA-256 mismatch for {entry['filename']}")
+              with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                  data = zf.read(member_path)
+              dest = out_dir / out_name
+              dest.write_bytes(data)
+              print(f"Extracted {dest} ({len(data)} bytes)")
+          PY
 
       - name: Add model assets
         run: |
