@@ -1,8 +1,8 @@
 ## 1. Capture the reference and qualify dependencies
 
 - [x] 1.1 Record the Python reference commit, model/config SHA-256, tensor names and dimensions, Python/native library versions, and CPU provider. Run the reference self-test with the real export and save the command and result.
-- [ ] 1.2 Add deterministic fixture generation within the core test scope. Cover MP3, WAV, FLAC, mono, distinct stereo channels, wider-than-stereo input, silence, 32/44.1/48 kHz and a denominator-limit case, exact segment boundaries, and a short tail. Verify fixture identities and decoded shapes with the reference.
-- [ ] 1.3 Capture repeat Python CPU results for the fixture set. Record exact structural expectations, decoded PCM max/RMS budgets, the ID3 tag and picture expectations, and the rationale for each tolerance before comparing the Rust candidate.
+- [x] 1.2 Add deterministic fixture generation within the core test scope. Cover MP3, WAV, FLAC, mono, distinct stereo channels, wider-than-stereo input, silence, 32/44.1/48 kHz and a denominator-limit case, exact segment boundaries, and a short tail. Verify fixture identities and decoded shapes with the reference.
+- [x] 1.3 Capture repeat Python CPU results for the fixture set. Record exact structural expectations, decoded PCM max/RMS budgets, the ID3 tag and picture expectations, and the rationale for each tolerance before comparing the Rust candidate.
 - [ ] 1.4 Run a native Rust ONNX binding spike against the exported model on macOS arm64. Demonstrate model open and one CPU run with the expected tensor type and dimensions, verify a viable runtime/ABI path for the other three targets, and verify the default Rust workspace can still build without inference enabled.
 - [ ] 1.5 Qualify the proposed decoder, resampler, FLAC writer, and tag dependency choices with the smallest useful probes. Record native dependency and license constraints, exact PCM subtype, and the legacy codec fixtures that the reference actually decodes.
 

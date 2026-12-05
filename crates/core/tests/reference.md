@@ -25,3 +25,42 @@ python -m audioreconstruction_onnx.inference \
 
 Result was `PROGRESS 100`, a benign diagnostic about the synthetic WAV's
 absent ID3 tags, a completed FLAC, and `SELF-TEST PASS`.
+
+## Deterministic fixtures
+
+Run `python crates/core/tests/reference.py /path/to/scratch-directory` with
+FFmpeg available to regenerate the inputs, two CPU runs, and their
+`reference.json` report. The signal is a deterministic sum of channel-specific
+tones. Tag and codec fixtures were generated with FFmpeg 9.1 and the versions
+above. Compare a candidate with the same generated files.
+
+Both Python runs produced identical decoded PCM for all eight fixtures.
+Every output is stereo at 44,100 Hz with PCM_16 samples.
+
+| Input | Expected frames | Maximum PCM error (counts) | RMS PCM error (counts) |
+| --- | ---: | ---: | ---: |
+| `exact.wav` | 131072 | 0 | 0 |
+| `tail.wav` | 131073 | 0 | 0 |
+| `stereo-48k.wav` | 2206 | 1 | 0.125 |
+| `wide-32k.flac` | 1700 | 1 | 0.125 |
+| `odd-rate.wav` | 837 | 1 | 0.125 |
+| `silent-mono.wav` | 7 | 0 | 0 |
+| `tagged.mp3` | 2206 | 1 | 0.125 |
+| `id3v1.mp3` | 2206 | 1 | 0.125 |
+
+Use exact comparisons when resampling is bypassed. For resampled fixtures,
+allow one PCM count for quantization-boundary crossings from equivalent
+float32 polyphase arithmetic. The RMS bound limits those crossings to at most
+1.5625% of sample values. Compare frame counts and positions exactly, including
+the samples at the segment boundary and the final frame.
+
+The tagged MP3 keeps the Unicode title, track `3/10`, album, and artist value
+joined with a NUL. The front cover is selected as a PNG with description
+`front` and SHA-256
+`f7eb6b342605e8216ba4879b8241900e954ac2855a0973a2a848bdc85086448a`.
+The standard described comment frame is omitted by the reference. The ID3v1
+MP3 carries title, album, artist, and date. Its comment is also omitted when
+Mutagen interprets the trailer as ID3 frames.
+
+The local reference decoder accepted Ogg Vorbis and Ogg Opus (2,401 frames
+each). The raw AAC and AAC-in-M4A probes were rejected by libsndfile.
