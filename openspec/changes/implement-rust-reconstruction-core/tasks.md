@@ -38,7 +38,7 @@
 
 - [x] 6.1 Implement auto and explicit provider selection. Test CPU-only mode, Linux default CPU, preferred macOS/Windows providers when available, and a clean fallback when a preferred provider is unavailable.
 - [x] 6.2 Implement CPU fallback on accelerator initialization and mid-track inference failure. Use deterministic failures to verify only the failed segment is retried, completed output order holds, the CPU session remains in use, and a CPU inference failure reaches the caller.
-- [ ] 6.3 On compatible native hosts, exercise Core ML and DirectML with runtime evidence of actual provider execution. Record selection, provider used, and any fallback so CPU results are not reported as acceleration.
+- [x] 6.3 On compatible native hosts, exercise Core ML and DirectML with runtime evidence of actual provider execution. Record selection, provider used, and any fallback so CPU results are not reported as acceleration.
 
 ## 7. Prove parity and close the core-only change
 
