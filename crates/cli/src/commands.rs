@@ -72,9 +72,13 @@ fn run_setup_inner(
                 CheckKind::Active { progress: None },
                 None,
             ));
-            if let Err(err) =
-                download_file(&manifest_url, &paths.manifest, None, download_cfg, |_, _| {})
-            {
+            if let Err(err) = download_file(
+                &manifest_url,
+                &paths.manifest,
+                None,
+                download_cfg,
+                |_, _| {},
+            ) {
                 let _ = checklist.commit(CheckRow::new(
                     MANIFEST_NAME,
                     MANIFEST_NAME,
@@ -408,9 +412,15 @@ pub fn run_enhance(args: &EnhanceArgs, tui: &Tui, engine: &dyn Engine) -> i32 {
     let initial_provider: ProviderLabel = args.provider.into();
 
     match target {
-        EnhanceTarget::SingleFile { input, output } => {
-            run_enhance_single(&input, &output, &assets, preference, initial_provider, tui, engine)
-        }
+        EnhanceTarget::SingleFile { input, output } => run_enhance_single(
+            &input,
+            &output,
+            &assets,
+            preference,
+            initial_provider,
+            tui,
+            engine,
+        ),
         EnhanceTarget::Folder {
             input_root,
             output_root,
