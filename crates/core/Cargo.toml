@@ -4,11 +4,10 @@ version = "1.0.0"
 edition = "2024"
 
 [features]
-# The draft Rust ONNX runtime has no bundled Apple Silicon build.
-onnx = [ "dep:onnxruntime"]
+onnx = ["dep:ort"]
 
 [dependencies]
-onnxruntime = { version = "0.0.14", optional = true }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-20"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

@@ -64,3 +64,12 @@ Mutagen interprets the trailer as ID3 frames.
 
 The local reference decoder accepted Ogg Vorbis and Ogg Opus (2,401 frames
 each). The raw AAC and AAC-in-M4A probes were rejected by libsndfile.
+
+## Rust runtime compatibility
+
+The macOS arm64 spike used the Rust ort binding's API 20 with the same
+ONNX Runtime 1.20.1 shared library as the Python worker. It loaded the
+current model, checked its tensor contract, and reconstructed one segment
+on CPU. The runtime's [official wheel artifacts](https://pypi.org/project/onnxruntime/1.20.1/#files)
+include Linux x86-64, Windows x86-64, and a macOS universal2 build. Native
+execution on the other platforms remains a separate integration check.
