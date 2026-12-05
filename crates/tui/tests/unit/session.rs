@@ -244,3 +244,50 @@ fn banner_intro_plays_bounded_shimmer_sweep_and_skips_when_motion_disabled() {
         "plain banner must not emit Braille art: {plain_out}"
     );
 }
+
+#[test]
+fn banner_border_survives_following_checklist() {
+    for width in [60, 80] {
+        let height = banner_height(width);
+        for motion in [false, true] {
+            let theme = Theme::new(true, motion);
+            let mut banner = InlineTerminalGuard::new(TestBackend::new(width, 30), height).unwrap();
+            play_banner_intro(
+                &mut banner.terminal,
+                "2.0.0",
+                height,
+                width,
+                theme,
+                Duration::ZERO,
+            )
+            .unwrap();
+            banner.terminal.clear().unwrap();
+            // TestBackend does not move its cursor while drawing; real terminals do.
+            let last_inserted_row = banner.terminal.get_frame().area().y.saturating_sub(1);
+            banner
+                .terminal
+                .backend_mut()
+                .set_cursor_position((0, last_inserted_row))
+                .unwrap();
+            let backend = banner.terminal.backend().clone();
+            drop(banner);
+
+            let mut checklist = InlineTerminalGuard::new(backend, 1).unwrap();
+            let (tx, rx) = mpsc::channel();
+            tx.send(ChecklistEvent::Commit(CheckRow::new(
+                "model",
+                "model.onnx",
+                CheckKind::Pass,
+                None,
+            )))
+            .unwrap();
+            tx.send(ChecklistEvent::Finish(None)).unwrap();
+            run_checklist_loop(&mut checklist.terminal, rx, theme, Duration::ZERO);
+            let screen = checklist.terminal.backend().buffer();
+            assert!(
+                (0..30).any(|y| (0..width).any(|x| screen[(x, y)].symbol() == "╰")),
+                "missing bottom border at width {width}, motion {motion}"
+            );
+        }
+    }
+}
