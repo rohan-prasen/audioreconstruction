@@ -236,10 +236,7 @@ pub fn render_banner(area: Rect, buf: &mut Buffer, version: &str, theme: &Theme)
             Span::styled(title_text, theme.primary),
             Span::styled(format!("  {version_tag}"), theme.muted),
         ]),
-        Line::from(vec![
-            Span::raw("  "),
-            Span::styled(sub_text, theme.muted),
-        ]),
+        Line::from(vec![Span::raw("  "), Span::styled(sub_text, theme.muted)]),
     ];
 
     let block = Block::default()
@@ -287,7 +284,10 @@ pub fn render_error(area: Rect, buf: &mut Buffer, message: &str, theme: &Theme) 
         ..area
     };
     let block = Block::default()
-        .title(Span::styled(" Error ", theme.error.add_modifier(Modifier::BOLD)))
+        .title(Span::styled(
+            " Error ",
+            theme.error.add_modifier(Modifier::BOLD),
+        ))
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(theme.error_border)
@@ -299,13 +299,7 @@ pub fn render_error(area: Rect, buf: &mut Buffer, message: &str, theme: &Theme) 
 }
 
 /// Renders a single `setup` / `doctor` checklist row.
-pub fn render_check_row(
-    area: Rect,
-    buf: &mut Buffer,
-    row: &CheckRow,
-    frame: u64,
-    theme: &Theme,
-) {
+pub fn render_check_row(area: Rect, buf: &mut Buffer, row: &CheckRow, frame: u64, theme: &Theme) {
     if area.width == 0 || area.height == 0 {
         return;
     }
@@ -365,9 +359,14 @@ pub fn render_check_row(
             theme.error,
             width,
         ),
-        CheckKind::Active { progress } => {
-            build_active_check_line(&row.label, row.detail.as_deref(), *progress, frame, theme, width)
-        }
+        CheckKind::Active { progress } => build_active_check_line(
+            &row.label,
+            row.detail.as_deref(),
+            *progress,
+            frame,
+            theme,
+            width,
+        ),
     };
     Paragraph::new(line).render(area, buf);
 }
@@ -448,13 +447,16 @@ pub fn render_enhance_live(
             Span::raw("  "),
             Span::styled("─".repeat(rule_width), theme.border),
         ]));
-        let current = (state.completed_files + usize::from(state.active.is_some()))
-            .min(state.total_files);
+        let current =
+            (state.completed_files + usize::from(state.active.is_some())).min(state.total_files);
         let mut footer = if width >= 52 {
             vec![
                 Span::raw("  "),
                 Span::styled("Restoring  ", theme.primary),
-                Span::styled(format!("{current} / {} files", state.total_files), theme.body),
+                Span::styled(
+                    format!("{current} / {} files", state.total_files),
+                    theme.body,
+                ),
                 Span::styled("  ·  ", theme.muted),
                 Span::styled(format!("{} saved", state.succeeded), theme.success),
             ]
@@ -468,7 +470,10 @@ pub fn render_enhance_live(
         };
         if state.failed > 0 {
             footer.push(Span::styled(" · ", theme.muted));
-            footer.push(Span::styled(format!("{} failed", state.failed), theme.error));
+            footer.push(Span::styled(
+                format!("{} failed", state.failed),
+                theme.error,
+            ));
         }
         lines.push(Line::from(footer));
     }
@@ -504,12 +509,7 @@ pub fn render_file_done_row(area: Rect, buf: &mut Buffer, summary: &FileSummary,
 }
 
 /// Renders a single committed scrollback row for a failed file in a batch run.
-pub fn render_file_failed_row(
-    area: Rect,
-    buf: &mut Buffer,
-    failure: &BatchFailure,
-    theme: &Theme,
-) {
+pub fn render_file_failed_row(area: Rect, buf: &mut Buffer, failure: &BatchFailure, theme: &Theme) {
     if area.width == 0 || area.height == 0 {
         return;
     }
@@ -583,7 +583,10 @@ pub fn render_single_result(area: Rect, buf: &mut Buffer, summary: &FileSummary,
         lines.push(Line::from(vec![
             Span::raw("     "),
             Span::styled("! ", theme.warning),
-            Span::styled(truncate_end(warning, width.saturating_sub(7)), theme.warning),
+            Span::styled(
+                truncate_end(warning, width.saturating_sub(7)),
+                theme.warning,
+            ),
         ]));
     }
 
@@ -690,11 +693,7 @@ fn format_single_meta_line(summary: &FileSummary) -> Option<String> {
     }
 }
 
-fn build_track_progress_line(
-    active: &FileProgress,
-    width: usize,
-    theme: &Theme,
-) -> Line<'static> {
+fn build_track_progress_line(active: &FileProgress, width: usize, theme: &Theme) -> Line<'static> {
     let pct = format!("{:>3}%", active.percent());
     let seg_str = active
         .segments
@@ -777,7 +776,10 @@ fn build_static_check_line(
         spans.push(Span::styled(shown_label, label_style));
         if detail_budget > 0 {
             spans.push(Span::raw("  "));
-            spans.push(Span::styled(truncate_end(detail, detail_budget), detail_style));
+            spans.push(Span::styled(
+                truncate_end(detail, detail_budget),
+                detail_style,
+            ));
         }
     } else {
         spans.push(Span::styled(truncate_end(label, available), label_style));
@@ -803,14 +805,24 @@ fn build_active_check_line(
 
     if let Some(bp) = progress {
         let bytes_str = match bp.total {
-            Some(total) => format!(" ({} / {})", format_bytes(bp.downloaded), format_bytes(total)),
+            Some(total) => format!(
+                " ({} / {})",
+                format_bytes(bp.downloaded),
+                format_bytes(total)
+            ),
             None => format!(" ({})", format_bytes(bp.downloaded)),
         };
         if let Some(pct) = bp.percent() {
             let suffix = format!("  {pct:>3}%{bytes_str}");
             let suffix_w = UnicodeWidthStr::width(suffix.as_str());
             let body_w = available.saturating_sub(suffix_w);
-            let bar_w = if body_w >= 20 { 16 } else if body_w >= 12 { 8 } else { 0 };
+            let bar_w = if body_w >= 20 {
+                16
+            } else if body_w >= 12 {
+                8
+            } else {
+                0
+            };
             let label_w = body_w.saturating_sub(if bar_w > 0 { bar_w + 2 } else { 0 });
             let shown_label = truncate_end(label, label_w);
             let pad = label_w.saturating_sub(UnicodeWidthStr::width(shown_label.as_str()));
@@ -838,7 +850,10 @@ fn build_active_check_line(
         spans.extend(shimmer_spans(&shown_label, frame, theme));
         if detail_budget > 0 {
             spans.push(Span::raw("  "));
-            spans.push(Span::styled(truncate_end(detail, detail_budget), theme.muted));
+            spans.push(Span::styled(
+                truncate_end(detail, detail_budget),
+                theme.muted,
+            ));
         }
     } else {
         spans.extend(shimmer_spans(&truncate_end(label, available), frame, theme));
@@ -864,7 +879,11 @@ mod tests {
     use ratatui::backend::TestBackend;
     use ratatui::style::Color;
 
-    fn render_to_text(width: u16, height: u16, draw: impl FnOnce(Rect, &mut Buffer)) -> (String, Buffer) {
+    fn render_to_text(
+        width: u16,
+        height: u16,
+        draw: impl FnOnce(Rect, &mut Buffer),
+    ) -> (String, Buffer) {
         let backend = TestBackend::new(width, height);
         let mut terminal = Terminal::new(backend).unwrap();
         terminal
@@ -941,8 +960,9 @@ mod tests {
     #[test]
     fn banner_and_error_panel_render_with_semantic_colors_and_no_color() {
         let color_theme = Theme::new(true, true);
-        let (banner_text, banner_buf) =
-            render_to_text(60, BANNER_HEIGHT, |area, buf| render_banner(area, buf, "2.0.0", &color_theme));
+        let (banner_text, banner_buf) = render_to_text(60, BANNER_HEIGHT, |area, buf| {
+            render_banner(area, buf, "2.0.0", &color_theme)
+        });
         assert!(banner_text.contains("audioreconstructor"));
         assert!(banner_text.contains("v2.0.0"));
         assert!(banner_text.contains("restore lossy audio to lossless FLAC"));
@@ -979,11 +999,26 @@ mod tests {
                 },
                 None,
             ),
-            CheckRow::new("c", "config.json", CheckKind::Cached, Some("sha256 verified".into())),
+            CheckRow::new(
+                "c",
+                "config.json",
+                CheckKind::Cached,
+                Some("sha256 verified".into()),
+            ),
             CheckRow::new("d", "Self-test", CheckKind::Pass, Some("CoreML".into())),
-            CheckRow::new("e", "Legacy cache", CheckKind::Skip, Some("not present".into())),
+            CheckRow::new(
+                "e",
+                "Legacy cache",
+                CheckKind::Skip,
+                Some("not present".into()),
+            ),
             CheckRow::new("f", "GPU probe", CheckKind::Warn, Some("using CPU".into())),
-            CheckRow::new("g", "Runtime", CheckKind::Fail, Some("missing library".into())),
+            CheckRow::new(
+                "g",
+                "Runtime",
+                CheckKind::Fail,
+                Some("missing library".into()),
+            ),
         ];
 
         let (text, buf) = render_to_text(80, 9, |area, buf| {
@@ -991,8 +1026,18 @@ mod tests {
                 let row_area = Rect::new(0, idx as u16, area.width, 1);
                 render_check_row(row_area, buf, row, 4, &theme);
             }
-            render_health_line(Rect::new(0, 7, area.width, 1), buf, HealthStatus::Healthy, &theme);
-            render_health_line(Rect::new(0, 8, area.width, 1), buf, HealthStatus::Unhealthy, &theme);
+            render_health_line(
+                Rect::new(0, 7, area.width, 1),
+                buf,
+                HealthStatus::Healthy,
+                &theme,
+            );
+            render_health_line(
+                Rect::new(0, 8, area.width, 1),
+                buf,
+                HealthStatus::Unhealthy,
+                &theme,
+            );
         });
 
         assert!(text.contains("model.onnx"));
@@ -1033,11 +1078,20 @@ mod tests {
             let (text, buf) = render_to_text(width, ENHANCE_BATCH_HEIGHT, |area, buf| {
                 render_enhance_live(area, buf, &state, 6, &theme)
             });
-            assert!(text.contains("68%"), "width {width} missing percent: {text}");
+            assert!(
+                text.contains("68%"),
+                "width {width} missing percent: {text}"
+            );
             if width >= 52 {
-                assert!(text.contains("Restoring"), "width {width} missing batch footer");
+                assert!(
+                    text.contains("Restoring"),
+                    "width {width} missing batch footer"
+                );
             } else {
-                assert!(text.contains("4/12"), "width {width} missing compact batch counter");
+                assert!(
+                    text.contains("4/12"),
+                    "width {width} missing compact batch counter"
+                );
             }
             assert!(text.contains("2 saved"));
             assert!(text.contains("1 failed"));

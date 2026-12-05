@@ -45,11 +45,7 @@ pub struct FallbackNotice {
 
 impl FallbackNotice {
     /// Creates a new provider fallback notice.
-    pub fn new(
-        attempted: ProviderLabel,
-        active: ProviderLabel,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn new(attempted: ProviderLabel, active: ProviderLabel, reason: impl Into<String>) -> Self {
         Self {
             attempted,
             active,
@@ -60,7 +56,10 @@ impl FallbackNotice {
     /// Formats a calm, plain-language summary line for the user.
     pub fn headline(&self) -> String {
         if self.reason.trim().is_empty() {
-            format!("{} unavailable, continuing on {}", self.attempted, self.active)
+            format!(
+                "{} unavailable, continuing on {}",
+                self.attempted, self.active
+            )
         } else {
             format!(
                 "{} unavailable, continuing on {} ({})",

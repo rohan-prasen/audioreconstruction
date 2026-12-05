@@ -162,14 +162,8 @@ mod tests {
 
     #[test]
     fn color_enabled_uses_semantic_palette_and_reset_background() {
-        let theme = Theme::resolve_with_env(
-            ColorMode::Auto,
-            MotionMode::Auto,
-            true,
-            false,
-            false,
-            false,
-        );
+        let theme =
+            Theme::resolve_with_env(ColorMode::Auto, MotionMode::Auto, true, false, false, false);
         assert!(theme.color_enabled);
         assert!(theme.motion_enabled);
         assert_eq!(theme.success.fg, Some(Color::Green));
@@ -182,14 +176,8 @@ mod tests {
 
     #[test]
     fn no_color_disables_ansi_colors_and_motion_in_auto_mode() {
-        let theme = Theme::resolve_with_env(
-            ColorMode::Auto,
-            MotionMode::Auto,
-            true,
-            true,
-            false,
-            false,
-        );
+        let theme =
+            Theme::resolve_with_env(ColorMode::Auto, MotionMode::Auto, true, true, false, false);
         assert!(!theme.color_enabled);
         assert!(!theme.motion_enabled);
         assert_eq!(theme.success.fg, None);
@@ -200,14 +188,8 @@ mod tests {
 
     #[test]
     fn reduced_motion_preserves_colors_while_disabling_shimmer() {
-        let theme = Theme::resolve_with_env(
-            ColorMode::Auto,
-            MotionMode::Auto,
-            true,
-            false,
-            false,
-            true,
-        );
+        let theme =
+            Theme::resolve_with_env(ColorMode::Auto, MotionMode::Auto, true, false, false, true);
         assert!(theme.color_enabled);
         assert!(!theme.motion_enabled);
     }
