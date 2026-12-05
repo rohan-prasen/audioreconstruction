@@ -174,49 +174,5 @@ fn invalid(message: &'static str) -> io::Error {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn writes_clipped_pcm16_flac() {
-        let directory = tempfile::tempdir().unwrap();
-        let config = ModelConfig::load(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/onnx/exported/config.json"),
-        )
-        .unwrap();
-        let path = directory.path().join("clipped.flac");
-        write_flac(&path, &[vec![2.0, 0.25], vec![-2.0, -0.25]], config).unwrap();
-        let mut info = sf::SF_INFO {
-            frames: 0,
-            samplerate: 0,
-            channels: 0,
-            format: 0,
-            sections: 0,
-            seekable: 0,
-        };
-        let file = SoundFile::open(&path, sf::SFM_READ, &mut info).unwrap();
-        assert_eq!(
-            (info.frames, info.channels, info.samplerate),
-            (2, 2, 44_100)
-        );
-        assert_eq!(info.format, sf::SF_FORMAT_FLAC | sf::SF_FORMAT_PCM_16);
-        let mut samples = [0_i16; 4];
-        // Four interleaved samples provide space for two stereo frames.
-        assert_eq!(
-            unsafe { sf::sf_readf_short(file.pointer(), samples.as_mut_ptr(), 2) },
-            2
-        );
-        assert_eq!(samples, [i16::MAX, i16::MIN, 8192, -8192]);
-    }
-
-    #[test]
-    fn normalization_preserves_balance_and_handles_silence() {
-        let mut audio = [vec![0.0, -0.5], vec![0.0, 0.25]];
-        normalize(&mut audio).unwrap();
-        assert_eq!(audio, [vec![0.0, -1.0], vec![0.0, 0.5]]);
-        let mut silence = [vec![0.0], vec![0.0]];
-        normalize(&mut silence).unwrap();
-        assert_eq!(silence, [vec![0.0], vec![0.0]]);
-        assert!(normalize(&mut [vec![f32::INFINITY]]).is_err());
-    }
-}
+#[path = "../tests/unit/audio.rs"]
+mod tests;
