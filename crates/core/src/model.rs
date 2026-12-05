@@ -10,7 +10,7 @@ use ort::{
 };
 use thiserror::Error;
 
-use crate::{ConfigError, ModelConfig, Progress, segments::run_segments};
+use crate::{ConfigError, ModelConfig, Progress, audio, segments::run_segments};
 
 /// An ONNX Runtime environment provisioned with a local shared library.
 pub struct Runtime(Environment);
@@ -35,6 +35,8 @@ pub enum ReconstructionError {
     Input(String),
     #[error("ONNX inference failed: {0}")]
     Inference(String),
+    #[error("could not write output {path}: {source}")]
+    Output { path: PathBuf, source: io::Error },
 }
 
 impl Runtime {
@@ -85,8 +87,48 @@ impl ReconstructionModel {
         self.config
     }
 
-    /// Runs the generator on channel-major PCM already prepared for this model.
-    pub fn reconstruct_prepared(
+    /// Reconstructs a source file and publishes a complete FLAC at the destination.
+    pub fn reconstruct_file(
+        &mut self,
+        input: impl AsRef<Path>,
+        output: impl AsRef<Path>,
+        progress: Option<&mut dyn FnMut(Progress)>,
+    ) -> Result<(), ReconstructionError> {
+        let (input, output) = (input.as_ref(), output.as_ref());
+        let output_error = |source| ReconstructionError::Output {
+            path: output.into(),
+            source,
+        };
+        if output.try_exists().map_err(output_error)?
+            && same_file::is_same_file(input, output).map_err(|error| {
+                ReconstructionError::Input(format!("{}: {error}", input.display()))
+            })?
+        {
+            return Err(output_error(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "source and destination are the same file",
+            )));
+        }
+        let mut channels = audio::prepare(input, self.config)
+            .map_err(|error| ReconstructionError::Input(format!("{}: {error}", input.display())))?;
+        self.reconstruct_prepared(&mut channels, progress)?;
+        let directory = output
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let staged = tempfile::Builder::new()
+            .suffix(".flac")
+            .tempfile_in(directory)
+            .map_err(output_error)?
+            .into_temp_path();
+        audio::write_flac(&staged, &channels, self.config).map_err(output_error)?;
+        staged
+            .persist(output)
+            .map_err(|error| output_error(error.error))?;
+        Ok(())
+    }
+
+    fn reconstruct_prepared(
         &mut self,
         channels: &mut [Vec<f32>],
         progress: Option<&mut dyn FnMut(Progress)>,

@@ -1,8 +1,12 @@
 //! In-process audio reconstruction using local Audioreconstruction assets.
 
+#[cfg(feature = "onnx")]
+mod audio;
 mod config;
 #[cfg(feature = "onnx")]
 mod model;
+#[cfg(feature = "onnx")]
+mod resample;
 #[cfg(feature = "onnx")]
 mod segments;
 

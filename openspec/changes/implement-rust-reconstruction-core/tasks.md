@@ -21,14 +21,14 @@
 
 ## 4. Port audio input preparation
 
-- [ ] 4.1 Decode input into the core's sample representation. Compare decoded frames and per-channel sample placement for MP3, WAV, FLAC, and qualified legacy formats. Verify missing, corrupt, empty, and unsupported data reports input failures.
-- [ ] 4.2 Implement channel coercion with mono duplication and excess-channel truncation. Test a single frame and multichannel sources with independently distinguishable channels.
-- [ ] 4.3 Implement reference-equivalent polyphase resampling and bounded rational rate calculation. Compare impulse, short-input, and tone fixtures to Python, including output frame counts and the final frames. Verify the matching-rate fast path preserves input samples.
-- [ ] 4.4 Implement shared peak normalization after resampling. Verify amplitude, left/right balance, silence, and rejection of non-finite values against the focused test fixtures.
+- [x] 4.1 Decode input into the core's sample representation. Compare decoded frames and per-channel sample placement for MP3, WAV, FLAC, and qualified legacy formats. Verify missing, corrupt, empty, and unsupported data reports input failures.
+- [x] 4.2 Implement channel coercion with mono duplication and excess-channel truncation. Test a single frame and multichannel sources with independently distinguishable channels.
+- [x] 4.3 Implement reference-equivalent polyphase resampling and bounded rational rate calculation. Compare impulse, short-input, and tone fixtures to Python, including output frame counts and the final frames. Verify the matching-rate fast path preserves input samples.
+- [x] 4.4 Implement shared peak normalization after resampling. Verify amplitude, left/right balance, silence, and rejection of non-finite values against the focused test fixtures.
 
 ## 5. Write FLAC and preserve metadata
 
-- [ ] 5.1 Encode reconstructed samples as PCM 16-bit FLAC using the supplied output path. Verify stream info, sample quantization, clipping behavior, and frame counts by reopening the output with an independent reader.
+- [x] 5.1 Encode reconstructed samples as PCM 16-bit FLAC using the supplied output path. Verify stream info, sample quantization, clipping behavior, and frame counts by reopening the output with an independent reader.
 - [ ] 5.2 Stage and finalize output before publishing it, with input/destination identity protection. Test same-path, symlink, and hardlink aliases where supported, replacement of a previous result, simulated write and finalization failures, and cleanup of partial output. Exercise the actual destination replacement on Windows.
 - [ ] 5.3 Port the reference ID3v2 and ID3v1 text mappings. Check ordinary tags, Unicode, track/disc formatting, multiple values and comments, ID3v1 fallback, and untagged or malformed metadata against the Python fixtures.
 - [ ] 5.4 Port cover selection. Test first nonempty front cover, fallback to the first nonempty attachment, and the exact picture type, MIME type, description, and bytes.
