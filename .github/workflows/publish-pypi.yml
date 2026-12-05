@@ -6,39 +6,179 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: GitHub Release tag to publish
+        description: GitHub Release tag to publish (e.g. audioreconstructor-v2.0.0)
         required: true
         type: string
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: publish-audioreconstructor-pypi
   cancel-in-progress: false
 
 jobs:
-  publish:
+  build-wheels:
+    name: Build wheel (${{ matrix.name }})
     if: startsWith(github.event.release.tag_name || inputs.release_tag, 'audioreconstructor-v')
-    runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/audioreconstructor/
+    runs-on: ${{ matrix.runner }}
     env:
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
-
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            os: linux
+          - name: macOS arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+            os: macos
+          - name: macOS Intel
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            os: macos
+          - name: Windows x64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            os: windows
     steps:
       - name: Check out release tag
         uses: actions/checkout@v4
         with:
           ref: ${{ env.RELEASE_TAG }}
 
+      - name: Validate package version matches release tag
+        shell: bash
+        run: |
+          pkg_version="$(python3 -c 'import pathlib, re; text=pathlib.Path("crates/python-bindings/pyproject.toml").read_text(); print(re.search(r"^version = \"([^\"]+)\"$", text, re.MULTILINE).group(1))')"
+          expected_tag="audioreconstructor-v${pkg_version}"
+          if [[ "${RELEASE_TAG}" != "${expected_tag}" ]]; then
+            echo "Release tag ${RELEASE_TAG} does not match crates/python-bindings/pyproject.toml version ${pkg_version}" >&2
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install libsndfile (macOS)
+        if: matrix.os == 'macos'
+        run: |
+          brew install libsndfile pkg-config
+          sndfile_prefix="$(brew --prefix libsndfile)"
+          echo "RUSTFLAGS=-L ${sndfile_prefix}/lib" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=${sndfile_prefix}/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: Install libsndfile (Windows)
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2-win64.zip" -OutFile "libsndfile.zip"
+          Expand-Archive -Path "libsndfile.zip" -DestinationPath "C:\libsndfile-extract" -Force
+          $root = Get-ChildItem "C:\libsndfile-extract" | Select-Object -First 1 -ExpandProperty FullName
+          Move-Item $root "C:\libsndfile"
+          "RUSTFLAGS=-L native=C:\libsndfile\lib" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build Linux manylinux wheel
+        if: matrix.os == 'linux'
+        uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          working-directory: crates/python-bindings
+          target: ${{ matrix.target }}
+          manylinux: "2_28"
+          args: --release --out dist -i python3.12
+          before-script-linux: |
+            dnf install -y epel-release || true
+            dnf --enablerepo=powertools install -y libsndfile-devel pkgconf-pkg-config || dnf install -y libsndfile-devel pkgconf-pkg-config
+            pkg-config --modversion sndfile
+
+      - name: Build macOS / Windows wheel
+        if: matrix.os != 'linux'
+        uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          working-directory: crates/python-bindings
+          target: ${{ matrix.target }}
+          args: --release --out dist -i python
+
+      - name: Repair macOS wheel with delocate
+        if: matrix.os == 'macos'
+        run: |
+          python -m pip install --upgrade delocate
+          mkdir -p crates/python-bindings/dist-repaired
+          delocate-wheel -w crates/python-bindings/dist-repaired -v crates/python-bindings/dist/*.whl
+          rm -rf crates/python-bindings/dist
+          mv crates/python-bindings/dist-repaired crates/python-bindings/dist
+
+      - name: Repair Windows wheel with delvewheel
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade delvewheel
+          New-Item -ItemType Directory -Force -Path crates\python-bindings\dist-repaired | Out-Null
+          delvewheel repair --add-path C:\libsndfile\bin -w crates\python-bindings\dist-repaired crates\python-bindings\dist\*.whl
+          Remove-Item -Recurse -Force crates\python-bindings\dist
+          Move-Item crates\python-bindings\dist-repaired crates\python-bindings\dist
+
+      - name: Smoke test self-contained wheel (Unix)
+        if: matrix.os != 'windows'
+        shell: bash
+        run: |
+          expected_version="${RELEASE_TAG#audioreconstructor-v}"
+          python -m venv /tmp/smoke-venv
+          /tmp/smoke-venv/bin/pip install --no-deps crates/python-bindings/dist/*.whl
+          /tmp/smoke-venv/bin/python -c "import audioreconstructor; print(audioreconstructor.__version__); assert audioreconstructor.__version__ == '${expected_version}'"
+          /tmp/smoke-venv/bin/audioreconstructor --version
+          /tmp/smoke-venv/bin/python -m audioreconstructor --version
+
+      - name: Smoke test self-contained wheel (Windows)
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          $expectedVersion = $env:RELEASE_TAG -replace '^audioreconstructor-v', ''
+          python -m venv C:\smoke-venv
+          $wheel = (Get-ChildItem crates\python-bindings\dist\*.whl | Select-Object -First 1).FullName
+          C:\smoke-venv\Scripts\pip.exe install --no-deps $wheel
+          C:\smoke-venv\Scripts\python.exe -c "import audioreconstructor; print(audioreconstructor.__version__); assert audioreconstructor.__version__ == '$expectedVersion'"
+          C:\smoke-venv\Scripts\audioreconstructor.exe --version
+          C:\smoke-venv\Scripts\python.exe -m audioreconstructor --version
+
+      - name: Upload wheel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.target }}
+          path: crates/python-bindings/dist/*.whl
+          if-no-files-found: error
+
+  publish:
+    name: Publish wheels to PyPI
+    needs: [build-wheels]
+    if: startsWith(github.event.release.tag_name || inputs.release_tag, 'audioreconstructor-v')
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    environment:
+      name: pypi
+      url: https://pypi.org/project/audioreconstructor/
+    steps:
       - name: Install uv
         uses: astral-sh/setup-uv@v6
 
-      - name: Build package
-        run: uv build packages/cli
+      - name: Download built wheels
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: wheel-*
+          merge-multiple: true
+
+      - name: List wheels to publish
+        run: ls -la dist
 
       - name: Publish to PyPI
-        run: uv publish packages/cli/dist/* --trusted-publishing always
+        run: uv publish dist/*.whl --trusted-publishing always
