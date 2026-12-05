@@ -79,5 +79,5 @@ jobs:
       - name: Build and verify Python CLI bindings
         run: |
           uv sync --locked --package audioreconstructor --no-dev
-          uv run --locked --no-sync python -c 'import audioreconstructor; assert audioreconstructor.__version__ == "2.0.0"'
+          uv run --locked --no-sync python -c 'import audioreconstructor; assert audioreconstructor.__version__ == "2.0.1"'
           uv run --locked --no-sync audioreconstructor --version
