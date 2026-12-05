@@ -174,6 +174,7 @@ data/
 - Audio is always stereo (`in_channels=2`), 44.1kHz
 - Model weights use safetensors format exclusively (not `.pt`)
 - Upload limit on both inference servers: 25 MB / 6 minutes duration
+- Every module, crate, or package MUST have separate `src/` and `tests/` folders: keep all tests under `tests/` (in Rust crates, place unit tests in `tests/unit/<module>.rs` linked via `#[cfg(test)] #[path = "../tests/unit/<module>.rs"] mod tests;`) and never leave inline test blocks inside `src/` files.
 
 ## Agent skills
 
