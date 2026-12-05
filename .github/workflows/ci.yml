@@ -20,6 +20,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Install native audio dependencies
+        run: sudo apt-get update && sudo apt-get install -y libsndfile1-dev pkg-config
+
       - name: Install uv
         uses: astral-sh/setup-uv@v6
         with:
@@ -73,7 +76,8 @@ jobs:
 
       - run: cargo test --workspace --locked
 
-      - name: Build and import Python bindings
+      - name: Build and verify Python CLI bindings
         run: |
-          uv sync --locked --package audioreconstructor-native --no-dev
-          uv run --locked --no-sync python -c 'from audioreconstructor_native import hello; assert hello() == "Hello from audioreconstructor-native!"'
+          uv sync --locked --package audioreconstructor --no-dev
+          uv run --locked --no-sync python -c 'import audioreconstructor; assert audioreconstructor.__version__ == "2.0.0"'
+          uv run --locked --no-sync audioreconstructor --version
