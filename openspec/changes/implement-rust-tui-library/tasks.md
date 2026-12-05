@@ -6,8 +6,8 @@
 
 ## 2. Shimmer engine, rotating audiophile copy, and layout truncation
 
-- [ ] 2.1 Implement the spinner frames, rotating audiophile status phrases, and horizontal shimmer sweep `Span` builder in `crates/tui/src/shimmer.rs`. Verify unit tests confirm the highlight band sweeps smoothly across frames in motion-enabled mode, respects caller status overrides, and emits static un-animated spans under reduced motion or `NO_COLOR`.
-- [ ] 2.2 Implement Unicode-width-aware truncation and formatting helpers (elapsed duration, byte sizes, segment ratios, track labels) in `crates/tui/src/render.rs`. Verify unit tests cover ASCII, accented Unicode (`"Über test — extended mix.mp3"`), CJK wide characters, and extreme narrow widths (20 and 36 columns) without panicking.
+- [x] 2.1 Implement the spinner frames, rotating audiophile status phrases, and horizontal shimmer sweep `Span` builder in `crates/tui/src/shimmer.rs`. Verify unit tests confirm the highlight band sweeps smoothly across frames in motion-enabled mode, respects caller status overrides, and emits static un-animated spans under reduced motion or `NO_COLOR`.
+- [x] 2.2 Implement Unicode-width-aware truncation and formatting helpers (elapsed duration, byte sizes, segment ratios, track labels) in `crates/tui/src/render.rs`. Verify unit tests cover ASCII, accented Unicode (`"Über test — extended mix.mp3"`), CJK wide characters, and extreme narrow widths (20 and 36 columns) without panicking.
 
 ## 3. Pure Ratatui view renderers (headless `TestBackend` verified)
 
