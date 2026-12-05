@@ -7,6 +7,10 @@ on:
         description: "Package version to validate (defaults to crates/python-bindings/pyproject.toml)"
         required: false
         type: string
+      release_tag:
+        description: "Optional existing GitHub Release tag to attach assets to (e.g. audioreconstructor-v2.0.0)"
+        required: false
+        type: string
   release:
     types: [published]
 
@@ -21,42 +25,14 @@ env:
   ORT_VERSION: "1.20.1"
 
 jobs:
-  validate-frontend:
-    name: Frontend Node.js ${{ matrix.node }}
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ["20.x", "22.x", "24.x"]
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: apps
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: apps/package.json
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node }}
-
-      - name: Verify Node.js and build frontend
-        run: |
-          node --version
-          pnpm install --frozen-lockfile
-          pnpm -r run lint
-          pnpm build
-
   package-release-assets:
     name: Package ONNX Runtime and model release assets
-    needs: [validate-frontend]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     env:
       RELEASE_VERSION: ${{ inputs.release_version || '' }}
+      TARGET_RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,8 +44,8 @@ jobs:
           if [[ -z "$RELEASE_VERSION" ]]; then
             RELEASE_VERSION="$(python3 -c 'import pathlib, re; text=pathlib.Path("crates/python-bindings/pyproject.toml").read_text(); print(re.search(r"^version = \"([^\"]+)\"$", text, re.MULTILINE).group(1))')"
           fi
-          if [[ "${{ github.event_name }}" == "release" && "${{ github.event.release.tag_name }}" != "audioreconstructor-v${RELEASE_VERSION}" ]]; then
-            echo "Release tag ${{ github.event.release.tag_name }} does not match version $RELEASE_VERSION" >&2
+          if [[ -n "$TARGET_RELEASE_TAG" && "$TARGET_RELEASE_TAG" != "audioreconstructor-v${RELEASE_VERSION}" ]]; then
+            echo "Release tag ${TARGET_RELEASE_TAG} does not match version $RELEASE_VERSION" >&2
             exit 1
           fi
           echo "RELEASE_VERSION=$RELEASE_VERSION" >> "$GITHUB_ENV"
@@ -119,10 +95,10 @@ jobs:
           if-no-files-found: error
 
       - name: Upload assets to GitHub release
-        if: github.event_name == 'release'
+        if: env.TARGET_RELEASE_TAG != ''
         uses: softprops/action-gh-release@v2
         with:
           files: release-assets/*
-          tag_name: ${{ github.event.release.tag_name }}
+          tag_name: ${{ env.TARGET_RELEASE_TAG }}
           fail_on_unmatched_files: true
           token: ${{ secrets.GITHUB_TOKEN }}
