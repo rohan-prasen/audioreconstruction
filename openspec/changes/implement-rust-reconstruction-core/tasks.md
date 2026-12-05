@@ -8,8 +8,8 @@
 
 ## 2. Add the local model and configuration boundary
 
-- [ ] 2.1 Replace the unused core scaffold with the first tested library boundary after confirming no consumers call the placeholder. Verify the core builds and the existing workspace can still compile.
-- [ ] 2.2 Implement the validated config reader. Test the checked-in config, additional export fields, missing fields, zero and invalid values, overflow, and input path errors.
+- [x] 2.1 Replace the unused core scaffold with the first tested library boundary after confirming no consumers call the placeholder. Verify the core builds and the existing workspace can still compile.
+- [x] 2.2 Implement the validated config reader. Test the checked-in config, additional export fields, missing fields, zero and invalid values, overflow, and input path errors.
 - [ ] 2.3 Implement ONNX session loading and tensor contract validation behind the core inference feature. Test real assets, mismatched config/model pairs, incorrect tensor name, type and shape, and missing native runtime. Verify distinct configuration, asset, and runtime errors.
 
 ## 3. Implement the in-memory reconstruction loop
