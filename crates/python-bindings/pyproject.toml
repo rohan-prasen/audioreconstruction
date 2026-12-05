@@ -1,24 +1,51 @@
 [project]
-name = "audioreconstructor-native"
-version = "1.0.0"
-description = "Python bindings for the Audioreconstructor Rust workspace"
+name = "audioreconstructor"
+version = "2.0.0"
+description = "Command-line audio reconstruction powered by the native Rust Audioreconstruction ONNX engine"
 readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
 authors = [
-    { name = "Rohan Prasen Kedari", email = "rohanprasenkedari@gmail.com" }
+    { name = "Rohan Prasen Kedari", email = "rohanprasenkedari@gmail.com" },
 ]
-requires-python = ">=3.12"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS :: MacOS X",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Rust",
+    "Topic :: Multimedia :: Sound/Audio",
+]
+keywords = ["audio", "onnx", "super-resolution", "cli", "rust"]
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/rohan-prasen/audioreconstruction"
+Repository = "https://github.com/rohan-prasen/audioreconstruction"
+Issues = "https://github.com/rohan-prasen/audioreconstruction/issues"
+
+[project.scripts]
+audioreconstructor = "audioreconstructor:main"
+
 [tool.maturin]
-module-name = "audioreconstructor_native._core"
-python-packages = ["audioreconstructor_native"]
+module-name = "audioreconstructor._core"
+python-packages = ["audioreconstructor"]
 python-source = "src"
 
 [tool.uv]
 cache-keys = [
     { file = "pyproject.toml" },
+    { file = "Cargo.toml" },
     { file = "src/**/*.rs" },
     { file = "../*/Cargo.toml" },
+    { file = "../cli/src/**/*.rs" },
     { file = "../core/src/**/*.rs" },
     { file = "../tui/src/**/*.rs" },
     { file = "../../Cargo.toml" },

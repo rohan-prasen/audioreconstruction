@@ -48,8 +48,6 @@ design/index.html
 .github/skills/impeccable/scripts
 .opencode/skills/impeccable/scripts/
 
-# vendored skill/plugin docs (bloat, not source)
-.agents/
 
 .claude-flow/*
 graphify-out/cost.json
@@ -58,5 +56,5 @@ node_modules
 
 # Rust build output and locally built Python extensions
 target/
-/crates/python-bindings/src/audioreconstructor_native/_core*.so
-/crates/python-bindings/src/audioreconstructor_native/_core*.pyd
+/crates/python-bindings/src/audioreconstructor/_core*.so
+/crates/python-bindings/src/audioreconstructor/_core*.pyd

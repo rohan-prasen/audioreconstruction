@@ -4,8 +4,19 @@ version = "1.0.0"
 edition = "2024"
 
 [features]
-# The draft Rust ONNX runtime has no bundled Apple Silicon build.
-onnx = [ "dep:onnxruntime"]
+onnx = ["dep:id3", "dep:libloading", "dep:metaflac", "dep:ort", "dep:same-file", "dep:sndfile-sys", "dep:tempfile"]
 
 [dependencies]
-onnxruntime = { version = "0.0.14", optional = true }
+id3 = { version = "1.17", optional = true }
+libloading = { version = "0.9", optional = true }
+metaflac = { version = "0.2.8", optional = true }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-20", "coreml", "directml"], optional = true }
+same-file = { version = "1", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sndfile-sys = { version = "0.3.1", optional = true }
+tempfile = { version = "3", optional = true }
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"

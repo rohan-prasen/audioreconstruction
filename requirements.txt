@@ -25,7 +25,6 @@ cbor2==6.3.0
     # via modal
 certifi==2026.11.20
     # via
-    #   audioreconstructor
     #   modal
     #   requests
 cffi==2.1.1
@@ -38,7 +37,6 @@ click==8.5.1
     # via
     #   audioreconstruction-benchmarks
     #   audioreconstruction-model
-    #   audioreconstructor
     #   modal
     #   uvicorn
 coloredlogs==15.0.1
@@ -213,7 +211,6 @@ rich==15.0.0
     # via
     #   audioreconstruction-benchmarks
     #   audioreconstruction-model
-    #   audioreconstructor
     #   modal
 safetensors==0.8.0
     # via

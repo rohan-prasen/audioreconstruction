@@ -1,14 +1,23 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! In-process audio reconstruction using local Audioreconstruction assets.
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+#[cfg(feature = "onnx")]
+mod audio;
+mod config;
+#[cfg(feature = "onnx")]
+mod metadata;
+#[cfg(feature = "onnx")]
+mod model;
+#[cfg(feature = "onnx")]
+mod provider;
+#[cfg(feature = "onnx")]
+mod resample;
+#[cfg(feature = "onnx")]
+mod segments;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use config::{ConfigError, ModelConfig};
+#[cfg(feature = "onnx")]
+pub use model::{ReconstructionError, ReconstructionModel, ReconstructionReport, Runtime};
+#[cfg(feature = "onnx")]
+pub use provider::{Provider, ProviderFallback, ProviderPreference};
+#[cfg(feature = "onnx")]
+pub use segments::Progress;

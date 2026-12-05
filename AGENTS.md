@@ -4,7 +4,7 @@ This file provides guidance for coding agents working in this repository.
 
 ## Project Overview
 
-GAN-based audio super-resolution: reconstructs high-fidelity FLAC from lossy MP3 (128/256/320 kbps). Uses a 1D U-Net generator (~28M params) with a multi-scale discriminator (~25M params), trained with mixed-precision on CUDA. Two FastAPI servers wrap the trained generator for inference — a local dev server (`packages/backend/`) and a production server (`packages/api/`) deployed to Modal.com GPU containers. A third delivery path ships the model as a torch-free ONNX CLI (`packages/cli/`, the `audioreconstructor` PyPI package).
+GAN-based audio super-resolution: reconstructs high-fidelity FLAC from lossy MP3 (128/256/320 kbps). Uses a 1D U-Net generator (~28M params) with a multi-scale discriminator (~25M params), trained with mixed-precision on CUDA. Two FastAPI servers wrap the trained generator for inference — a local dev server (`packages/backend/`) and a production server (`packages/api/`) deployed to Modal.com GPU containers. A third delivery path ships the model as a native Rust ONNX CLI (`crates/{core,tui,cli}` packaged for PyPI via Maturin + PyO3 in `crates/python-bindings/`, the `audioreconstructor` PyPI package).
 
 For product intent and the target user, see `PRODUCT.md`; for the design system (color tokens, typography), see `DESIGN.md`. `CLAUDE.md` and `GEMINI.md` link to this guide.
 
@@ -56,15 +56,14 @@ uv run python -m audioreconstruction_onnx.inference \
   --model packages/onnx/exported/model.onnx --config packages/onnx/exported/config.json \
   --input song.mp3 --output song.flac
 (cd packages/onnx && uv run --no-project --isolated --python 3.12 --with-requirements requirements.txt pyinstaller audioreconstructor.spec)
-uv run python packages/cli/tools/generate_manifest.py --help
+uv run python crates/python-bindings/tools/generate_manifest.py --help
 
-# Published CLI package (packages/cli/ — the `audioreconstructor` PyPI package)
-uv run pytest packages/cli/tests              # tests (unittest-based; also `python -m unittest`)
-uv run ruff check packages/cli        # lint
+# Published CLI package (crates/python-bindings/ — the `audioreconstructor` PyPI package)
+uv run pytest crates/python-bindings/tests
+uv run ruff check crates/python-bindings
 
-# Rust workspace and Python bindings
+# Rust workspace
 cargo test --workspace --locked
-uv sync --locked --group native
 ```
 
 ## Architecture
@@ -133,14 +132,11 @@ A **separate, self-contained delivery path** from the FastAPI servers: it runs t
 - **`packages/onnx/export.py`** — converts the trained PyTorch generator to `packages/onnx/exported/model.onnx` + `config.json`.
 - **`packages/onnx/inference.py`** — torch-free ONNX inference program (onnxruntime + soundfile + scipy + mutagen for ID3→Vorbis metadata copy). It's a **subprocess** with a line-oriented stdout/stderr contract: `PROGRESS <0-100>`, `DONE <path>` (exit 0), `ERROR <CODE> <msg>` (exit non-zero). One process per file.
 - **`packages/onnx/audioreconstructor.spec`** — PyInstaller spec that bundles `inference.py` + onnxruntime/soundfile/scipy into a standalone `audioreconstructor` native executable (per-OS).
-- **`packages/cli/`** — the published PyPI package `audioreconstructor` (Click + Rich TUI). It does **not** bundle the model or native runtime. Instead:
-  - `app.py` — Click group with three subcommands: `setup`, `doctor`, `enhance` (`--input`/`--output` for one file, `--folder` for a recursive batch).
-  - `cli.py` — downloads the native executable, `model.onnx`, and `config.json` from the **GitHub Release tagged `audioreconstructor-v<version>`** matching the installed package version, verifying SHA-256 against `manifest.json` (retries + backoff on transient errors), caches them per-version, then spawns the native binary and parses the PROGRESS/DONE/ERROR contract.
-  - `batch.py` — folder discovery + output mapping: mirrors the input tree under `<folder>/enhanced/`, skipping the output dir and hidden files.
-  - `ui.py` — Spotify-styled Rich TUI (banners, progress, result/summary panels).
-  - `tools/generate_manifest.py` — produces the `manifest.json` (SHA-256 + byte size per asset) uploaded to each release.
+- **`crates/core/`**, **`crates/tui/`**, **`crates/cli/`** — native Rust reconstruction engine (`libsndfile`, Kaiser-windowed sinc resampler, ONNX Runtime, exact metadata preservation), Codex-CLI-style inline Ratatui TUI (with Braille logo banner and shimmer), and Clap CLI (`setup`, `doctor`, `enhance`, `version`).
+- **`crates/python-bindings/`** — the published PyPI package `audioreconstructor` (Maturin + PyO3 `abi3-py39`, zero Python runtime dependencies). Exposes a thin Python entrypoint (`audioreconstructor` script and `python -m audioreconstructor`) delegating in-process via GIL-detached `run_cli(argv)` directly to `crates/cli`.
+  - `tools/generate_manifest.py` — produces the schema-1 `manifest.json` (SHA-256 + byte size per asset) uploaded to each release.
 
-**Release flow:** build native exe with PyInstaller → `generate_manifest.py` → upload exe + `model.onnx` + `config.json` + `manifest.json` to a GitHub Release tagged `audioreconstructor-v<version>` → bump `packages/cli/pyproject.toml` version to match. The package version and release tag **must** stay in lockstep — `setup` derives the release tag from the installed version.
+**Release flow:** run `crates/python-bindings/tools/generate_manifest.py` → upload platform ONNX Runtime libraries + `model.onnx` + `config.json` + `manifest.json` to a GitHub Release tagged `audioreconstructor-v<version>` → build and publish Maturin wheels matching `crates/python-bindings/pyproject.toml`. The package version and release tag **must** stay in lockstep — `setup` derives the release tag from the installed version.
 
 ### Frontend (`apps/web/`)
 
@@ -174,6 +170,7 @@ data/
 - Audio is always stereo (`in_channels=2`), 44.1kHz
 - Model weights use safetensors format exclusively (not `.pt`)
 - Upload limit on both inference servers: 25 MB / 6 minutes duration
+- Every module, crate, or package MUST have separate `src/` and `tests/` folders: keep all tests under `tests/` (in Rust crates, place unit tests in `tests/unit/<module>.rs` linked via `#[cfg(test)] #[path = "../tests/unit/<module>.rs"] mod tests;`) and never leave inline test blocks inside `src/` files.
 
 ## Agent skills
 
