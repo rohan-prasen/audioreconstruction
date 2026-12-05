@@ -64,6 +64,12 @@ fn runs_current_export_and_reuses_session() {
         assert_eq!(seen.len(), len.div_ceil(config.segment_length()));
     }
     let dir = tempfile::tempdir().unwrap();
+    let unrelated = dir.path().join("not-a-runtime");
+    fs::write(&unrelated, b"plain file").unwrap();
+    assert!(matches!(
+        Runtime::load(unrelated),
+        Err(ReconstructionError::Runtime(_))
+    ));
     let mismatched = dir.path().join("config.json");
     fs::write(
         &mismatched,

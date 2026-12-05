@@ -11,7 +11,20 @@ import numpy as np
 import soundfile as sf
 from audioreconstruction_onnx.inference import convert
 from mutagen.flac import FLAC
-from mutagen.id3 import APIC, COMM, ID3, TALB, TIT2, TPE1, TPOS, TRCK
+from mutagen.id3 import (
+    APIC,
+    COMM,
+    ID3,
+    TALB,
+    TCON,
+    TDAT,
+    TIME,
+    TIT2,
+    TPE1,
+    TPOS,
+    TRCK,
+    TYER,
+)
 
 ASSETS = Path(__file__).resolve().parents[3] / "packages/onnx/exported"
 SEGMENT = 131_072
@@ -66,7 +79,8 @@ def generate(directory: Path) -> list[Path]:
 
     tagged = directory / "tagged.mp3"
     legacy = directory / "id3v1.mp3"
-    for path in (tagged, legacy):
+    dated = directory / "id3v23.mp3"
+    for path in (tagged, legacy, dated):
         transcode(directory / "stereo-48k.wav", path, "libmp3lame")
     tags = ID3()
     tags.add(TIT2(encoding=3, text="Über test"))
@@ -78,6 +92,12 @@ def generate(directory: Path) -> list[Path]:
     tags.add(APIC(encoding=3, mime="image/png", type=4, desc="back", data=PNG))
     tags.add(APIC(encoding=3, mime="image/png", type=3, desc="front", data=PNG))
     tags.save(tagged, v1=0)
+    older = ID3()
+    older.add(TCON(encoding=0, text="(17)"))
+    older.add(TYER(encoding=0, text="2000"))
+    older.add(TDAT(encoding=0, text="1809"))
+    older.add(TIME(encoding=0, text="0459"))
+    older.save(dated, v1=0, v2_version=3)
 
     ID3().delete(legacy, delete_v1=True, delete_v2=True)
     with legacy.open("ab") as handle:
@@ -102,7 +122,17 @@ def generate(directory: Path) -> list[Path]:
         )
     for name in ("aac.aac", "aac.m4a"):
         transcode(directory / "stereo-48k.wav", directory / name, "aac")
-    return [directory / name for name in (*fixtures, tagged.name, legacy.name)]
+    return [
+        directory / name
+        for name in (
+            *fixtures,
+            tagged.name,
+            legacy.name,
+            dated.name,
+            "vorbis.ogg",
+            "opus.opus",
+        )
+    ]
 
 
 def measure(source: Path, first: Path, repeat: Path) -> dict:
@@ -152,7 +182,7 @@ def main() -> None:
             directory / "reference" / f"{source.name}.flac",
             directory / "repeat" / f"{source.name}.flac",
         )
-    for name in ("vorbis.ogg", "opus.opus", "aac.aac", "aac.m4a"):
+    for name in ("aac.aac", "aac.m4a"):
         try:
             info = sf.info(directory / "input" / name)
             report[name] = {

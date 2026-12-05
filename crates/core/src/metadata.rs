@@ -10,7 +10,6 @@ const TEXT_FIELDS: &[(&str, &str)] = &[
     ("TDRC", "DATE"),
     ("TRCK", "TRACKNUMBER"),
     ("TPOS", "DISCNUMBER"),
-    ("TCON", "GENRE"),
     ("TPE2", "ALBUMARTIST"),
     ("TCOM", "COMPOSER"),
     ("TCOP", "COPYRIGHT"),
@@ -106,8 +105,17 @@ fn add_id3v2(tag: &Tag, fields: &mut BTreeMap<&'static str, String>) {
         if let Some(text) = tag.get(id).and_then(|frame| frame.content().text())
             && !text.is_empty()
         {
-            fields.insert(name, text.to_owned());
+            let value = if id == "TDRC" {
+                text.replace('T', " ").replace('\0', ",")
+            } else {
+                text.to_owned()
+            };
+            fields.insert(name, value);
         }
+    }
+    let genres = tag.genres_parsed();
+    if !genres.is_empty() {
+        fields.insert("GENRE", genres.join("\0"));
     }
     if !fields.contains_key("DATE")
         && let Some(year) = tag.get("TYER").and_then(|frame| frame.content().text())
@@ -119,6 +127,13 @@ fn add_id3v2(tag: &Tag, fields: &mut BTreeMap<&'static str, String>) {
             .filter(|text| text.len() == 4 && text.bytes().all(|byte| byte.is_ascii_digit()))
         {
             date.push_str(&format!("-{}-{}", &day_month[2..], &day_month[..2]));
+            if let Some(time) = tag
+                .get("TIME")
+                .and_then(|frame| frame.content().text())
+                .filter(|text| text.len() == 4 && text.bytes().all(|byte| byte.is_ascii_digit()))
+            {
+                date.push_str(&format!(" {}:{}:00", &time[..2], &time[2..]));
+            }
         }
         fields.insert("DATE", date);
     }

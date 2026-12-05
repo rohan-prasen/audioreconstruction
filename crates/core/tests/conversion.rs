@@ -28,6 +28,7 @@ fn reconstructs_reference_files() {
         "silent-mono.wav",
         "tagged.mp3",
         "id3v1.mp3",
+        "id3v23.mp3",
         "vorbis.ogg",
         "opus.opus",
     ] {
@@ -38,7 +39,7 @@ fn reconstructs_reference_files() {
         assert_eq!(report.fallback, None);
         assert_eq!(
             report.metadata_warning.is_none(),
-            matches!(name, "tagged.mp3" | "id3v1.mp3")
+            matches!(name, "tagged.mp3" | "id3v1.mp3" | "id3v23.mp3")
         );
         assert_eq!(&fs::read(output).unwrap()[..4], b"fLaC");
     }
