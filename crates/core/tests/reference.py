@@ -93,7 +93,7 @@ def generate(directory: Path) -> list[Path]:
     tags.add(APIC(encoding=3, mime="image/png", type=3, desc="front", data=PNG))
     tags.save(tagged, v1=0)
     older = ID3()
-    older.add(TCON(encoding=0, text="(17)"))
+    older.add(TCON(encoding=0, text="(17)(174)Rock"))
     older.add(TYER(encoding=0, text="2000"))
     older.add(TDAT(encoding=0, text="1809"))
     older.add(TIME(encoding=0, text="0459"))

@@ -1,6 +1,18 @@
 use super::*;
 
 #[test]
+fn keeps_individual_genres_and_normalizes_reference_indices() {
+    assert_eq!(parse_genres("(17)(174)Rock"), ["Rock", "Nu-Breakz"]);
+    assert_eq!(
+        parse_genres("(40)Alternative"),
+        ["Alt. Rock", "Alternative"]
+    );
+    assert_eq!(parse_genres("RX"), ["Remix"]);
+    assert_eq!(parse_genres("((Unknown"), ["(Unknown"]);
+    assert_eq!(parse_genres("255"), ["Unknown"]);
+}
+
+#[test]
 fn rejects_blocks_larger_than_the_flac_length_field() {
     assert!(check_block_size(MAX_BLOCK_SIZE, "cover").is_ok());
     assert!(check_block_size(MAX_BLOCK_SIZE + 1, "Vorbis comments").is_err());
