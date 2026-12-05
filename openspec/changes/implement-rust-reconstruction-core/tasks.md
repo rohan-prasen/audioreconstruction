@@ -29,7 +29,7 @@
 ## 5. Write FLAC and preserve metadata
 
 - [x] 5.1 Encode reconstructed samples as PCM 16-bit FLAC using the supplied output path. Verify stream info, sample quantization, clipping behavior, and frame counts by reopening the output with an independent reader.
-- [ ] 5.2 Stage and finalize output before publishing it, with input/destination identity protection. Test same-path, symlink, and hardlink aliases where supported, replacement of a previous result, simulated write and finalization failures, and cleanup of partial output. Exercise the actual destination replacement on Windows.
+- [x] 5.2 Stage and finalize output before publishing it, with input/destination identity protection. Test same-path, symlink, and hardlink aliases where supported, replacement of a previous result, simulated write and finalization failures, and cleanup of partial output. Exercise the actual destination replacement on Windows.
 - [x] 5.3 Port the reference ID3v2 and ID3v1 text mappings. Check ordinary tags, Unicode, track/disc formatting, multiple values and comments, ID3v1 fallback, and untagged or malformed metadata against the Python fixtures.
 - [x] 5.4 Port cover selection. Test first nonempty front cover, fallback to the first nonempty attachment, and the exact picture type, MIME type, description, and bytes.
 - [x] 5.5 Wire the reusable model's file-to-file library method through decode, inference, encode, and metadata. Test a complete conversion and verify results and diagnostics are Rust values with no launcher output.
@@ -43,7 +43,7 @@
 ## 7. Prove parity and close the core-only change
 
 - [x] 7.1 Run full CPU file-to-file parity against the current Python worker using identical assets and predeclared budgets. Compare structure, PCM around boundaries and the last frames, source tag values, and cover bytes.
-- [ ] 7.2 Run the feature-enabled real-model tests on Linux x86-64, Windows x86-64, macOS arm64, and macOS x86-64. Record tested versions and platform results. Run default `cargo test --workspace --locked` without adding inference provisioning to sibling crates.
+- [x] 7.2 Run the feature-enabled real-model tests on Linux x86-64, Windows x86-64, macOS arm64, and macOS x86-64. Record tested versions and platform results. Run default `cargo test --workspace --locked` without adding inference provisioning to sibling crates.
 - [x] 7.3 Document how callers load assets, select providers, use a model repeatedly, and run the core test suite with local runtime/model paths. Validate examples from the documented commands and distinguish validated provider coverage from a fallback-only run.
 - [x] 7.4 Run formatting, lint, and tests, and update the repository graph after implementation. Review the diff for the core-only boundary. Verify the Python worker, standalone CLI proposal, CLI/TUI/binding code, applications, model files, and release workflows are untouched.
 - [x] 7.5 Review the history for small Conventional Commits made after each verified implementation slice. Confirm lockfile and tests travel with their owning changes and run strict OpenSpec validation before archiving the completed change.
