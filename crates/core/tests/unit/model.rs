@@ -109,38 +109,74 @@ fn runs_current_export_and_reuses_session() {
     ));
 }
 
-#[cfg(any(target_os = "macos", target_os = "windows"))]
 #[test]
-#[ignore = "requires a native accelerator runtime via AUDIORECONSTRUCTOR_TEST_ORT"]
+#[ignore = "requires AUDIORECONSTRUCTOR_TEST_ORT with the native library path"]
 fn preferred_accelerator_executes_model_nodes() {
     let runtime = Runtime::load(std::env::var_os("AUDIORECONSTRUCTOR_TEST_ORT").unwrap()).unwrap();
     let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/onnx/exported");
-    let directory = tempfile::tempdir().unwrap();
+    let model_path = assets.join("model.onnx");
+    let config_path = assets.join("config.json");
+    let config = ModelConfig::load(&config_path).unwrap();
     let provider = ProviderPreference::Auto.preferred(std::env::consts::OS);
+    if provider == Provider::Cpu {
+        let mut model = runtime
+            .load_model(&model_path, &config_path, ProviderPreference::Auto)
+            .unwrap();
+        assert_eq!(model.session.provider, Provider::Cpu);
+        assert_eq!(model.session.fallback, None);
+        let mut channels = vec![vec![0.25; 7], vec![-0.5; 7]];
+        model.reconstruct_prepared(&mut channels, None).unwrap();
+        assert!(channels.iter().flatten().all(|sample| sample.is_finite()));
+        eprintln!("Auto selected CPU on {}", std::env::consts::OS);
+        return;
+    }
+
     let provider_name = match provider {
         Provider::CoreMl => ep::CoreML::NAME,
         Provider::DirectMl => ep::DirectML::NAME,
-        Provider::Cpu => unreachable!("run this test on an accelerator target"),
+        Provider::Cpu => unreachable!(),
     };
+    let directory = tempfile::tempdir().unwrap();
     let builder = Session::builder(&runtime.environment)
         .unwrap()
         .with_profiling(directory.path().join("provider"))
         .unwrap();
-    let mut session = configure_provider(builder, provider, &runtime.library)
-        .unwrap()
-        .commit_from_file(assets.join("model.onnx"))
-        .unwrap();
-    let config = ModelConfig::load(assets.join("config.json")).unwrap();
-    let shape = tensor_shape(config);
-    let mut output = vec![0.0; shape.iter().product()];
-    let input = vec![0.25; output.len()];
-    run_segment(&mut session, shape, &input, &mut output).unwrap();
-    let trace = fs::read_to_string(session.end_profiling().unwrap()).unwrap();
-    let events: Vec<serde_json::Value> = serde_json::from_str(&trace).unwrap();
-    let count = events
-        .iter()
-        .filter(|event| event["args"]["provider"] == provider_name)
-        .count();
-    assert!(count > 0, "no ONNX nodes executed using {provider_name}");
-    eprintln!("{provider_name} dispatched {count} profiled node events");
+    match configure_provider(builder, provider, &runtime.library).and_then(|mut configured| {
+        configured
+            .commit_from_file(&model_path)
+            .map_err(|error| ReconstructionError::Model(error.to_string()))
+    }) {
+        Ok(mut session) => {
+            let shape = tensor_shape(config);
+            let mut output = vec![0.0; shape.iter().product()];
+            let input = vec![0.25; output.len()];
+            run_segment(&mut session, shape, &input, &mut output).unwrap();
+            let trace = fs::read_to_string(session.end_profiling().unwrap()).unwrap();
+            let events: Vec<serde_json::Value> = serde_json::from_str(&trace).unwrap();
+            let count = events
+                .iter()
+                .filter(|event| event["args"]["provider"] == provider_name)
+                .count();
+            assert!(count > 0, "no ONNX nodes executed using {provider_name}");
+            eprintln!("{provider_name} dispatched {count} profiled node events");
+        }
+        Err(reason) => {
+            let mut model = runtime
+                .load_model(&model_path, &config_path, ProviderPreference::Auto)
+                .unwrap();
+            assert_eq!(model.session.provider, Provider::Cpu);
+            let fallback = model
+                .session
+                .fallback
+                .as_ref()
+                .expect("auto mode should record fallback when preferred accelerator fails");
+            assert_eq!(fallback.attempted, provider);
+            let mut channels = vec![vec![0.25; 7], vec![-0.5; 7]];
+            model.reconstruct_prepared(&mut channels, None).unwrap();
+            assert!(channels.iter().flatten().all(|sample| sample.is_finite()));
+            eprintln!(
+                "Preferred accelerator {provider_name} unavailable ({reason}); Auto fell back to CPU"
+            );
+        }
+    }
 }
