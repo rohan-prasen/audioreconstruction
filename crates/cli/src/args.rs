@@ -31,6 +31,8 @@ pub enum Command {
     Doctor(DoctorArgs),
     /// Reconstruct lossy audio into high-fidelity lossless FLAC.
     Enhance(EnhanceArgs),
+    /// Print the CLI version.
+    Version,
 }
 
 /// Shared asset override and cache location arguments.

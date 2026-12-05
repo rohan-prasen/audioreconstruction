@@ -14,8 +14,8 @@
 
 ## 4. In-process `crates/core` engine adapter and `crates/tui` command orchestration
 
-- [ ] 4.1 Implement `crates/cli/src/engine.rs` defining the testable `Engine` / `LoadedModel` traits and the production `CoreEngine` adapter wrapping `audioreconstructor_core::{Runtime, ReconstructionModel, ProviderPreference, Progress, ReconstructionReport}` (including synthetic stereo waveform in-process self-test for `doctor`). Verify `CoreEngine` compiles cleanly against `crates/core`'s `onnx` API with zero modifications to `crates/core`.
-- [ ] 4.2 Implement `crates/cli/src/commands.rs`, `crates/cli/src/lib.rs`, and `crates/cli/src/main.rs` wiring `setup`, `doctor`, and `enhance` (single-file and single-session-reused folder batch) strictly through `audioreconstructor-tui` (`banner("2.0.0")`, `LiveChecklist`, `LiveEnhance`, `note`, `error`) with clean exit codes and no panics.
+- [x] 4.1 Implement `crates/cli/src/engine.rs` defining the testable `Engine` / `LoadedModel` traits and the production `CoreEngine` adapter wrapping `audioreconstructor_core::{Runtime, ReconstructionModel, ProviderPreference, Progress, ReconstructionReport}` (including synthetic stereo waveform in-process self-test for `doctor`). Verify `CoreEngine` compiles cleanly against `crates/core`'s `onnx` API with zero modifications to `crates/core`.
+- [x] 4.2 Implement `crates/cli/src/commands.rs`, `crates/cli/src/lib.rs`, and `crates/cli/src/main.rs` wiring `setup`, `doctor`, and `enhance` (single-file and single-session-reused folder batch) strictly through `audioreconstructor-tui` (`banner("2.0.0")`, `LiveChecklist`, `LiveEnhance`, `note`, `error`) with clean exit codes and no panics.
 
 ## 5. Extensive end-to-end testing, documentation, and verification
 
