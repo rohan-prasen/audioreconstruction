@@ -34,11 +34,6 @@ pub(crate) fn run_segments(
             chunk[count..].fill(0.0);
         }
         run(&input, &mut output)?;
-        if output.iter().any(|sample| !sample.is_finite()) {
-            return Err(ReconstructionError::Inference(
-                "output tensor contains a non-finite sample".into(),
-            ));
-        }
         for (channel, chunk) in channels.iter_mut().zip(output.chunks_exact(segment)) {
             channel[start..start + count].copy_from_slice(&chunk[..count]);
         }

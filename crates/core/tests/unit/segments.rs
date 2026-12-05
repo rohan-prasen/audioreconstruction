@@ -47,7 +47,7 @@ fn preserves_channel_order_and_trims_the_padded_tail() {
     assert!(matches!(
         run_segments(&mut audio, config, None, |_, output| {
             output[0] = f32::NAN;
-            Ok(())
+            Err(ReconstructionError::Inference("invalid output".into()))
         }),
         Err(ReconstructionError::Inference(_))
     ));

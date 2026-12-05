@@ -110,6 +110,7 @@ name = "audioreconstructor-core"
 version = "1.0.0"
 dependencies = [
  "id3",
+ "libloading",
  "metaflac",
  "ort",
  "same-file",

@@ -22,6 +22,11 @@ fn rejects_incorrect_tensor_contracts() {
         Err(ReconstructionError::Inference(_))
     ));
     assert_eq!(output, [0.0; 6]);
+    assert!(matches!(
+        copy_output(&[1, 2, 3], &[f32::NAN; 6], [1, 2, 3], &mut output),
+        Err(ReconstructionError::Inference(_))
+    ));
+    assert_eq!(output, [0.0; 6]);
 }
 
 #[test]
@@ -40,7 +45,9 @@ fn runs_current_export_and_reuses_session() {
     let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/onnx/exported");
     let config_path = assets.join("config.json");
     let model_path = assets.join("model.onnx");
-    let mut model = runtime.load_model(&model_path, &config_path).unwrap();
+    let mut model = runtime
+        .load_model(&model_path, &config_path, ProviderPreference::Cpu)
+        .unwrap();
     let config = model.config();
     for len in [7, config.segment_length() + 1] {
         assert!(matches!(
@@ -64,11 +71,51 @@ fn runs_current_export_and_reuses_session() {
     )
     .unwrap();
     assert!(matches!(
-        runtime.load_model(model_path, mismatched),
+        runtime.load_model(model_path, mismatched, ProviderPreference::Cpu),
         Err(ReconstructionError::Model(_))
     ));
     assert!(matches!(
-        runtime.load_model(dir.path().join("missing"), config_path),
+        runtime.load_model(
+            dir.path().join("missing"),
+            config_path,
+            ProviderPreference::Cpu
+        ),
         Err(ReconstructionError::Asset { .. })
     ));
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[test]
+#[ignore = "requires a native accelerator runtime via AUDIORECONSTRUCTOR_TEST_ORT"]
+fn preferred_accelerator_executes_model_nodes() {
+    let runtime = Runtime::load(std::env::var_os("AUDIORECONSTRUCTOR_TEST_ORT").unwrap()).unwrap();
+    let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/onnx/exported");
+    let directory = tempfile::tempdir().unwrap();
+    let provider = ProviderPreference::Auto.preferred(std::env::consts::OS);
+    let provider_name = match provider {
+        Provider::CoreMl => ep::CoreML::NAME,
+        Provider::DirectMl => ep::DirectML::NAME,
+        Provider::Cpu => unreachable!("run this test on an accelerator target"),
+    };
+    let builder = Session::builder(&runtime.environment)
+        .unwrap()
+        .with_profiling(directory.path().join("provider"))
+        .unwrap();
+    let mut session = configure_provider(builder, provider, &runtime.library)
+        .unwrap()
+        .commit_from_file(assets.join("model.onnx"))
+        .unwrap();
+    let config = ModelConfig::load(assets.join("config.json")).unwrap();
+    let shape = tensor_shape(config);
+    let mut output = vec![0.0; shape.iter().product()];
+    let input = vec![0.25; output.len()];
+    run_segment(&mut session, shape, &input, &mut output).unwrap();
+    let trace = fs::read_to_string(session.end_profiling().unwrap()).unwrap();
+    let events: Vec<serde_json::Value> = serde_json::from_str(&trace).unwrap();
+    let count = events
+        .iter()
+        .filter(|event| event["args"]["provider"] == provider_name)
+        .count();
+    assert!(count > 0, "no ONNX nodes executed using {provider_name}");
+    eprintln!("{provider_name} dispatched {count} profiled node events");
 }
