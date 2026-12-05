@@ -107,10 +107,12 @@ audioreconstructor doctor                                      # diagnose enviro
 
 *Reconstructing an MP3 as FLAC from the terminal.*
 
-On first run, `setup` downloads the native executable, `model.onnx`, and `config.json`
-from the matching GitHub Release, verifies each against a SHA-256 manifest, and caches
-them per-version. Supports 64-bit Linux and Windows, plus macOS Apple Silicon and Intel.
-See [`packages/cli/README.md`](packages/cli/README.md) for execution providers and cache locations.
+On first run, `setup` downloads the platform ONNX Runtime shared library, `model.onnx`,
+and `config.json` from the matching GitHub Release, verifies each against a SHA-256
+manifest, and caches them per-version. Supports 64-bit Linux and Windows, plus macOS
+Apple Silicon and Intel.
+See [`crates/python-bindings/README.md`](crates/python-bindings/README.md) for usage,
+execution providers, and cache locations.
 
 ## How It Works
 
@@ -292,29 +294,31 @@ The production server needs these environment variables (supplied on Modal via t
 
 ### ONNX CLI release flow
 
-Build the native binary with PyInstaller → generate the SHA-256 `manifest.json` →
-upload the binary + `model.onnx` + `config.json` + `manifest.json` to a GitHub Release
-tagged `audioreconstructor-v<version>` → bump `packages/cli/pyproject.toml` to match.
-**The package version and release tag must stay in lockstep.** See [`packages/cli/README.md`](packages/cli/README.md).
+Generate the SHA-256 `manifest.json` (`crates/python-bindings/tools/generate_manifest.py`) →
+upload platform ONNX Runtime libraries + `model.onnx` + `config.json` + `manifest.json` to
+a GitHub Release tagged `audioreconstructor-v<version>` → build and publish the Maturin
+wheels from `crates/python-bindings/pyproject.toml` matching that version.
+**The package version and release tag must stay in lockstep.** See
+[`crates/python-bindings/README.md`](crates/python-bindings/README.md).
 
 ## Development Commands
 
 ```bash
-# Root Python project
+# Root Python project (includes Maturin PyO3 audioreconstructor package)
+uv sync --locked                    # installs workspace & builds PyO3 extension
 uv run ruff check .                 # lint
-uv run pytest                       # CLI and ONNX metadata tests
+uv run pytest                       # CLI bridge and ONNX metadata tests
 
-# Published CLI package (packages/cli/)
-uv run pytest packages/cli/tests        # unittest-based tests
-uv run ruff check packages/cli  # lint
+# Published CLI package (crates/python-bindings/)
+uv run pytest crates/python-bindings/tests
+uv run ruff check crates/python-bindings
 
 # Frontend
 pnpm lint             # ESLint
 pnpm build        # production build
 
-# Rust workspace and optional Python bindings
+# Rust workspace
 cargo test --workspace --locked
-uv sync --locked --group native
 ```
 
 ## Tech Stack
@@ -325,9 +329,9 @@ uv sync --locked --group native
 | Backend    | FastAPI, uvicorn, SlowAPI                        |
 | Deployment | Modal.com (serverless GPU — T4), Azure Blob      |
 | Frontend   | React 19, Vite 8, Tailwind CSS 4, Framer Motion |
-| CLI        | ONNX Runtime, Click, Rich, PyInstaller          |
+| CLI        | Rust (ONNX Runtime, Ratatui), Maturin + PyO3    |
 | Metrics    | PESQ, SNR, LSD, SI-SDR, Mel-SSIM                 |
-| Tooling    | uv (Python), pnpm (JS), Ruff (lint)             |
+| Tooling    | uv (Python), pnpm (JS), Cargo (Rust), Ruff      |
 
 ## Key Constraints
 
@@ -346,7 +350,7 @@ uv sync --locked --group native
 | [`PRODUCT.md`](PRODUCT.md) | Product purpose and target user |
 | [`DESIGN.md`](DESIGN.md) | Design system — color tokens, typography |
 | [`apps/web/CLAUDE.md`](apps/web/CLAUDE.md) | Frontend state model, retry logic, styling |
-| [`packages/cli/README.md`](packages/cli/README.md) | CLI usage, execution providers, cache locations |
+| [`crates/python-bindings/README.md`](crates/python-bindings/README.md) | CLI usage, execution providers, cache locations |
 | [`packages/benchmarks/README.md`](packages/benchmarks/README.md) | Audio-similarity evaluation scripts |
 | [`openspec/changes/`](openspec/changes/) | Planned / in-flight change proposals |
 
