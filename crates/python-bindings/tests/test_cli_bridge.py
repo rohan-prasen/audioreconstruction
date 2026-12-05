@@ -38,11 +38,11 @@ def _cli_script() -> str:
 def test_package_metadata_reports_v2_and_zero_runtime_dependencies() -> None:
     meta = importlib.metadata.metadata("audioreconstructor")
     assert meta["Name"] == "audioreconstructor"
-    assert meta["Version"] == "2.0.0"
+    assert meta["Version"] == "2.0.1"
     assert meta["Requires-Python"] == ">=3.10"
     assert meta.get_all("Requires-Dist") is None
-    assert audioreconstructor.__version__ == "2.0.0"
-    assert audioreconstructor.cli_version() == "2.0.0"
+    assert audioreconstructor.__version__ == "2.0.1"
+    assert audioreconstructor.cli_version() == "2.0.1"
 
 
 def test_run_cli_in_process_returns_clean_exit_codes() -> None:
@@ -63,7 +63,7 @@ def test_run_cli_in_process_returns_clean_exit_codes() -> None:
 def test_console_script_and_module_entrypoint_print_version(cmd: list[str]) -> None:
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     assert proc.returncode == 0
-    assert "audioreconstructor 2.0.0" in proc.stdout
+    assert "audioreconstructor 2.0.1" in proc.stdout
 
 
 def test_help_lists_subcommands() -> None:
@@ -98,7 +98,7 @@ def test_doctor_against_empty_cache_reports_unhealthy_cleanly(tmp_path: Path) ->
     )
     assert proc.returncode == 1
     combined = proc.stdout + proc.stderr
-    assert "audioreconstructor v2.0.0" in combined
+    assert "audioreconstructor v2.0.1" in combined
     assert "unhealthy" in combined
     assert "Traceback" not in combined
     assert "panicked" not in combined
@@ -119,7 +119,7 @@ def test_generate_manifest_produces_schema_v1_for_v2_assets(tmp_path: Path) -> N
             sys.executable,
             str(GENERATE_MANIFEST),
             "--version",
-            "2.0.0",
+            "2.0.1",
             "--assets-dir",
             str(assets_dir),
             "--output",
@@ -133,8 +133,8 @@ def test_generate_manifest_produces_schema_v1_for_v2_assets(tmp_path: Path) -> N
 
     manifest = json.loads(out_path.read_text(encoding="utf-8"))
     assert manifest["schemaVersion"] == 1
-    assert manifest["version"] == "2.0.0"
-    assert manifest["releaseTag"] == "audioreconstructor-v2.0.0"
+    assert manifest["version"] == "2.0.1"
+    assert manifest["releaseTag"] == "audioreconstructor-v2.0.1"
     assert set(manifest["files"].keys()) == set(EXPECTED_RELEASE_ASSETS)
     for name, content in payloads.items():
         entry = manifest["files"][name]

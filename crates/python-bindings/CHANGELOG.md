@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1
+
+- Fix TUI banner spacing so the full frame remains visible.
+
 ## 2.0.0
 
 **Complete native Rust rewrite packaged via Maturin + PyO3.** The `audioreconstructor`

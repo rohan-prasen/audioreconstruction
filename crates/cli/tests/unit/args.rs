@@ -5,7 +5,7 @@ use std::fs;
 fn parses_version_and_subcommands() {
     let err = Cli::try_parse_from(["audioreconstructor", "--version"]).unwrap_err();
     assert_eq!(err.kind(), clap::error::ErrorKind::DisplayVersion);
-    assert!(err.to_string().contains("audioreconstructor 2.0.0"));
+    assert!(err.to_string().contains("audioreconstructor 2.0.1"));
 
     let parsed = Cli::try_parse_from(["audioreconstructor", "enhance", "song.mp3"]).unwrap();
     match parsed.command {

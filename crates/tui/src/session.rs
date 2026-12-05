@@ -102,7 +102,7 @@ impl Tui {
                     )?;
                     Ok(())
                 } else {
-                    commit_inline_block(height, |area, buf| {
+                    commit_inline_block(height + 1, |area, buf| {
                         render_banner_frame(area, buf, version, None, &theme);
                     })
                 }
@@ -734,7 +734,7 @@ fn play_banner_intro<B: Backend>(
     }
 
     terminal
-        .insert_before(height.max(1), |buf| {
+        .insert_before(height.saturating_add(1), |buf| {
             render_banner_frame(*buf.area(), buf, version, None, &theme);
         })
         .map_err(|err| io::Error::other(err.to_string()))?;

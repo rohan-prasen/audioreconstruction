@@ -185,7 +185,7 @@ fn binary_supports_version_and_help_flags_and_subcommands() {
         assert!(out.status.success(), "{flag} failed: {out:?}");
         let stdout = String::from_utf8_lossy(&out.stdout);
         assert!(
-            stdout.contains("audioreconstructor 2.0.0"),
+            stdout.contains("audioreconstructor 2.0.1"),
             "{flag} stdout was: {stdout}"
         );
     }
@@ -265,7 +265,7 @@ fn positional_and_custom_single_file_enhance_with_fallback_and_warning() {
     assert_eq!(fs::read(&expected_out).unwrap(), b"fLaC-mock-reconstructed");
 
     let transcript = sink.text();
-    assert!(transcript.contains("audioreconstructor v2.0.0"));
+    assert!(transcript.contains("audioreconstructor v2.0.1"));
     assert!(transcript.contains("DirectML unavailable, continuing on CPU"));
     assert!(transcript.contains("Saved:"));
     assert!(transcript.contains("original_reconstructed.flac"));

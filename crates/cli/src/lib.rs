@@ -14,8 +14,8 @@ use crate::args::{Cli, Command};
 use crate::cache::DownloadConfig;
 use crate::engine::Engine;
 
-/// Public CLI version matching the root `pyproject.toml` 2.0.0 release line.
-pub const CLI_VERSION: &str = "2.0.0";
+/// Public CLI version matching the root `pyproject.toml` 2.0.1 release line.
+pub const CLI_VERSION: &str = "2.0.1";
 
 /// Expected CLI failure rendered cleanly through `audioreconstructor-tui`.
 #[derive(Debug)]

@@ -12,7 +12,7 @@ audioreconstructor --version
 audioreconstructor --help
 audioreconstructor enhance --help
 
-# Download and cache versioned model + ONNX Runtime assets (v2.0.0)
+# Download and cache versioned model + ONNX Runtime assets (v2.0.1)
 audioreconstructor setup
 
 # Verify cached assets and run an in-process reconstruction self-test
@@ -35,12 +35,12 @@ a helper error directing you to `audioreconstructor enhance --folder test`.
 
 ## Versioned cache & local overrides
 
-Assets are cached per version (`2.0.0`) and verified via SHA-256 against
+Assets are cached per version (`2.0.1`) and verified via SHA-256 against
 `manifest.json` so unchanged models are never re-downloaded:
 
-- **Linux:** `$XDG_CACHE_HOME/audioreconstructor/2.0.0` (or `~/.cache/audioreconstructor/2.0.0`)
-- **macOS:** `~/Library/Caches/audioreconstructor/2.0.0`
-- **Windows:** `%LOCALAPPDATA%\audioreconstructor\Cache\2.0.0`
+- **Linux:** `$XDG_CACHE_HOME/audioreconstructor/2.0.1` (or `~/.cache/audioreconstructor/2.0.1`)
+- **macOS:** `~/Library/Caches/audioreconstructor/2.0.1`
+- **Windows:** `%LOCALAPPDATA%\audioreconstructor\Cache\2.0.1`
 
 For offline development or testing against the checked-in model in
 `packages/onnx/exported/`, override paths with CLI flags or environment

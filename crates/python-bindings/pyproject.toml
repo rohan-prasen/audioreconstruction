@@ -1,6 +1,6 @@
 [project]
 name = "audioreconstructor"
-version = "2.0.0"
+version = "2.0.1"
 description = "Command-line audio reconstruction powered by the native Rust Audioreconstruction ONNX engine"
 readme = "README.md"
 requires-python = ">=3.10"
