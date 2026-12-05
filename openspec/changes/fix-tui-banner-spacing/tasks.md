@@ -12,4 +12,4 @@
 
 ## 3. Delivery
 
-- [ ] 3.1 Inspect the worktree and branch, create appropriately scoped commits, and push changes only to `refactor/rust-rewrite`; verify the target and push result.
+- [x] 3.1 Inspect the worktree and branch, create appropriately scoped commits, and push changes only to `refactor/rust-rewrite`; verify the target and push result.
