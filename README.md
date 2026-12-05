@@ -81,7 +81,7 @@ There are **three independent ways** to use this project. Choose by how much you
 
 | Path | For whom | What you run | Needs a GPU? |
 | ---- | -------- | ------------ | ------------ |
-| **1. CLI (pip)** | Anyone who just wants better audio | `pip install audioreconstructor` → runs an ONNX model on CPU | No |
+| **1. CLI (pip)** | Anyone who just wants better audio | `pip install audioreconstructor` → runs a downloaded ONNX model locally | No |
 | **2. Hosted web app** | Non-technical users | Open the site, drop an MP3, download the FLAC | No (runs on our GPU) |
 | **3. Self-host / develop** | Contributors & tinkerers | Clone the repo, run the FastAPI server + React frontend, or train the model | Training: yes. Inference: optional |
 
@@ -92,8 +92,8 @@ There are **three independent ways** to use this project. Choose by how much you
 ## Quick Start (CLI)
 
 The fastest way to reconstruct audio — no training, no GPU, no repo clone. The
-[`audioreconstructor`](https://pypi.org/project/audioreconstructor/) package ships an
-ONNX build of the trained model that runs on CPU:
+[`audioreconstructor`](https://pypi.org/project/audioreconstructor/) package runs the
+downloaded ONNX model locally on CPU or a supported accelerator:
 
 ```bash
 pip install audioreconstructor
@@ -140,13 +140,12 @@ Inference processes audio in `segment_length` chunks (131072 samples ≈ 3 s). T
 
 ```
 audioreconstruction/
-├── apps/web/              # React 19, Vite 8 and Tailwind CSS 4
+├── apps/                  # Web app, website, docs and shared UI (pnpm workspace)
 ├── packages/
 │   ├── api/               # Production FastAPI app, Azure uploads and Modal image
 │   ├── backend/           # Local multipart inference server
 │   ├── benchmarks/        # PESQ, SNR, LSD, SI-SDR and Mel-SSIM evaluation
-│   ├── cli/               # Published audioreconstructor CLI (Click and Rich)
-│   ├── packages/model/             # PyTorch model, data prep, training and checkpoint export
+│   ├── model/             # PyTorch model, data prep, training and checkpoint export
 │   └── onnx/              # ONNX export, torch-free inference and PyInstaller spec
 ├── crates/                # Rust CLI, core, TUI and PyO3 bindings
 ├── docs/                  # Contributing, security and agent routing
@@ -156,7 +155,7 @@ audioreconstruction/
 ├── AGENTS.md              # Agent guide, linked from CLAUDE.md and GEMINI.md
 ├── PRODUCT.md             # Product intent and target user
 ├── DESIGN.md              # Design system
-└── uv.lock, pnpm-lock.yaml, Cargo.lock
+└── uv.lock, apps/pnpm-lock.yaml, Cargo.lock
 ```
 
 ### Two inference servers — why both?
@@ -181,9 +180,10 @@ Audio never passes through the GPU container. The browser uploads straight to Az
 ### Prerequisites
 
 - **Python 3.12** (pinned in `.python-version`; the published CLI supports Python 3.10–3.13)
-- **Node.js** (pinned in `.nvmrc`)
+- **Node.js 24** (required by `apps/web`)
 - [uv](https://docs.astral.sh/uv/) — Python package manager
-- **pnpm** (pinned in `package.json`)
+- **pnpm** (version specified in `apps/package.json`)
+- **Rust and libsndfile** — required to build the native CLI workspace package
 - **Git LFS** — required for checkpoint and ONNX weights
 - [FFmpeg](https://ffmpeg.org/) — required only for training-data preparation
 
@@ -198,7 +198,7 @@ git lfs pull
 uv sync --locked
 
 # Frontend dependencies
-pnpm install --frozen-lockfile
+pnpm --dir apps install --frozen-lockfile
 ```
 
 > **Model weights** are hosted on HuggingFace — [download here](https://huggingface.co/rohanprasen-kedari/audioreconstruction/tree/main/checkpoints/best). Place `generator.safetensors` under `./packages/model/checkpoints/best/`. (Training produces checkpoints there; inference loads the generator only.)
@@ -210,7 +210,7 @@ pnpm install --frozen-lockfile
 uv run uvicorn api.app:app --reload       # http://localhost:8000
 
 # Terminal 2 — frontend (proxies /api/* to the backend in dev)
-pnpm dev                          # http://localhost:5173
+pnpm --dir apps dev:web           # http://localhost:5173
 ```
 
 Set the Azure variables below before testing uploads. To use the multipart API independently, run
@@ -314,8 +314,8 @@ uv run pytest crates/python-bindings/tests
 uv run ruff check crates/python-bindings
 
 # Frontend
-pnpm lint             # ESLint
-pnpm build        # production build
+pnpm --dir apps --filter ./web lint   # ESLint
+pnpm --dir apps build:web             # production build
 
 # Rust workspace
 cargo test --workspace --locked
@@ -335,7 +335,7 @@ cargo test --workspace --locked
 
 ## Key Constraints
 
-- Python 3.12 pinned (`.python-version`); root project requires `>=3.10`, the CLI package supports 3.10–3.13
+- Python 3.12 pinned (`.python-version`); root project requires `>=3.12`, the CLI package supports 3.10–3.13
 - CUDA required for training (mixed precision assumes CUDA); inference falls back to CPU but is slow
 - FFmpeg required for data preparation
 - Audio is always stereo (`in_channels=2`), 44.1 kHz
