@@ -6,7 +6,7 @@ fn version_and_help_return_zero_without_exiting_process() {
     assert_eq!(run_cli_from_args(["audioreconstructor", "-V"]), 0);
     assert_eq!(run_cli_from_args(["audioreconstructor", "--help"]), 0);
     assert_eq!(run_cli_from_args(["audioreconstructor", "version"]), 0);
-    assert_eq!(audioreconstructor::CLI_VERSION, "2.0.0");
+    assert_eq!(audioreconstructor::CLI_VERSION, "2.0.1");
 }
 
 #[test]
