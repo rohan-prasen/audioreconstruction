@@ -2,8 +2,8 @@ import asyncio
 
 import numpy as np
 import pytest
-from api.batcher import InferenceBatcher
-from api.model.config import ModelConfig
+from gcp.batcher import InferenceBatcher
+from gcp.model.config import ModelConfig
 
 
 class RecordingSession:

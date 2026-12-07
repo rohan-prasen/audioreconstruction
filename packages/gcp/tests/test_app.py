@@ -7,8 +7,9 @@ import numpy as np
 import onnx
 import pytest
 import soundfile as sf
-from api import app as api_app
 from fastapi.testclient import TestClient
+from gcp import app as api_app
+from gcp.uploads import BlobStorageError, UploadStore
 from mutagen.flac import FLAC
 from mutagen.id3 import APIC, COMM, ID3, TIT2
 from onnx import TensorProto, helper
@@ -17,6 +18,39 @@ BLOB_NAME = "a" * 32 + ".mp3"
 COVER = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQioAAAAASUVORK5CYII="
 )
+
+
+class FakeBackend:
+    """In-memory adapter: the second adapter that makes the seam real."""
+
+    def __init__(self, src: Path, dst: Path) -> None:
+        self.src, self.dst = src, dst
+        self.deleted: list[str] = []
+        self.downloaded: list[Path] = []
+        self.size_value = src.stat().st_size
+        self.missing = False
+
+    def upload_url(self, blob_name):
+        return f"https://blob.test/{blob_name}"
+
+    def download_url(self, blob_name, filename):
+        return f"https://blob.test/{blob_name}"
+
+    def size(self, blob_name):
+        if self.missing:
+            raise BlobStorageError("Missing")
+        return self.size_value
+
+    def download(self, blob_name, dest):
+        assert blob_name == BLOB_NAME
+        self.downloaded.append(dest)
+        shutil.copyfile(self.src, dest)
+
+    def put_output(self, src, blob_name):
+        shutil.copyfile(src, self.dst)
+
+    def delete(self, blob_name):
+        self.deleted.append(blob_name)
 
 
 @pytest.fixture(autouse=True)
@@ -64,31 +98,13 @@ def stored_mp3(tmp_path, monkeypatch):
     tags.add(APIC(encoding=3, mime="image/png", type=3, data=COVER))
     tags.save(src)
 
-    deleted = []
-    downloaded = []
-
-    def download(blob, path):
-        assert blob == BLOB_NAME
-        downloaded.append(path)
-        shutil.copyfile(src, path)
-
-    monkeypatch.setattr(api_app, "blob_size", lambda _: src.stat().st_size)
-    monkeypatch.setattr(api_app, "download_to_path", download)
-    monkeypatch.setattr(api_app, "delete_blob", deleted.append)
-    monkeypatch.setattr(
-        api_app, "upload_flac", lambda path, _: shutil.copyfile(path, dst)
-    )
-    monkeypatch.setattr(
-        api_app, "make_download_sas", lambda blob, _: f"https://blob.test/{blob}"
-    )
-    return src, dst, deleted, downloaded
+    backend = FakeBackend(src, dst)
+    monkeypatch.setattr(api_app, "uploads", UploadStore(backend))
+    return src, dst, backend.deleted, backend.downloaded
 
 
 def test_health_upload_and_reconstruction(model_path, stored_mp3, monkeypatch):
     src, dst, deleted, downloaded = stored_mp3
-    monkeypatch.setattr(
-        api_app, "make_upload_sas", lambda blob: f"https://blob.test/{blob}"
-    )
     with TestClient(api_app.app) as client:
         response = client.get("/health-check")
         assert response.status_code == 200
@@ -151,15 +167,9 @@ def test_reconstruction_rejects_invalid_inputs_and_cleans_up(
     if case == "invalid":
         blob += "\n"
     elif case == "missing":
-
-        def missing(_):
-            raise api_app.BlobStorageError("Missing")
-
-        monkeypatch.setattr(api_app, "blob_size", missing)
+        api_app.uploads._backend.missing = True
     elif case == "size":
-        monkeypatch.setattr(
-            api_app, "blob_size", lambda _: api_app.MAX_UPLOAD_BYTES + 1
-        )
+        api_app.uploads._backend.size_value = api_app.uploads._max_bytes + 1
     elif case == "duration":
         sf.write(src, np.zeros(361 * 8000, dtype=np.float32), 8000, format="MP3")
     elif case == "timeout":

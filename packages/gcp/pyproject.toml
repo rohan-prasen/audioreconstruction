@@ -1,0 +1,31 @@
+[project]
+name = "audioreconstruction-gcp"
+version = "1.0.0"
+description = "Cloud Run ONNX API for the audioreconstruction project"
+readme = "README.md"
+authors = [
+    { name = "Rohan Prasen Kedari", email = "rohanprasenkedari@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "azure-storage-blob>=12.31.1",
+    "fastapi>=0.165.0",
+    "mutagen>=1.47.0",
+    "pydantic>=2",
+    "numpy>=2.5.5",
+    "onnxruntime==1.20.1",
+    "scipy>=1.16",
+    "slowapi>=0.1.10",
+    "soundfile>=0.14.0",
+    "uvicorn>=0.55.0",
+]
+
+[project.optional-dependencies]
+modal = ["modal>=1.6.4"]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "gcp"

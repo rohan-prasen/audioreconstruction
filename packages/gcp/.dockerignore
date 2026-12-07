@@ -1,12 +1,10 @@
 **
 !requirements.txt
-!__init__.py
-!app.py
-!audio_io.py
-!batcher.py
-!blob_storage.py
-!model/
-!model/*.py
+!src/
+!src/gcp/
+!src/gcp/*.py
+!src/gcp/model/
+!src/gcp/model/*.py
 !model-assets/
 !model-assets/model.onnx
 !model-assets/config.json

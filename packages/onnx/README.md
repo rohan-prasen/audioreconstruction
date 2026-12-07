@@ -71,8 +71,8 @@ dynamic batch axis. Channels and sample count remain fixed at the checkpoint's
 configured shape (normally stereo and 131072 samples). It checks ONNX output
 against PyTorch at batch sizes 1, 3, and 8 and exits with an error if any maximum
 absolute difference reaches `1e-3`. For Cloud Run, use
-`--output packages/api/model-assets` to prepare the model for the
-[API image](../api/README.md).
+`--output packages/gcp/model-assets` to prepare the model for the
+[API image](../gcp/README.md).
 
 Expect a `model.onnx` of ~112.6 MB (fp32, same 28.2M params as the safetensors
 checkpoint — ONNX export doesn't quantize or shrink weights on its own) and a

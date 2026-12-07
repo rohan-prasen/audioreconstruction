@@ -15,8 +15,7 @@ WORKDIR /opt/app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY __init__.py app.py audio_io.py batcher.py blob_storage.py ./api/
-COPY model/*.py ./api/model/
+COPY src/gcp/ ./gcp/
 COPY model-assets/model.onnx model-assets/config.json /opt/model/
 
-CMD ["sh", "-c", "exec uvicorn api.app:app --host 0.0.0.0 --port \"${PORT}\""]
+CMD ["sh", "-c", "exec uvicorn gcp.app:app --host 0.0.0.0 --port \"${PORT}\""]

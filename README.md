@@ -158,12 +158,11 @@ audioreconstruction/
 └── uv.lock, apps/pnpm-lock.yaml, Cargo.lock
 ```
 
-### Two inference servers — why both?
+### Inference servers
 
 - **`packages/backend/`** is a simple dev server: imports `packages/model/` directly, one request at a time, permissive CORS. Checkpoint path from `CHECKPOINT_DIR` (default `packages/model/checkpoints/best/`). **Not deployed.**
-- **`packages/api/`** is the production server. It uses ONNX Runtime with CUDA and batches audio segments dynamically. It adds rate limiting, configurable CORS, structured logging, and a pre-signed upload flow.
-
-**When changing inference behavior for production, edit `packages/api/`.**
+- **`packages/api/`** is the Modal production server. It runs the PyTorch generator and supports dynamically batched inference and pre-signed uploads.
+- **`packages/gcp/`** preserves the Cloud Run server, using ONNX Runtime with dynamically batched inference and the same Azure upload flow.
 
 ### Pre-signed uploads (production only)
 
@@ -205,7 +204,7 @@ pnpm --dir apps install --frozen-lockfile
 
 ### Run locally
 
-[Export the ONNX model for the API](packages/api/README.md#prepare-the-model-and-run-locally) before starting the server.
+The Modal API loads the PyTorch checkpoint. To run the Cloud Run implementation locally, [export the ONNX model](packages/gcp/README.md#prepare-the-model-and-run-locally) and use `uv run uvicorn gcp.app:app --reload`.
 
 ```bash
 # Terminal 1 — API used by the web app
@@ -273,9 +272,9 @@ Lower-level metric modules live alongside them: `snr.py`, `pesq.py`, `lsd.py`,
 
 ## Deployment
 
-### Production server → Cloud Run
+### Cloud Run deployment
 
-The [API deployment guide](packages/api/README.md) covers the GPU image, Cloud Run L4 service,
+The [Cloud Run deployment guide](packages/gcp/README.md) covers the GPU image, Cloud Run L4 service,
 Azure SAS configuration, and billing budget. Vercel uses `apps/web` as the project root and
 `VITE_BACKEND_URL` for the API origin.
 
