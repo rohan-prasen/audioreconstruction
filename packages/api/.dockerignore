@@ -1,0 +1,12 @@
+**
+!requirements.txt
+!__init__.py
+!app.py
+!audio_io.py
+!batcher.py
+!blob_storage.py
+!model/
+!model/*.py
+!model-assets/
+!model-assets/model.onnx
+!model-assets/config.json
