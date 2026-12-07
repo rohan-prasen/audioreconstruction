@@ -1,27 +1,34 @@
 {
   "name": "audioreconstruction-workspace",
-  "private": true,
   "version": "1.0.0",
+  "private": true,
   "description": "An adversarial neural network that restores the high fidelity audio lost during lossy compresssion",
-  "scripts": {
-    "dev:web": "pnpm --filter ./web dev",
-    "dev:www": "pnpm --filter ./www dev",
-    "dev:docs": "pnpm --filter ./docs dev",
-    "build:web": "pnpm --filter ./web build",
-    "build:www": "pnpm --filter ./www build",
-    "build:docs": "pnpm --filter ./docs build",
-    "build": "pnpm -r run build"
-  },
   "keywords": [],
-  "author": "",
   "license": "ISC",
+  "author": "",
+  "type": "module",
+  "scripts": {
+    "dev": "vp run -r --parallel dev",
+    "dev:web": "vp run --filter ./web dev",
+    "dev:web-next": "vp run --filter ./web-next dev",
+    "dev:www": "vp run --filter ./www dev",
+    "dev:docs": "vp run --filter ./docs dev",
+    "build:web": "vp run --filter ./web --cache build",
+    "build:web-next": "vp run --filter ./web-next --cache build",
+    "build:www": "vp run --filter ./www --cache build",
+    "build:docs": "vp run --filter ./docs --cache build",
+    "build": "vp run -r --cache build",
+    "typecheck": "vp run -r --cache typecheck"
+  },
+  "devDependencies": {
+    "vite-plus": "catalog:"
+  },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.23.0",
+      "version": "12.26.0",
       "onFail": "download"
     }
   },
-  "packageManager": "pnpm@12.23.0",
-  "type": "module"
+  "packageManager": "pnpm@12.26.0"
 }
