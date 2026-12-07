@@ -48,10 +48,11 @@ uv run python -m audioreconstruction_onnx.export --output packages/api/model-ass
 # Build the Cloud Run image. See packages/api/README.md to deploy.
 docker build --platform linux/amd64 -t audioreconstruction-api packages/api
 
-# Frontend
-pnpm install && pnpm dev     # dev server
-pnpm lint                   # lint
-pnpm build              # production build
+# Frontend monorepo (run from `apps/` using `vp` only)
+cd apps && vp install           # install workspace dependencies
+cd apps && vp run dev:web       # web app dev server (also dev:www, dev:docs, or `dev` for all)
+cd apps && vp check             # format, lint, and type-check via Vite+
+cd apps && vp run build         # build all frontends with Vite Task caching
 
 # ONNX distribution and CLI
 uv run python -m audioreconstruction_onnx.export                              # PyTorch generator → packages/onnx/exported/model.onnx
@@ -141,9 +142,11 @@ A **separate, self-contained delivery path** from the FastAPI servers: it runs t
 
 **Release flow:** run `crates/python-bindings/tools/generate_manifest.py` → upload platform ONNX Runtime libraries + `model.onnx` + `config.json` + `manifest.json` to a GitHub Release tagged `audioreconstructor-v<version>` → build and publish Maturin wheels matching `crates/python-bindings/pyproject.toml`. The package version and release tag **must** stay in lockstep — `setup` derives the release tag from the installed version.
 
-### Frontend (`apps/web/`)
+### Frontend monorepo (`apps/`)
 
-React 19 + Vite 8 + Tailwind CSS 4 — a single-file app in `src/App.jsx` that uploads MP3s directly to Azure Blob Storage via a pre-signed SAS URL, then polls `POST /model-serve` and links to the reconstructed FLAC. See `apps/web/CLAUDE.md` for the detailed state model, retry/back-off logic, and styling approach; it proxies `/api/*` to the API in dev via `vite.config.js`.
+Vite+ (`vp`) + pnpm workspace orchestrated from `apps/` via `apps/vite.config.ts` and `apps/package.json` (`web/` React 19 + Vite+ app, `www/` Astro site, `docs/` Astro + Starlight docs, and `ui/` shared `@workspace/ui` React component library). Run all frontend commands from `apps/` using `vp` only (never raw `pnpm`, `npm`, or `npx`).
+
+`apps/web/` is a single-file app in `src/App.jsx` that uploads MP3s directly to Azure Blob Storage via a pre-signed SAS URL, then polls `POST /model-serve` and links to the reconstructed FLAC. See `apps/web/CLAUDE.md` for the detailed state model, retry/back-off logic, and styling approach; it proxies `/api/*` to the API in dev via `vite.config.js`.
 
 ### Audio similarity evaluation (`packages/benchmarks/`)
 
@@ -212,3 +215,32 @@ Rules:
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+
+<!--VITE PLUS START-->
+
+# Using Vite+, the Unified Toolchain for the Web (`apps/`)
+
+The `apps/` workspace is using Vite+, a unified toolchain built on top of Vite, Rolldown, Vitest, tsdown, Oxlint, Oxfmt, and Vite Task. Vite+ wraps runtime management, package management, and frontend tooling in a single global CLI called `vp`. Always use `vp` only (never raw `pnpm`, `npm`, or `npx`) from `apps/` for all frontend workspace commands. Vite+ is distinct from Vite, and it invokes Vite through `vp dev` and `vp build`. Run `vp help` to print a list of commands and `vp <command> --help` for information about a specific command.
+
+Docs are local at `apps/node_modules/vite-plus/docs` or online at https://viteplus.dev/guide/.
+
+## Built-in Commands vs Scripts
+
+`vp <name>` runs a built-in command. `vp run <name>` runs a `package.json` script or a `vite.config.ts` task. Scripts cannot overwrite built-ins, so `vp dev` and `vp run dev` may do different things. Check `apps/package.json` and `apps/vite.config.ts` first, and run `vp run <name>` when the project defines a script or task with that name.
+
+## Running Scripts
+
+Run TypeScript and JavaScript files with `vpx <file>`, for example `vpx ./scripts/seed.ts --dry-run`. It handles enums, decorators, JSX, and tsconfig `paths`, so do not add `tsx` or `ts-node` to run scripts. `vpx --watch <file>` reruns the file when a file it uses changes, in place of `tsx watch`. `vp node <file>` runs plain Node.js.
+
+## Tool Versions
+
+Run `vp toolchain` (in `apps/`) to show versions and relationships in the active Vite+ release. Add a tool name to select part of the graph. For example, run `vp toolchain vite`. Use `--global` to ignore the local `vite-plus` package. Use `vp why <package>` to show the package-manager dependency graph.
+
+## Review Checklist
+
+- [ ] Run `vp install` in `apps/` after pulling remote changes and before getting started.
+- [ ] Run `vp check` and `vp run typecheck` in `apps/` to format, lint, and type-check changes.
+- [ ] Check if there are `vite.config.ts` tasks or `package.json` scripts necessary for validation, run via `vp run <script>` (e.g., `vp run build`, `vp run validate`).
+- [ ] If setup, runtime, or package-manager behavior looks wrong, run `vp env doctor` in `apps/` and include its output when asking for help.
+
+<!--VITE PLUS END-->

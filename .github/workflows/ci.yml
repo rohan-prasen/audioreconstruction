@@ -49,17 +49,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v6
+      - uses: voidzero-dev/setup-vp@v1.22.0
         with:
-          package_json_file: apps/package.json
+          working-directory: apps
+          node-version-file: .nvmrc
+          cache: true
+          cache-toolchain: true
+          run-install: false
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: apps/.nvmrc
-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm -r run lint
-      - run: pnpm build
+      - run: vp install --frozen-lockfile
+      - run: vp check --no-fmt
+      - run: vp run -r lint
+      - run: vp run typecheck
+      - run: vp run build
 
   rust-checks:
     name: Rust and Python bindings

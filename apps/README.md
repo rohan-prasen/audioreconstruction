@@ -1,31 +1,33 @@
 # Frontend workspace
 
-`apps/` is the pnpm workspace for Audioreconstruction’s three frontends and their shared UI package. Each frontend has its own entry point and build. All four packages share one [lockfile](./pnpm-lock.yaml), and the [workspace configuration](./pnpm-workspace.yaml) includes packages one directory below this README.
+`apps/` is the Vite+ (`vp`) and pnpm workspace for Audioreconstruction’s frontends and their shared UI package. Each frontend has its own entry point and build. All packages share one [lockfile](./pnpm-lock.yaml), the [workspace configuration](./pnpm-workspace.yaml), and the unified Vite+ toolchain configuration in [vite.config.ts](./vite.config.ts).
 
-| Directory | Purpose | Where to make changes |
-| --- | --- | --- |
-| [web/](./web/) | React and Vite app for uploading an MP3 and downloading the reconstructed FLAC | [src/App.jsx](./web/src/App.jsx) handles the upload flow and results. |
-| [www/](./www/) | Project website built with Astro | Add or edit routes in [src/pages/](./www/src/pages/). |
-| [docs/](./docs/) | Documentation site built with Astro and Starlight | Write guides and reference pages in [src/content/docs/](./docs/src/content/docs/). |
-| [ui/](./ui/) | Shared React components, styles, and utilities | Edit [src/components/](./ui/src/components/) for reusable controls or [src/styles/globals.css](./ui/src/styles/globals.css) for shared styles. |
+| Directory                 | Purpose                                                                         | Where to make changes                                                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| [web/](./web/)            | Existing React and Vite app for audio reconstruction                            | [src/App.jsx](./web/src/App.jsx) handles the current upload flow and results.                                                                   |
+| [web-next/](./web-next/)  | Next.js scaffold for migrating the reconstruction app                           | Build the replacement app here; keep `web/` available during migration.                                                                        |
+| [www/](./www/)            | Next.js project website                                                         | Add or edit routes in [app/](./www/app/).                                                                                                      |
+| [docs/](./docs/)          | Documentation site built with Astro and Starlight                               | Write guides and reference pages in [src/content/docs/](./docs/src/content/docs/).                                                             |
+| [ui/](./ui/)              | Shared React components, styles, and utilities                                  | Edit [src/components/](./ui/src/components/) for reusable controls or [src/styles/globals.css](./ui/src/styles/globals.css) for shared styles. |
 
 Each frontend declares `@workspace/ui` as a `workspace:*` dependency, so pnpm links it to the local `ui/` package. For example, a frontend can import the shared button from `@workspace/ui/components/button`. The [UI package manifest](./ui/package.json) defines the available import paths.
 
 ## Local development
 
-From the repository root, enter the workspace and install dependencies once. Use the Node.js version in [.nvmrc](./.nvmrc) and the pnpm version pinned in [package.json](./package.json).
+From the repository root, enter `apps/` and install dependencies with `vp`. Vite+ manages the Node.js version in [.nvmrc](./.nvmrc) and the pnpm version pinned in [package.json](./package.json).
 
 ```sh
 cd apps
-pnpm install --frozen-lockfile
+vp install --frozen-lockfile
 ```
 
-Run the following commands from `apps/`.
+Run all workspace commands from `apps/` using `vp`:
 
-| Frontend | Start a development server | Build for production |
-| --- | --- | --- |
-| Reconstruction app | `pnpm dev:web` | `pnpm build:web` |
-| Project website | `pnpm dev:www` | `pnpm build:www` |
-| Documentation site | `pnpm dev:docs` | `pnpm build:docs` |
+| Frontend                  | Start a development server | Build for production       |
+| ------------------------- | -------------------------- | -------------------------- |
+| Existing reconstruction  | `vp run dev:web`           | `vp run build:web`         |
+| Next.js reconstruction   | `vp run dev:web-next`      | `vp run build:web-next`    |
+| Project website          | `vp run dev:www`           | `vp run build:www`         |
+| Documentation site       | `vp run dev:docs`          | `vp run build:docs`        |
 
-Use `pnpm build` to build all three frontends, `pnpm -r run lint` to run the available lint scripts, and `pnpm --filter @workspace/ui typecheck` to check the shared UI types.
+Use `vp run dev` to run the workspace dev servers in parallel, `vp run build` to build the frontends with Vite Task caching, `vp check` to format, lint, and type-check the workspace, `vp run typecheck` to check package types, and `vp run validate` to run checks, typecheck, and builds together.
