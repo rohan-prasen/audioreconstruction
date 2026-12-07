@@ -3,12 +3,11 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-import numpy as np
 import soundfile as sf
+import torch
 from mutagen.flac import FLAC, Picture
 from mutagen.id3 import ID3
-from numpy.typing import NDArray
-from scipy.signal import resample_poly
+from torchaudio.functional import resample
 
 logger = logging.getLogger("audioreconstruction")
 
@@ -27,20 +26,21 @@ _ID3_TO_VORBIS = {
 }
 
 
-def load_audio_sf(path: Path, target_sr: int, channels: int) -> NDArray[np.float32]:
+def load_audio_sf(path: Path, target_sr: int, channels: int) -> torch.Tensor:
     data, sr = sf.read(str(path), dtype="float32", always_2d=True)
-    waveform = data.T
+    waveform = torch.from_numpy(data.T)
     if waveform.shape[0] > channels:
         waveform = waveform[:channels]
     elif waveform.shape[0] < channels:
-        waveform = np.tile(waveform, (channels, 1))[:channels]
+        waveform = waveform.repeat(channels, 1)[:channels]
     if sr != target_sr:
-        waveform = resample_poly(waveform, target_sr, sr, axis=-1)
+        waveform = resample(waveform, sr, target_sr)
     return waveform
 
 
-def write_flac(waveform: NDArray[np.float32], path: Path, sample_rate: int) -> None:
-    sf.write(str(path), waveform.T, sample_rate)
+def write_flac(waveform: torch.Tensor, path: Path, sample_rate: int) -> None:
+    audio_out = waveform.squeeze(0).T.numpy()
+    sf.write(str(path), audio_out, sample_rate)
 
 
 def copy_metadata(src_mp3: Path, dst_flac: Path) -> None:
@@ -53,10 +53,9 @@ def copy_metadata(src_mp3: Path, dst_flac: Path) -> None:
 
     has_tags = False
     for id3_key, vorbis_key in _ID3_TO_VORBIS.items():
-        frames = id3.getall(id3_key)
-        if not frames:
+        frame = id3.get(id3_key)
+        if frame is None:
             continue
-        frame = frames[0]
         if id3_key == "COMM":
             text = frame.text[0] if frame.text else str(frame)
         else:

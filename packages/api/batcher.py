@@ -5,11 +5,7 @@ import concurrent.futures
 import logging
 from dataclasses import dataclass
 
-import numpy as np
-from numpy.typing import NDArray
-from onnxruntime import InferenceSession
-
-from .model.config import ModelConfig
+import torch
 
 logger = logging.getLogger("audioreconstruction")
 
@@ -19,107 +15,128 @@ MAX_WAIT_S = 0.25
 
 @dataclass
 class SegmentRequest:
-    segment: NDArray[np.float32]
-    future: asyncio.Future[NDArray[np.float32]]
+    tensor: torch.Tensor
+    future: asyncio.Future
 
 
 class InferenceBatcher:
     def __init__(
         self,
-        session: InferenceSession,
+        generator: torch.nn.Module,
+        device: torch.device,
         *,
         max_batch: int = MAX_BATCH_SIZE,
         max_wait_s: float = MAX_WAIT_S,
     ) -> None:
-        self._session = session
+        self._generator = generator
+        self._device = device
         self._max_batch = max_batch
         self._max_wait_s = max_wait_s
         self._queue: asyncio.Queue[SegmentRequest | None] = asyncio.Queue()
         self._task: asyncio.Task | None = None
-        self._closing = False
-        self._inference_thread = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        self._gpu_thread = concurrent.futures.ThreadPoolExecutor(max_workers=1)
 
-    @property
-    def running(self) -> bool:
-        return self._task is not None and not self._task.done() and not self._closing
-
-    async def warmup(self, cfg: ModelConfig) -> None:
-        dummy = np.zeros((1, cfg.in_channels, cfg.segment_length), dtype=np.float32)
+    async def warmup(self, cfg) -> None:
         loop = asyncio.get_running_loop()
-        await loop.run_in_executor(self._inference_thread, self._forward, dummy)
+        await loop.run_in_executor(self._gpu_thread, self._warmup_sync, cfg)
+
+    @torch.inference_mode()
+    def _warmup_sync(self, cfg) -> None:
+        logger.info(
+            "Warming up model (batch=%d, seg=%d)...",
+            self._max_batch,
+            cfg.segment_length,
+        )
+        dummy = torch.randn(
+            self._max_batch,
+            cfg.in_channels,
+            cfg.segment_length,
+            device=self._device,
+        )
+        with torch.amp.autocast("cuda", enabled=self._device.type == "cuda"):
+            self._generator(dummy)
+        del dummy
+        if self._device.type == "cuda":
+            torch.cuda.empty_cache()
+        logger.info("Warmup complete")
 
     async def start(self) -> None:
         self._task = asyncio.create_task(self._worker_loop())
 
     async def stop(self) -> None:
-        if not self._closing:
-            self._closing = True
-            if self._task is not None:
-                self._queue.put_nowait(None)
-
+        if self._task is None:
+            return
+        await self._queue.put(None)
         try:
-            if self._task is not None:
-                await self._task
-        finally:
-            self._inference_thread.shutdown(wait=False)
+            await asyncio.wait_for(self._task, timeout=10.0)
+        except TimeoutError:
+            self._task.cancel()
+        self._gpu_thread.shutdown(wait=False)
 
-    async def submit(self, segment: NDArray[np.float32]) -> NDArray[np.float32]:
-        if not self.running:
-            raise RuntimeError("Inference batcher is not running.")
-        future = asyncio.get_running_loop().create_future()
-        self._queue.put_nowait(SegmentRequest(segment=segment, future=future))
+    async def submit(self, segment: torch.Tensor) -> torch.Tensor:
+        loop = asyncio.get_running_loop()
+        future = loop.create_future()
+        await self._queue.put(SegmentRequest(tensor=segment, future=future))
         return await future
 
     async def _worker_loop(self) -> None:
-        loop = asyncio.get_running_loop()
-        while (first := await self._queue.get()) is not None:
-            batch = [first]
-            deadline = loop.time() + self._max_wait_s
-            stopping = False
+        while True:
+            first = await self._queue.get()
+            if first is None:
+                break
+
+            batch: list[SegmentRequest] = [first]
+            deadline = asyncio.get_event_loop().time() + self._max_wait_s
 
             while len(batch) < self._max_batch:
-                remaining = deadline - loop.time()
+                remaining = deadline - asyncio.get_event_loop().time()
                 if remaining <= 0:
                     break
                 try:
                     item = await asyncio.wait_for(self._queue.get(), timeout=remaining)
+                    if item is None:
+                        break
+                    batch.append(item)
                 except TimeoutError:
                     break
-                if item is None:
-                    stopping = True
-                    break
-                batch.append(item)
 
             await self._process_batch(batch)
-            if stopping:
-                break
 
     async def _process_batch(self, batch: list[SegmentRequest]) -> None:
-        batch = [req for req in batch if not req.future.cancelled()]
-        if not batch:
-            return
-        logger.info("Processing batch of %d segment(s)", len(batch))
+        actual_size = len(batch)
+        logger.info("Processing batch of %d segment(s)", actual_size)
+
+        inputs = torch.stack([req.tensor for req in batch])
+        if actual_size < self._max_batch:
+            padding = torch.zeros(
+                self._max_batch - actual_size,
+                *inputs.shape[1:],
+                dtype=inputs.dtype,
+            )
+            inputs = torch.cat([inputs, padding], dim=0)
+
+        inputs = inputs.to(self._device)
+
         try:
             loop = asyncio.get_running_loop()
-            inputs = np.stack([req.segment for req in batch])
             outputs = await loop.run_in_executor(
-                self._inference_thread, self._forward, inputs
+                self._gpu_thread, self._gpu_forward, inputs
             )
-        except Exception as exc:
-            logger.exception("Batch inference failed")
+
+            for i, req in enumerate(batch):
+                if not req.future.cancelled():
+                    req.future.set_result(outputs[i].cpu())
+        except Exception as exc:  # noqa: BLE001 - route any inference error to waiters, keep loop alive
+            logger.error("Batch inference failed: %s", exc)
             for req in batch:
                 if not req.future.done():
                     req.future.set_exception(exc)
-            return
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        finally:
+            del inputs
 
-        for req, output in zip(batch, outputs, strict=True):
-            if not req.future.done():
-                req.future.set_result(output)
-
-    def _forward(self, inputs: NDArray[np.float32]) -> NDArray[np.float32]:
-        (outputs,) = self._session.run(["audio_out"], {"audio": inputs})
-        if outputs.shape != inputs.shape:
-            raise ValueError(
-                f"Expected output shape {inputs.shape}, got {outputs.shape}"
-            )
-        return outputs
+    @torch.inference_mode()
+    def _gpu_forward(self, inp: torch.Tensor) -> torch.Tensor:
+        with torch.amp.autocast("cuda", enabled=self._device.type == "cuda"):
+            return self._generator(inp)

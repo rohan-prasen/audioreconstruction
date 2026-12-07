@@ -12,6 +12,7 @@ authors = [
 
 dependencies = [
     "audioreconstruction-api",
+    "audioreconstruction-gcp",
     "audioreconstruction-backend",
     "audioreconstruction-benchmarks",
     "audioreconstruction-onnx[export]",
@@ -31,6 +32,7 @@ members = ["crates/python-bindings", "packages/*"]
 
 [tool.uv.sources]
 audioreconstruction-api = { workspace = true }
+audioreconstruction-gcp = { workspace = true }
 audioreconstruction-backend = { workspace = true }
 audioreconstruction-benchmarks = { workspace = true }
 audioreconstruction-onnx = { workspace = true }
