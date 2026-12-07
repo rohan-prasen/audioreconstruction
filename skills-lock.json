@@ -1,11 +1,25 @@
 {
-  "version": 1,
   "skills": {
+    "cook": {
+      "commit": "b23cac6fd9439dfddcab61b14808e7bf72549b46",
+      "computedHash": "3dcf9cf36e34e6cd71137d8480fba18ea015339608d3e2065cdc712c6a362d1a",
+      "skillPath": "SKILL.md",
+      "source": "Leonxlnx/cook",
+      "sourceType": "github"
+    },
+    "deslop": {
+      "commit": "dc596cc050ee187d0a3d67360e764e4c8238f543",
+      "computedHash": "104e1041830c5ad58da3805289a77dbba4eee7dd96d4547b3eaeecbd761618d8",
+      "skillPath": "cursor-team-kit/skills/deslop/SKILL.md",
+      "source": "cursor/plugins",
+      "sourceType": "github"
+    },
     "hallmark": {
-      "source": "nutlope/hallmark",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/hallmark/SKILL.md",
-      "computedHash": "579f86b27cdd7eb972107f7aecedd537f472891c5fd7c7c821bea15f64e0fe86"
+      "source": "nutlope/hallmark",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
