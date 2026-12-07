@@ -1,23 +1,23 @@
 [project]
 name = "audioreconstruction-api"
 version = "1.0.0"
-description = "An API for the audioreconstruction project, deployed on modal.com"
+description = "An API for the audioreconstruction project"
 requires-python = ">=3.12"
 dependencies = [
     "azure-storage-blob>=12.31.1",
     "fastapi>=0.165.0",
-    "modal>=1.6.4",
     "mutagen>=1.47.0",
     "pydantic>=2",
     "numpy>=2.5.5",
-    "python-multipart>=0.0.34",
-    "safetensors>=0.8.0",
+    "onnxruntime==1.20.1",
+    "scipy>=1.16",
     "slowapi>=0.1.10",
     "soundfile>=0.14.0",
-    "torch>=2.15.0",
-    "torchaudio>=2.11.1",
     "uvicorn>=0.55.0",
 ]
+
+[project.optional-dependencies]
+modal = ["modal>=1.6.4"]
 
 [build-system]
 requires = ["setuptools>=77"]

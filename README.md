@@ -65,7 +65,7 @@ Browse all six files in [`media/samples/clips/`](media/samples/clips/).
 - [Getting Started (Developers)](#getting-started-developers) — clone, install, run locally
 - [Training Your Own Model](#training-your-own-model) — data → train → evaluate → export
 - [Evaluation & Audio Metrics](#evaluation--audio-metrics)
-- [Deployment](#deployment) — Modal GPU + Azure Blob Storage
+- [Deployment](#deployment) — Cloud Run L4 + Azure Blob Storage
 - [Development Commands](#development-commands)
 - [Key Constraints](#key-constraints)
 - [Project Docs](#project-docs) — deeper reading
@@ -86,7 +86,7 @@ There are **three independent ways** to use this project. Choose by how much you
 | **3. Self-host / develop** | Contributors & tinkerers | Clone the repo, run the FastAPI server + React frontend, or train the model | Training: yes. Inference: optional |
 
 - **Path 1** ships a standalone [`audioreconstructor`](https://pypi.org/project/audioreconstructor/) PyPI package — no PyTorch, no repo clone, no GPU. See [Quick Start](#quick-start-cli).
-- **Path 2** is the React frontend deployed to Vercel (`https://audioreconstruction.vercel.app`), backed by the production server on Modal.com.
+- **Path 2** is the React frontend deployed to Vercel (`https://audioreconstruction.vercel.app`), backed by the production API.
 - **Path 3** is the full repository. See [Getting Started](#getting-started-developers).
 
 ## Quick Start (CLI)
@@ -142,7 +142,7 @@ Inference processes audio in `segment_length` chunks (131072 samples ≈ 3 s). T
 audioreconstruction/
 ├── apps/                  # Web app, website, docs and shared UI (pnpm workspace)
 ├── packages/
-│   ├── api/               # Production FastAPI app, Azure uploads and Modal image
+│   ├── api/               # Production FastAPI app, Azure uploads and CUDA image
 │   ├── backend/           # Local multipart inference server
 │   ├── benchmarks/        # PESQ, SNR, LSD, SI-SDR and Mel-SSIM evaluation
 │   ├── model/             # PyTorch model, data prep, training and checkpoint export
@@ -161,7 +161,7 @@ audioreconstruction/
 ### Two inference servers — why both?
 
 - **`packages/backend/`** is a simple dev server: imports `packages/model/` directly, one request at a time, permissive CORS. Checkpoint path from `CHECKPOINT_DIR` (default `packages/model/checkpoints/best/`). **Not deployed.**
-- **`packages/api/`** is the production server on Modal.com. It keeps its **own copy** of the inference-only model code (`packages/api/model/`) because Modal packages `packages/api/` as an isolated container image. It adds dynamic batching, rate limiting, strict CORS, structured logging, and a pre-signed-upload flow.
+- **`packages/api/`** is the production server. It uses ONNX Runtime with CUDA and batches audio segments dynamically. It adds rate limiting, configurable CORS, structured logging, and a pre-signed upload flow.
 
 **When changing inference behavior for production, edit `packages/api/`.**
 
@@ -204,6 +204,8 @@ pnpm --dir apps install --frozen-lockfile
 > **Model weights** are hosted on HuggingFace — [download here](https://huggingface.co/rohanprasen-kedari/audioreconstruction/tree/main/checkpoints/best). Place `generator.safetensors` under `./packages/model/checkpoints/best/`. (Training produces checkpoints there; inference loads the generator only.)
 
 ### Run locally
+
+[Export the ONNX model for the API](packages/api/README.md#prepare-the-model-and-run-locally) before starting the server.
 
 ```bash
 # Terminal 1 — API used by the web app
@@ -271,26 +273,11 @@ Lower-level metric modules live alongside them: `snr.py`, `pesq.py`, `lsd.py`,
 
 ## Deployment
 
-### Production server → Modal.com
+### Production server → Cloud Run
 
-```bash
-uv run modal deploy packages/api/modal_app.py          # requires `modal` CLI auth
-```
-
-Runs on a **T4 GPU** (`min_containers=0`, `max_containers=2`, scales to zero when idle).
-Rate-limited via `slowapi`, CORS locked to the frontend origin.
-
-### Frontend → Vercel
-
-Set the Vercel project root to `apps/web` and retain `VITE_BACKEND_URL` for the Modal API.
-
-### Azure Blob Storage
-
-The production server needs these environment variables (supplied on Modal via the `azure-blob` secret):
-`AZURE_STORAGE_ACCOUNT`, `AZURE_STORAGE_KEY`, `AZURE_UPLOAD_CONTAINER`, `AZURE_OUTPUT_CONTAINER`
-(and `AZURE_BLOB_ENDPOINT` to point at Azurite locally).
-
-> **The storage account must have a CORS rule** allowing `PUT`/`GET` from the frontend origin, or the browser's direct upload is blocked.
+The [API deployment guide](packages/api/README.md) covers the GPU image, Cloud Run L4 service,
+Azure SAS configuration, and billing budget. Vercel uses `apps/web` as the project root and
+`VITE_BACKEND_URL` for the API origin.
 
 ### ONNX CLI release flow
 
@@ -327,7 +314,7 @@ cargo test --workspace --locked
 | ---------- | ----------------------------------------------- |
 | Model      | PyTorch, torchaudio, safetensors                |
 | Backend    | FastAPI, uvicorn, SlowAPI                        |
-| Deployment | Modal.com (serverless GPU — T4), Azure Blob      |
+| Deployment | Google Cloud Run (NVIDIA L4), Azure Blob      |
 | Frontend   | React 19, Vite 8, Tailwind CSS 4, Framer Motion |
 | CLI        | Rust (ONNX Runtime, Ratatui), Maturin + PyO3    |
 | Metrics    | PESQ, SNR, LSD, SI-SDR, Mel-SSIM                 |

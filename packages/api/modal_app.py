@@ -3,30 +3,33 @@ from pathlib import Path
 import modal
 
 _API_DIR = Path(__file__).resolve().parent
-_CHECKPOINTS_DIR = _API_DIR.parent / "model" / "checkpoints"
+_MODEL_DIR = _API_DIR / "model-assets"
 
 image = (
-    modal.Image.debian_slim(python_version="3.12")
+    modal.Image.from_registry(
+        "nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04", add_python="3.12"
+    )
     .apt_install("ffmpeg", "libsndfile1")
     .pip_install_from_requirements(_API_DIR / "requirements.txt")
-    .env({"CHECKPOINT_DIR": "/checkpoints/best"})
+    .env({"MODEL_PATH": "/opt/model/model.onnx"})
     .add_local_dir(
         _API_DIR,
         remote_path="/root/api",
         ignore=lambda p: (
             p.name == "modal_app.py"
+            or any(part in {"model-assets", "tests"} for part in p.parts)
             or "__pycache__" in p.parts
             or any(part.endswith(".egg-info") for part in p.parts)
             or any(part.startswith(".") for part in p.parts)
         ),
     )
     .add_local_file(
-        _CHECKPOINTS_DIR / "best" / "generator.safetensors",
-        remote_path="/checkpoints/best/generator.safetensors",
+        _MODEL_DIR / "model.onnx",
+        remote_path="/opt/model/model.onnx",
     )
     .add_local_file(
-        _CHECKPOINTS_DIR / "config.json",
-        remote_path="/checkpoints/config.json",
+        _MODEL_DIR / "config.json",
+        remote_path="/opt/model/config.json",
     )
 )
 

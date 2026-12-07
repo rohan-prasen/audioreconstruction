@@ -52,12 +52,11 @@ pure-Python libraries.
 
 ## 1. (Re-)export a checkpoint to ONNX
 
-From the repo root, with the dev environment installed (`onnx`/`onnxruntime` are part
-of the `dev` dependency group, installed by default):
+From the repo root, install the ONNX export dependencies:
 
 ```bash
-uv sync --locked
-uv run python -m audioreconstruction_onnx.export --checkpoint packages/model/checkpoints/best
+uv sync --locked --package audioreconstruction-onnx --extra export
+uv run --no-sync python -m audioreconstruction_onnx.export --checkpoint packages/model/checkpoints/best
 ```
 
 | Flag | Default | Description |
@@ -67,17 +66,13 @@ uv run python -m audioreconstruction_onnx.export --checkpoint packages/model/che
 | `--opset` | 18 | ONNX opset version |
 | `--skip-verify` | off | Skip the PyTorch-vs-ONNX parity check |
 
-This:
-1. Loads the generator the same way `packages/model/evaluate.py` does.
-2. Exports it with a **fixed input shape** `(1, 2, 131072)` — the model is only ever
-   called on 131072-sample (~2.97s) chunks; chunking happens outside the model, not
-   inside `forward()`, so there's no need for dynamic axes.
-3. Runs one sample through both the PyTorch model and the exported ONNX model and
-   compares outputs (`PASS`/`FAIL` printed, non-zero exit on failure — this is the
-   parity check `--skip-verify` disables).
-4. Prints the `git add`/`git commit` commands to publish the result (git-lfs uploads
-   the actual binary content transparently on `git push`, per `.gitattributes` — no
-   separate hosting step).
+The exporter loads the trained generator, then exports input and output with a
+dynamic batch axis. Channels and sample count remain fixed at the checkpoint's
+configured shape (normally stereo and 131072 samples). It checks ONNX output
+against PyTorch at batch sizes 1, 3, and 8 and exits with an error if any maximum
+absolute difference reaches `1e-3`. For Cloud Run, use
+`--output packages/api/model-assets` to prepare the model for the
+[API image](../api/README.md).
 
 Expect a `model.onnx` of ~112.6 MB (fp32, same 28.2M params as the safetensors
 checkpoint — ONNX export doesn't quantize or shrink weights on its own) and a

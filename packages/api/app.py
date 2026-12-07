@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
-import gc
 import logging
 import os
 import re
@@ -12,10 +11,12 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import numpy as np
 import soundfile as sf
-import torch
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from numpy.typing import NDArray
 from pydantic import BaseModel
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -34,9 +35,8 @@ from .blob_storage import (
     new_blob_name,
     upload_flac,
 )
-from .model.evaluate import load_generator
-
-torch.set_num_threads(2)
+from .model.config import ModelConfig
+from .model.runtime import load_session
 
 _IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
@@ -63,12 +63,7 @@ logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 logger = logging.getLogger("audioreconstruction")
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
-UPLOAD_CHUNK = 1024 * 1024
-MODEL_CHECKPOINT_DIR = Path(
-    os.getenv("CHECKPOINT_DIR")
-    or Path(__file__).resolve().parents[1] / "model" / "checkpoints" / "best"
-)
-TEMP_DIR = Path(tempfile.gettempdir()) / "audioreconstruction"
+DEFAULT_MODEL_PATH = Path(__file__).resolve().parent / "model-assets" / "model.onnx"
 INFERENCE_TIMEOUT = 180
 
 # Comma-separated. Defaults to production only; set in dev to add localhost.
@@ -92,103 +87,79 @@ class ServeRequest(BaseModel):
 
 def _preprocess_audio(
     input_path: Path,
-    cfg,
-) -> list[tuple[torch.Tensor, int]]:
+    cfg: ModelConfig,
+) -> list[tuple[NDArray[np.float32], int]]:
     info = sf.info(str(input_path))
     duration = info.frames / info.samplerate
     if duration > 360:
         raise ValueError("Audio exceeds 6 minute limit.")
+    if info.frames == 0:
+        raise ValueError("Audio contains no samples.")
 
     waveform = load_audio_sf(
         input_path, target_sr=cfg.sample_rate, channels=cfg.in_channels
     )
-
-    peak = waveform.abs().max()
+    peak = np.abs(waveform).max()
     if peak > 0:
-        waveform = waveform / peak
+        waveform /= peak
 
     seg_len = cfg.segment_length
-    length = waveform.shape[-1]
-    segments: list[tuple[torch.Tensor, int]] = []
-
-    if length <= seg_len:
-        padded = torch.nn.functional.pad(waveform, (0, seg_len - length))
-        segments.append((padded, length))
-    else:
-        for start in range(0, length, seg_len):
-            chunk = waveform[:, start : start + seg_len]
-            actual_len = chunk.shape[-1]
-            if actual_len < seg_len:
-                chunk = torch.nn.functional.pad(chunk, (0, seg_len - actual_len))
-            segments.append((chunk, min(seg_len, length - start)))
-
-    del waveform
+    segments = []
+    for start in range(0, waveform.shape[-1], seg_len):
+        chunk = waveform[:, start : start + seg_len]
+        actual_len = chunk.shape[-1]
+        if actual_len < seg_len:
+            chunk = np.pad(chunk, ((0, 0), (0, seg_len - actual_len)))
+        segments.append((chunk, actual_len))
     return segments
 
 
 def _encode_flac(
-    result: torch.Tensor,
-    sample_rate: int,
-    output_path: Path,
-    src_mp3: Path | None = None,
+    result: NDArray[np.float32], sample_rate: int, output_path: Path, src_mp3: Path
 ) -> None:
     write_flac(result, output_path, sample_rate)
-    if src_mp3 is not None:
-        copy_metadata(src_mp3, output_path)
-
-
-def _get_model_cfg(generator):
-    if hasattr(generator, "cfg"):
-        return generator.cfg
-    if hasattr(generator, "_orig_mod") and hasattr(generator._orig_mod, "cfg"):
-        return generator._orig_mod.cfg
-    from .model.config import ModelConfig
-
-    return ModelConfig()
+    copy_metadata(src_mp3, output_path)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    TEMP_DIR.mkdir(parents=True, exist_ok=True)
-    for f in TEMP_DIR.glob("*"):
-        f.unlink(missing_ok=True)
-
     logger.info("===== Startup | PID=%d =====", os.getpid())
-
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    logger.info("Device: %s", device)
-
+    app.state.batcher = None
+    batcher = None
     try:
         t0 = time.monotonic()
-        generator = load_generator(MODEL_CHECKPOINT_DIR, device)
-        logger.info("Model loaded in %.1fs", time.monotonic() - t0)
-
-        cfg = _get_model_cfg(generator)
-
-        batcher = InferenceBatcher(generator=generator, device=device)
-        t0 = time.monotonic()
+        model_path = Path(os.getenv("MODEL_PATH") or DEFAULT_MODEL_PATH)
+        config_path = Path(
+            os.getenv("CONFIG_PATH") or model_path.with_name("config.json")
+        )
+        cfg = ModelConfig.load(config_path)
+        session = load_session(
+            model_path, cfg, require_cuda=os.getenv("REQUIRE_CUDA") == "1"
+        )
+        batcher = InferenceBatcher(session)
         await batcher.warmup(cfg)
-        logger.info("Warmup done in %.1fs", time.monotonic() - t0)
         await batcher.start()
 
-        app.state.generator = generator
-        app.state.device = device
-        app.state.batcher = batcher
         app.state.cfg = cfg
-        app.state.ready = True
-    except Exception as exc:  # noqa: BLE001 - keep app alive but not-ready if startup/warmup fails
-        logger.error("Startup failed: %s", exc)
-        app.state.ready = False
+        app.state.batcher = batcher
+        logger.info(
+            "Model ready in %.1fs | providers=%s",
+            time.monotonic() - t0,
+            session.get_providers(),
+        )
+    except Exception:
+        logger.exception("Startup failed")
+        if batcher is not None:
+            await batcher.stop()
+            batcher = None
+
+    try:
+        yield
+    finally:
         app.state.batcher = None
-
-    yield
-
-    if getattr(app.state, "batcher", None) is not None:
-        await app.state.batcher.stop()
-
-    for f in TEMP_DIR.glob("*"):
-        f.unlink(missing_ok=True)
-    logger.info("===== Shutdown =====")
+        if batcher is not None:
+            await batcher.stop()
+        logger.info("===== Shutdown =====")
 
 
 app = FastAPI(title="Audio Reconstruction", version="1.3.0", lifespan=lifespan)
@@ -219,25 +190,27 @@ async def root(request: Request):
 @app.get("/health-check")
 @limiter.limit("10/minute")
 async def health_check(request: Request):
-    return {
-        "status": "ok" if app.state.ready else "degraded",
-        "model_loaded": app.state.ready,
-    }
+    batcher = getattr(request.app.state, "batcher", None)
+    ready = batcher is not None and batcher.running
+    return JSONResponse(
+        {"status": "ok" if ready else "degraded", "model_loaded": ready},
+        status_code=200 if ready else 503,
+    )
 
 
 @app.post("/model-serve")
 @limiter.limit("40/minute")
 async def model_serve(request: Request, body: ServeRequest):
-    if not app.state.ready:
+    batcher: InferenceBatcher | None = getattr(request.app.state, "batcher", None)
+    if batcher is None or not batcher.running:
         raise HTTPException(503, "Model not loaded.")
 
     blob_name = body.blobName
-    if not _BLOB_NAME_RE.match(blob_name):
+    if not _BLOB_NAME_RE.fullmatch(blob_name):
         raise HTTPException(400, "Invalid blob name.")
 
     loop = asyncio.get_running_loop()
-    batcher: InferenceBatcher = app.state.batcher
-    cfg = app.state.cfg
+    cfg = request.app.state.cfg
 
     # Size is checked against Azure before any GPU work happens.
     try:
@@ -251,55 +224,48 @@ async def model_serve(request: Request, body: ServeRequest):
             413, f"File exceeds {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit."
         )
 
-    TEMP_DIR.mkdir(parents=True, exist_ok=True)
-    mp3_path = TEMP_DIR / blob_name
-    flac_path: Path | None = None
-
     try:
-        await loop.run_in_executor(None, download_to_path, blob_name, mp3_path)
+        with tempfile.TemporaryDirectory(prefix="audioreconstruction-") as temp_dir:
+            mp3_path = Path(temp_dir) / blob_name
+            await loop.run_in_executor(None, download_to_path, blob_name, mp3_path)
 
-        try:
-            segments = await loop.run_in_executor(
-                None, _preprocess_audio, mp3_path, cfg
+            try:
+                segments = await loop.run_in_executor(
+                    None, _preprocess_audio, mp3_path, cfg
+                )
+            except ValueError as exc:
+                raise HTTPException(413, str(exc)) from exc
+
+            results = await asyncio.wait_for(
+                asyncio.gather(*(batcher.submit(seg) for seg, _ in segments)),
+                timeout=INFERENCE_TIMEOUT,
             )
-        except ValueError as exc:
-            raise HTTPException(413, str(exc))
 
-        futures = [batcher.submit(seg) for seg, _ in segments]
-        results = await asyncio.wait_for(
-            asyncio.gather(*futures),
-            timeout=INFERENCE_TIMEOUT,
-        )
+            combined = np.concatenate(
+                [
+                    result[:, :actual_len]
+                    for result, (_, actual_len) in zip(results, segments, strict=True)
+                ],
+                axis=-1,
+            )
+            del segments, results
 
-        trimmed = [
-            result[:, :actual_len] for result, (_, actual_len) in zip(results, segments)
-        ]
-        del segments, results
+            out_blob = new_blob_name(".flac")
+            flac_path = Path(temp_dir) / out_blob
+            await loop.run_in_executor(
+                None, _encode_flac, combined, cfg.sample_rate, flac_path, mp3_path
+            )
+            await loop.run_in_executor(None, upload_flac, flac_path, out_blob)
 
-        combined = torch.cat(trimmed, dim=-1) if len(trimmed) > 1 else trimmed[0]
-        del trimmed
+            stem = Path(body.filename).stem if body.filename else "output"
+            stem = _UNSAFE_STEM_RE.sub("_", stem)[:100] or "output"
+            download_name = f"{stem}_reconstructed.flac"
 
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-
-        out_blob = new_blob_name(".flac")
-        flac_path = TEMP_DIR / out_blob
-        await loop.run_in_executor(
-            None, _encode_flac, combined, cfg.sample_rate, flac_path, mp3_path
-        )
-        del combined
-
-        await loop.run_in_executor(None, upload_flac, flac_path, out_blob)
-
-        stem = Path(body.filename).stem if body.filename else "output"
-        stem = _UNSAFE_STEM_RE.sub("_", stem)[:100] or "output"
-        download_name = f"{stem}_reconstructed.flac"
-
-        return {
-            "downloadUrl": make_download_sas(out_blob, download_name),
-            "filename": download_name,
-            "size": flac_path.stat().st_size,
-        }
+            return {
+                "downloadUrl": make_download_sas(out_blob, download_name),
+                "filename": download_name,
+                "size": flac_path.stat().st_size,
+            }
     except HTTPException:
         raise
     except TimeoutError:
@@ -311,11 +277,7 @@ async def model_serve(request: Request, body: ServeRequest):
         logger.exception("Inference failed")
         raise HTTPException(500, "Inference failed.")
     finally:
-        mp3_path.unlink(missing_ok=True)
-        if flac_path is not None:
-            flac_path.unlink(missing_ok=True)
         await loop.run_in_executor(None, delete_blob, blob_name)
-        gc.collect()
 
 
 @app.post("/upload-url")

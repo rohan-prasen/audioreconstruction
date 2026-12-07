@@ -12,11 +12,7 @@ from rich.console import Console
 
 console = Console()
 
-DUMMY_SHAPE = (
-    1,
-    2,
-    131072,
-)  # matches ModelConfig.segment_length; chunking happens outside forward()
+VERIFY_BATCH_SIZES = (1, 3, 8)
 
 
 @click.command()
@@ -39,7 +35,8 @@ def main(checkpoint: Path, output_dir: Path, opset: int, skip_verify: bool) -> N
 
     gen = load_generator(checkpoint, device)
     cfg = gen.cfg
-    dummy = torch.randn(*DUMMY_SHAPE)
+    sample_shape = (cfg.in_channels, cfg.segment_length)
+    dummy = torch.randn(1, *sample_shape)
 
     onnx_path = output_dir / "model.onnx"
     torch.onnx.export(
@@ -48,6 +45,7 @@ def main(checkpoint: Path, output_dir: Path, opset: int, skip_verify: bool) -> N
         str(onnx_path),
         input_names=["audio"],
         output_names=["audio_out"],
+        dynamic_axes={"audio": {0: "batch"}, "audio_out": {0: "batch"}},
         opset_version=opset,
         dynamo=False,  # legacy TorchScript exporter — avoids the onnxscript dependency the dynamo path requires
     )
@@ -60,27 +58,30 @@ def main(checkpoint: Path, output_dir: Path, opset: int, skip_verify: bool) -> N
     if skip_verify:
         return
 
-    with torch.no_grad():
-        pt_out = gen(dummy).numpy()
-
-    session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
-    ort_out = session.run(["audio_out"], {"audio": dummy.numpy()})[0]
-
-    max_diff = float(np.abs(pt_out - ort_out).max())
-    if max_diff < 1e-3:
-        console.print(f"[green]PASS[/green] max abs diff vs PyTorch: {max_diff:.6f}")
-    else:
-        console.print(
-            f"[red]FAIL[/red] max abs diff vs PyTorch: {max_diff:.6f} (threshold 1e-3)"
-        )
-        raise SystemExit(1)
-
-    console.print()
-    console.print("Commit the updated model (tracked via git-lfs, see .gitattributes):")
-    console.print(
-        f"  git add {output_dir}/model.onnx {output_dir}/config.json packages/onnx/manifest.json"
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = torch.get_num_threads()
+    session = ort.InferenceSession(
+        str(onnx_path), sess_options=options, providers=["CPUExecutionProvider"]
     )
-    console.print("  git commit -m 'chore: update exported onnx model'")
+    for batch_size in VERIFY_BATCH_SIZES:
+        sample = torch.randn(batch_size, *sample_shape)
+        with torch.inference_mode():
+            expected = gen(sample).numpy()
+        actual = session.run(["audio_out"], {"audio": sample.numpy()})[0]
+        if actual.shape != expected.shape:
+            raise click.ClickException(
+                f"Batch {batch_size}: expected shape {expected.shape}, got {actual.shape}"
+            )
+        max_diff = float(np.abs(expected - actual).max())
+        if not max_diff < 1e-3:
+            raise click.ClickException(
+                f"Batch {batch_size}: max abs diff vs PyTorch {max_diff:.6g} "
+                "exceeds tolerance (< 1e-3)"
+            )
+        console.print(
+            f"[green]PASS[/green] batch {batch_size}: "
+            f"max abs diff vs PyTorch {max_diff:.6g}"
+        )
 
 
 if __name__ == "__main__":
