@@ -105,14 +105,16 @@ class InferenceBatcher:
             outputs = await loop.run_in_executor(
                 self._inference_thread, self._forward, inputs
             )
-            for req, output in zip(batch, outputs, strict=True):
-                if not req.future.done():
-                    req.future.set_result(output)
-        except Exception as exc:  # noqa: BLE001 - propagate errors to waiters and keep serving
-            logger.error("Batch inference failed: %s", exc)
+        except Exception as exc:
+            logger.exception("Batch inference failed")
             for req in batch:
                 if not req.future.done():
                     req.future.set_exception(exc)
+            return
+
+        for req, output in zip(batch, outputs, strict=True):
+            if not req.future.done():
+                req.future.set_result(output)
 
     def _forward(self, inputs: NDArray[np.float32]) -> NDArray[np.float32]:
         (outputs,) = self._session.run(["audio_out"], {"audio": inputs})

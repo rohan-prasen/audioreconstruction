@@ -53,9 +53,10 @@ def copy_metadata(src_mp3: Path, dst_flac: Path) -> None:
 
     has_tags = False
     for id3_key, vorbis_key in _ID3_TO_VORBIS.items():
-        frame = next(iter(id3.getall(id3_key)), None)
-        if frame is None:
+        frames = id3.getall(id3_key)
+        if not frames:
             continue
+        frame = frames[0]
         if id3_key == "COMM":
             text = frame.text[0] if frame.text else str(frame)
         else:

@@ -140,8 +140,6 @@ async def lifespan(app: FastAPI):
         await batcher.warmup(cfg)
         await batcher.start()
 
-        app.state.cfg = cfg
-        app.state.batcher = batcher
         logger.info(
             "Model ready in %.1fs | providers=%s",
             time.monotonic() - t0,
@@ -152,6 +150,9 @@ async def lifespan(app: FastAPI):
         if batcher is not None:
             await batcher.stop()
             batcher = None
+    else:
+        app.state.cfg = cfg
+        app.state.batcher = batcher
 
     try:
         yield
@@ -209,17 +210,16 @@ async def model_serve(request: Request, body: ServeRequest):
     if not _BLOB_NAME_RE.fullmatch(blob_name):
         raise HTTPException(400, "Invalid blob name.")
 
-    loop = asyncio.get_running_loop()
     cfg = request.app.state.cfg
 
     # Size is checked against Azure before any GPU work happens.
     try:
-        size = await loop.run_in_executor(None, blob_size, blob_name)
+        size = await asyncio.to_thread(blob_size, blob_name)
     except BlobStorageError:
         raise HTTPException(404, "Upload not found or expired.")
 
     if size > MAX_UPLOAD_BYTES:
-        await loop.run_in_executor(None, delete_blob, blob_name)
+        await asyncio.to_thread(delete_blob, blob_name)
         raise HTTPException(
             413, f"File exceeds {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit."
         )
@@ -227,12 +227,10 @@ async def model_serve(request: Request, body: ServeRequest):
     try:
         with tempfile.TemporaryDirectory(prefix="audioreconstruction-") as temp_dir:
             mp3_path = Path(temp_dir) / blob_name
-            await loop.run_in_executor(None, download_to_path, blob_name, mp3_path)
+            await asyncio.to_thread(download_to_path, blob_name, mp3_path)
 
             try:
-                segments = await loop.run_in_executor(
-                    None, _preprocess_audio, mp3_path, cfg
-                )
+                segments = await asyncio.to_thread(_preprocess_audio, mp3_path, cfg)
             except ValueError as exc:
                 raise HTTPException(413, str(exc)) from exc
 
@@ -252,10 +250,10 @@ async def model_serve(request: Request, body: ServeRequest):
 
             out_blob = new_blob_name(".flac")
             flac_path = Path(temp_dir) / out_blob
-            await loop.run_in_executor(
-                None, _encode_flac, combined, cfg.sample_rate, flac_path, mp3_path
+            await asyncio.to_thread(
+                _encode_flac, combined, cfg.sample_rate, flac_path, mp3_path
             )
-            await loop.run_in_executor(None, upload_flac, flac_path, out_blob)
+            await asyncio.to_thread(upload_flac, flac_path, out_blob)
 
             stem = Path(body.filename).stem if body.filename else "output"
             stem = _UNSAFE_STEM_RE.sub("_", stem)[:100] or "output"
@@ -277,7 +275,7 @@ async def model_serve(request: Request, body: ServeRequest):
         logger.exception("Inference failed")
         raise HTTPException(500, "Inference failed.")
     finally:
-        await loop.run_in_executor(None, delete_blob, blob_name)
+        await asyncio.to_thread(delete_blob, blob_name)
 
 
 @app.post("/upload-url")

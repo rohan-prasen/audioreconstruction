@@ -13,7 +13,7 @@ def load_session(
 ) -> ort.InferenceSession:
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
-    providers = [CPU_PROVIDER]
+    providers: list[str | tuple[str, dict[str, str]]] = [CPU_PROVIDER]
     if CUDA_PROVIDER in ort.get_available_providers():
         providers.insert(0, (CUDA_PROVIDER, {"cudnn_conv_algo_search": "HEURISTIC"}))
 
@@ -29,9 +29,8 @@ def load_session(
         if (
             info.name != name
             or info.type != "tensor(float)"
-            or len(info.shape) != 3
+            or info.shape[1:] != [cfg.in_channels, cfg.segment_length]
             or isinstance(info.shape[0], int)
-            or list(info.shape[1:]) != [cfg.in_channels, cfg.segment_length]
         ):
             raise ValueError(
                 f"Expected {name} to have float32 shape "
