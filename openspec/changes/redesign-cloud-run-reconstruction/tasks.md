@@ -16,5 +16,5 @@
 
 - [x] 3.1 Configure the CPU API, private GPU deployment, and provider connections. Verify the deployment procedure blocks when the three-L4 ceiling cannot be established. Remove the GCP package's Modal entrypoint and verify the legacy Modal package keeps its deployment contract.
 - [x] 3.2 Implement spend admission, conservative reservations, and monitoring. Verify admission pauses with enough modeled headroom for accepted jobs and publish the accounting assumptions.
-- [x] 3.3 Stage the browser integration for owned jobs, partial acceptance, status, quota, cancellation, and downloads. Verify the staged client uses the versioned contract and document cutover and rollback.
+- [x] 3.3 Document the backend contract for the future `apps/web-next` integration, including Clerk session token verification and quota access. Verify the API contract is present in OpenAPI.
 - [ ] 3.4 With authorization, verify cold start, scale from zero, burst handling, billing assumptions, and the 80% sustained L4 target. Record workload, timings, utilization, and queue limits before a separate production cutover.

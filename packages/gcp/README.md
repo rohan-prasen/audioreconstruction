@@ -50,8 +50,10 @@ Admission defaults to closed. In Firestore, create `control/admission` with `ena
 
 The 30-minute queue expiry, 14-minute worker lease and HTTP concurrency are staging defaults. Benchmark a cold start plus a 16-owner burst with waiting work and both guest and member MP3 sizes. Record model startup, first file start, completion latency, L4 utilization, Azure transfer, and cost per completed audio minute. Verify the 80% sustained utilization target, tune queue settings, and verify scale-in and allocated capacity before cutover. Provider alerts and SAS upload authorizations do not guarantee an invoice maximum on their own.
 
-## API and browser staging
+## API and future web client
 
 Visit the CPU API's `/docs` for its versioned resource contract. `GET /api/v1/audio-quota` accepts the current guest or Clerk bearer credential and returns `limitMs`, `usedMs`, `reservedMs`, `remainingMs`, and `resetAt`. A queued reservation is immediately visible. Before the first reconstruction, the reset timestamp is null.
 
-On a staging browser build set `VITE_CLOUD_RUN_API_URL` to the CPU API and `VITE_CLERK_PUBLISHABLE_KEY` to its Clerk publishable key. Use Azure's direct uploads, submit the owned upload IDs with an idempotency key, and follow the returned job. Keep the existing browser deployment on Modal until cutover is approved. Roll back by pausing Cloud Run admission and routing new browser traffic to Modal, allowing already accepted Cloud Run jobs to finish and retain their download windows.
+The future application frontend is `apps/web-next`. Its Clerk sign-in and API integration will be implemented separately. The backend verifies Clerk session tokens using `CLERK_ISSUER` and `ALLOWED_ORIGINS`; it obtains public signing keys from the issuer's JWKS endpoint. The backend does not require a Clerk secret key. The future frontend can obtain upload URLs, upload directly to Azure, submit owned upload IDs with an idempotency key, and follow the returned job.
+
+For local API development, export `CLERK_ISSUER`, `ALLOWED_ORIGINS`, `GUEST_SIGNING_KEY`, and the Azure settings into the server process environment. Uvicorn does not automatically load an arbitrary `.env` file. For Cloud Run, configure the issuer and allowed origins as service environment variables and the guest signing key and Azure credentials in Secret Manager.

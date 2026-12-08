@@ -5,7 +5,7 @@
 ## Goals / Non-Goals
 
 - Keep public traffic and Azure validation off L4 workers. Give the quota and job module one transaction boundary for high-level state changes, and keep platform delivery and audio reconstruction at separate seams.
-- Preserve CUDA warmup, dynamic batching, reconstructed FLAC and input metadata behavior. Keep the original Modal API and its deployment independent. Exclude paid tiers and a live cutover from the initial implementation.
+- Preserve CUDA warmup, dynamic batching, reconstructed FLAC and input metadata behavior. Keep the original Modal API and its deployment independent. Frontend implementation, including Clerk sign-in in `apps/web-next`, is a separate phase.
 
 ## Decisions
 
@@ -53,9 +53,9 @@ Reserve a conservative allowance for accepted work and quantify fixed and variab
 ## Migration Plan
 
 1. Verify project, Azure region and CORS, Clerk configuration, Firestore location, Cloud Tasks reachability, and the L4 allocation ceiling. Keep the original Modal endpoint available.
-2. Stage the versioned CPU API, private GPU worker, and browser integration. Verify owner isolation, concurrent quota reservations, queue recovery, expiry, signed transfers, and output metadata.
+2. Stage the versioned CPU API and private GPU worker. Verify owner isolation, concurrent quota reservations, queue recovery, expiry, signed transfers, and output metadata.
 3. Run a separately authorized L4 verification using cold starts and a burst of 16 active owners plus waiting work. Measure p95 queue wait and completion, utilization per active GPU, cost per completed audio minute, and service behavior at zero and maximum capacity. Set queue and worker timeout values from these results.
-4. Cut over only with explicit production authorization. On rollback, pause new Cloud Run admissions, let already accepted work finish, preserve its download window, and route new browser traffic back to the original API.
+4. Cut over only with explicit production authorization. On rollback, pause new Cloud Run admissions, let already accepted work finish, preserve its download window, and keep the existing Modal deployment available.
 5. Resolve the completed package-split delta before synchronizing the new canonical requirements, so the old two-instance guide and retained GCP Modal entrypoint cannot be reintroduced by archival order.
 
 ## Decision ledger
@@ -65,7 +65,7 @@ Reserve a conservative allowance for accepted work and quantify fixed and variab
 | Initial compute quotas and clock | Replaced 15/60 compute minutes with 50/100 audio minutes. Validated audio duration is the unit. The first reconstruction start opens an exact 24-hour window, with reservations made at admission. |
 | Guest and account access | All valid Clerk accounts qualify. Browser-scoped identity and IP-based issuance limits for guests were approved. No organization gate, subscription, or further product questions on identity. |
 | Concurrency | One outstanding submission per owner, up to 16 distinct reconstructing owners, and a bounded waiting queue. Uploads and reads use separate limits. |
-| Job delivery and browser migration | Durable jobs and per-file status were approved. Stage browser integration before any live cutover. This is the working interpretation of the earlier combined answer. |
+| Job delivery and browser migration | Durable jobs and per-file status were approved. The user clarified that this phase covers the backend only and that the future frontend is `apps/web-next`. |
 | Budget | Pause intake with headroom for accepted jobs. Treat US$275 as gross 90-day spend for the new stack and omit legacy Modal from that budget. |
 | GPU scale | Prior two-instance launch recommendation was superseded. Allow zero to three, including direct burst scaling, and fail if the three-L4 ceiling cannot be enforced. Maintain fast readiness and measure the 80% utilization target. |
 | Timing | The user deferred fixed queue and worker timings until L4 data exists. The earlier 60-second p95 and five-minute wait were proposals and are not requirements. Keep queue length, audio backlog, retries, and waiting age bounded. |

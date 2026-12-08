@@ -81,6 +81,6 @@ The Cloud Run worker SHALL scale from zero on demand with one L4 per instance an
 ### Requirement: Legacy Modal independence
 The Cloud Run package SHALL only provide a Cloud Run deployment. The original API SHALL retain its independent Modal deployment and existing contract.
 
-#### Scenario: Browser migration
-- **WHEN** the new asynchronous client integration is staged and verified
-- **THEN** the production rollout can cut over explicitly while the original client and API remain available for rollback
+#### Scenario: Future client integration
+- **WHEN** a future client integrates the asynchronous Cloud Run API
+- **THEN** the original Modal API remains independently deployable
