@@ -96,8 +96,20 @@ def remove_outputs(job, keep_completed):
                 job_audio.delete(blobs.OUTPUT_CONTAINER, blob)
 
 
+def clean_network(transaction, ref, now):
+    network = jobs.read(ref, transaction)
+    if (
+        network
+        and not network.get("reservedMs", 0)
+        and network.get("cleanupAt", now + timedelta(seconds=1)) <= now
+    ):
+        transaction.delete(ref)
+
+
 def maintain():
     now = datetime.now(UTC)
+    for snapshot in due("networks", "cleanupAt", now):
+        jobs.atomic(clean_network, snapshot.reference, now)
     for snapshot in due("jobs", "dispatchAt", now):
         job = snapshot.to_dict()
         if jobs.atomic(jobs.expire, job["id"]):

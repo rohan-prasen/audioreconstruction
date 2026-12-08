@@ -25,7 +25,19 @@ load_dotenv()
 
 from . import blob_storage, dispatch, identity, job_audio, jobs
 
-app = FastAPI(title="Audio Reconstruction", version="1.0.0")
+app = FastAPI(
+    title="Audio Reconstruction",
+    version="1.0.0",
+    description=(
+        "Guests can create a guest session without signing in; signed-in users can use a Clerk token. "
+        "Both use the same reconstruction worker. Guests receive 10 audio minutes per 24 hours; "
+        "guest jobs from one IP share 30 audio minutes per 24 hours. Accounts receive 100 audio minutes. "
+        "Accepted audio reserves both applicable balances; canceled or failed work releases unused time. "
+        "For example, a guest who reserves a four-minute MP3 has six minutes remaining. "
+        "If no files fit, the API returns 429; rejected files report audio_quota_exceeded or "
+        "network_quota_exceeded. Each window starts when reconstruction first begins."
+    ),
+)
 logger = logging.getLogger(__name__)
 NAME = Annotated[str, StringConstraints(min_length=1, max_length=255)]
 FILE_ID = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{32}$")]
@@ -201,6 +213,7 @@ def find_submission(job_id, fingerprint):
 @app.post("/api/v1/reconstruction-jobs", status_code=202)
 def submit(
     body: JobRequest,
+    request: Request,
     caller: Owner,
     response: Response,
     idempotency_key: Annotated[str, Header(min_length=1, max_length=128)],
@@ -234,7 +247,15 @@ def submit(
                     job_audio.inspect(file_id, upload["filename"], caller.max_file_ms)
                 )
             job = jobs.atomic(
-                jobs.admit, caller.key, caller.quota_ms, job_id, fingerprint, files
+                jobs.admit,
+                caller.key,
+                caller.quota_ms,
+                job_id,
+                fingerprint,
+                files,
+                identity.network_key(client_ip(request))
+                if caller.key.startswith("guest-")
+                else None,
             )
         except jobs.JobError:
             job = find_submission(job_id, fingerprint)

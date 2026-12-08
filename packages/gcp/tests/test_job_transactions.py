@@ -12,6 +12,328 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+@pytest.mark.parametrize("guest", [True, False])
+def test_both_identities_submit_to_shared_dispatch_and_report_quota(monkeypatch, guest):
+    from fastapi.testclient import TestClient
+    from gcp import app, identity
+
+    db = firestore.Client(project="demo-" + uuid4().hex[:16])
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    monkeypatch.setenv("GUEST_SIGNING_KEY", "test-secret")
+    owner = identity.Owner(
+        "guest-test" if guest else "clerk-test",
+        5 if guest else 7,
+        300_000 if guest else 420_000,
+        600_000 if guest else 6_000_000,
+    )
+    monkeypatch.setattr(identity, "resolve", lambda _: owner)
+    now = datetime.now(UTC)
+    jobs.document("control", "admission").set(
+        {
+            "enabled": True,
+            "endsAt": now + timedelta(days=1),
+            "remainingMicrousd": 1000,
+            "jobReserveMicrousd": 1,
+        }
+    )
+    file_id = "a" * 32
+    jobs.document("uploads", file_id).set(
+        {"owner": owner.key, "filename": "a.mp3", "cleanupAt": now + timedelta(hours=1)}
+    )
+    monkeypatch.setattr(
+        app.job_audio,
+        "inspect",
+        lambda *_: {
+            "id": file_id,
+            "filename": "a.mp3",
+            "status": "queued",
+            "durationMs": 300_000,
+        },
+    )
+    dispatched = []
+    monkeypatch.setattr(app.dispatch, "enqueue", dispatched.append)
+    with TestClient(app.app, client=("127.0.0.1", 50000)) as client:
+        headers = {"Authorization": "Bearer token", "Idempotency-Key": "key"}
+        response = client.post(
+            "/api/v1/reconstruction-jobs",
+            json={"uploadIds": [file_id]},
+            headers=headers,
+        )
+        assert response.status_code == 202
+        quota = client.get("/api/v1/audio-quota", headers=headers).json()
+    assert quota["limitMs"] == owner.quota_ms
+    assert quota["reservedMs"] == 300_000
+    assert dispatched[0]["id"] == response.json()["id"]
+    assert ("network" in dispatched[0]) is guest
+    assert len(list(db.collection("networks").stream())) == int(guest)
+
+
+def test_unavailable_admission_store_does_not_dispatch(monkeypatch):
+    from fastapi.testclient import TestClient
+    from gcp import app, identity
+    from google.api_core.exceptions import ServiceUnavailable
+
+    db = firestore.Client(project="demo-" + uuid4().hex[:16])
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    monkeypatch.setenv("GUEST_SIGNING_KEY", "test-secret")
+    owner = identity.Owner("guest-test", 5, 300_000, 600_000)
+    monkeypatch.setattr(identity, "resolve", lambda _: owner)
+    now = datetime.now(UTC)
+    jobs.document("control", "admission").set(
+        {
+            "enabled": True,
+            "endsAt": now + timedelta(days=1),
+            "remainingMicrousd": 1000,
+            "jobReserveMicrousd": 1,
+        }
+    )
+    file_id = "a" * 32
+    jobs.document("uploads", file_id).set(
+        {"owner": owner.key, "filename": "a.mp3", "cleanupAt": now + timedelta(hours=1)}
+    )
+    monkeypatch.setattr(
+        app.job_audio,
+        "inspect",
+        lambda *_: {
+            "id": file_id,
+            "filename": "a.mp3",
+            "status": "queued",
+            "durationMs": 300_000,
+        },
+    )
+    atomic = jobs.atomic
+
+    def unavailable(operation, *args):
+        if operation is jobs.admit:
+            raise ServiceUnavailable("offline")
+        return atomic(operation, *args)
+
+    monkeypatch.setattr(jobs, "atomic", unavailable)
+    dispatched = []
+    monkeypatch.setattr(app.dispatch, "enqueue", dispatched.append)
+    with TestClient(app.app, client=("127.0.0.1", 50000)) as client:
+        response = client.post(
+            "/api/v1/reconstruction-jobs",
+            json={"uploadIds": [file_id]},
+            headers={"Authorization": "Bearer token", "Idempotency-Key": "key"},
+        )
+    assert response.status_code == 503
+    assert not dispatched
+    assert not list(db.collection("jobs").stream())
+
+
+def test_guests_share_network_reservations_and_release(monkeypatch):
+    db = firestore.Client(project="demo-" + uuid4().hex[:16])
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    now = datetime.now(UTC)
+    jobs.document("control", "admission").set(
+        {
+            "enabled": True,
+            "endsAt": now + timedelta(days=1),
+            "remainingMicrousd": 1000,
+            "jobReserveMicrousd": 1,
+        }
+    )
+    jobs.document("networks", "network").set(
+        {"usedMs": 1_200_000, "reservedMs": 0, "resetAt": now + timedelta(hours=12)}
+    )
+    for n in range(2):
+        jobs.document("uploads", str(n)).set(
+            {"owner": f"guest-{n}", "cleanupAt": now + timedelta(hours=1)}
+        )
+
+    def submit(n):
+        file = {
+            "id": str(n),
+            "filename": "a.mp3",
+            "status": "queued",
+            "durationMs": 600_000,
+        }
+        try:
+            return jobs.atomic(
+                jobs.admit, f"guest-{n}", 600_000, str(n), str(n), [file], "network"
+            )
+        except jobs.JobError as error:
+            assert error.code == "no_eligible_files"
+            return None
+
+    with ThreadPoolExecutor(2) as executor:
+        accepted = [job for job in executor.map(submit, range(2)) if job]
+    assert len(accepted) == 1
+    network = jobs.read(jobs.document("networks", "network"))
+    assert network["reservedMs"] == 600_000
+    jobs.atomic(jobs.finish, accepted[0]["id"], accepted[0]["owner"])
+    assert jobs.read(jobs.document("networks", "network"))["reservedMs"] == 0
+
+
+def test_network_settlement_is_idempotent(monkeypatch):
+    db = firestore.Client(project="demo-" + uuid4().hex[:16])
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    now = datetime.now(UTC)
+    jobs.document("control", "admission").set(
+        {
+            "enabled": True,
+            "endsAt": now + timedelta(days=1),
+            "remainingMicrousd": 1000,
+            "jobReserveMicrousd": 1,
+        }
+    )
+    jobs.document("uploads", "file").set(
+        {"owner": "guest", "cleanupAt": now + timedelta(hours=1)}
+    )
+    file = {
+        "id": "file",
+        "filename": "a.mp3",
+        "status": "queued",
+        "durationMs": 300_000,
+    }
+    jobs.atomic(jobs.admit, "guest", 600_000, "job", "fingerprint", [file], "network")
+    jobs.atomic(jobs.claim, "job", "claim")
+    jobs.atomic(jobs.start_audio, "job", "claim")
+    network_ref = jobs.document("networks", "network")
+    assert jobs.read(network_ref)["resetAt"] > now + timedelta(hours=23)
+    for _ in range(2):
+        jobs.atomic(jobs.settle_file, "job", "claim", "file", {"status": "completed"})
+    assert jobs.read(network_ref)["usedMs"] == 300_000
+    assert jobs.read(network_ref)["reservedMs"] == 0
+    jobs.atomic(jobs.finish, "job", None, "claim")
+
+
+@pytest.mark.parametrize("terminal", ["failure", "expiry", "retry"])
+def test_network_reservation_survives_retry_and_releases_terminal_work(
+    monkeypatch, terminal
+):
+    db = firestore.Client(project="demo-" + uuid4().hex[:16])
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    now = datetime.now(UTC)
+    jobs.document("control", "admission").set(
+        {
+            "enabled": True,
+            "endsAt": now + timedelta(days=1),
+            "remainingMicrousd": 1000,
+            "jobReserveMicrousd": 1,
+        }
+    )
+    jobs.document("uploads", "file").set(
+        {"owner": "guest", "cleanupAt": now + timedelta(hours=1)}
+    )
+    file = {
+        "id": "file",
+        "filename": "a.mp3",
+        "status": "queued",
+        "durationMs": 300_000,
+    }
+    jobs.atomic(jobs.admit, "guest", 600_000, "job", "fingerprint", [file], "network")
+    network_ref = jobs.document("networks", "network")
+    if terminal == "expiry":
+        jobs.document("jobs", "job").update(
+            {"queueDeadline": now - timedelta(seconds=1)}
+        )
+        assert jobs.atomic(jobs.expire, "job")
+    else:
+        jobs.atomic(jobs.claim, "job", "claim")
+        jobs.atomic(jobs.start_audio, "job", "claim")
+        if terminal == "retry":
+            jobs.document("jobs", "job").update(
+                {"leaseUntil": now - timedelta(seconds=1)}
+            )
+            jobs.atomic(jobs.claim, "job", "new-claim")
+            assert jobs.read(network_ref)["reservedMs"] == 300_000
+            token = "new-claim"
+        else:
+            token = "claim"
+        jobs.atomic(jobs.settle_file, "job", token, "file", {"status": "failed"})
+        jobs.atomic(jobs.finish, "job", None, token)
+    network = jobs.read(network_ref)
+    assert network["reservedMs"] == 0
+    assert network["usedMs"] == 0
+
+
+def test_network_cleanup_keeps_reservations_and_active_window(monkeypatch):
+    from gcp import dispatch
+
+    db = firestore.Client(project="demo-" + uuid4().hex[:16])
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    now = datetime.now(UTC)
+    ref = jobs.document("networks", "network")
+    ref.set({"reservedMs": 1, "cleanupAt": now - timedelta(seconds=1)})
+    jobs.atomic(dispatch.clean_network, ref, now)
+    assert ref.get().exists
+    ref.set({"reservedMs": 0, "cleanupAt": now + timedelta(hours=1)})
+    jobs.atomic(dispatch.clean_network, ref, now)
+    assert ref.get().exists
+    ref.update({"cleanupAt": now - timedelta(seconds=1)})
+    jobs.atomic(dispatch.clean_network, ref, now)
+    assert not ref.get().exists
+
+
+def test_finish_succeeds_after_settled_network_cleanup(monkeypatch):
+    from gcp import dispatch
+
+    db = firestore.Client(project="demo-" + uuid4().hex[:16])
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    now = datetime.now(UTC)
+    jobs.document("control", "admission").set(
+        {
+            "enabled": True,
+            "endsAt": now + timedelta(days=1),
+            "remainingMicrousd": 1000,
+            "jobReserveMicrousd": 1,
+        }
+    )
+    jobs.document("uploads", "file").set(
+        {"owner": "guest", "cleanupAt": now + timedelta(hours=1)}
+    )
+    file = {
+        "id": "file",
+        "filename": "a.mp3",
+        "status": "queued",
+        "durationMs": 300_000,
+    }
+    jobs.atomic(jobs.admit, "guest", 600_000, "job", "fingerprint", [file], "network")
+    jobs.atomic(jobs.claim, "job", "claim")
+    jobs.atomic(jobs.start_audio, "job", "claim")
+    ref = jobs.document("networks", "network")
+    ref.update({"resetAt": now - timedelta(seconds=1)})
+    jobs.atomic(jobs.settle_file, "job", "claim", "file", {"status": "completed"})
+    jobs.atomic(dispatch.clean_network, ref, datetime.now(UTC) + timedelta(seconds=1))
+    assert not ref.get().exists
+    jobs.atomic(jobs.finish, "job", None, "claim")
+    assert jobs.read(jobs.document("control", "admission"))["active"] == 0
+
+
+def test_old_job_does_not_charge_new_network_window(monkeypatch):
+    db = firestore.Client(project="demo-" + uuid4().hex[:16])
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    now = datetime.now(UTC)
+    jobs.document("control", "admission").set(
+        {
+            "enabled": True,
+            "endsAt": now + timedelta(days=1),
+            "remainingMicrousd": 1000,
+            "jobReserveMicrousd": 1,
+        }
+    )
+    jobs.document("uploads", "file").set(
+        {"owner": "guest", "cleanupAt": now + timedelta(hours=1)}
+    )
+    file = {
+        "id": "file",
+        "filename": "a.mp3",
+        "status": "queued",
+        "durationMs": 300_000,
+    }
+    jobs.atomic(jobs.admit, "guest", 600_000, "job", "fingerprint", [file], "network")
+    jobs.atomic(jobs.claim, "job", "claim")
+    jobs.atomic(jobs.start_audio, "job", "claim")
+    network_ref = jobs.document("networks", "network")
+    network_ref.update({"resetAt": now + timedelta(hours=25), "usedMs": 60_000})
+    jobs.atomic(jobs.settle_file, "job", "claim", "file", {"status": "completed"})
+    network = jobs.read(network_ref)
+    assert network["usedMs"] == 60_000
+    assert network["reservedMs"] == 0
+
+
 def test_concurrent_admission_and_idempotent_settlement(monkeypatch):
     project = "demo-" + uuid4().hex[:16]
     db = firestore.Client(project=project)
@@ -203,7 +525,7 @@ def test_submission_http_ownership_idempotency_partial_and_dispatch(monkeypatch)
                 "cleanupAt": now + timedelta(hours=1),
             }
         )
-    jobs.document("owners", owner.key).set({"usedMs": 2700000})
+    jobs.document("owners", owner.key).set({"usedMs": 300000})
     monkeypatch.setattr(
         app.job_audio,
         "inspect",
@@ -221,7 +543,7 @@ def test_submission_http_ownership_idempotency_partial_and_dispatch(monkeypatch)
     monkeypatch.setattr(app.dispatch, "enqueue", fail_dispatch)
     headers = {"Authorization": "Bearer " + token, "Idempotency-Key": "test-key"}
     url = "/api/v1/reconstruction-jobs"
-    with TestClient(app.app) as client:
+    with TestClient(app.app, client=("127.0.0.1", 50000)) as client:
         missing = client.post(
             url,
             json={"uploadIds": [ids[0]]},
