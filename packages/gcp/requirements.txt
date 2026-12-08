@@ -5,6 +5,7 @@ google-cloud-tasks>=2.19
 PyJWT[crypto]>=2.10
 mutagen>=1.47.0
 pydantic>=2
+python-dotenv>=1.2.2
 numpy>=2.5.5
 onnxruntime-gpu==1.23.2
 scipy>=1.16
