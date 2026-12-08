@@ -51,7 +51,7 @@ The app and worker load this file automatically. Use the actual local frontend p
 
 Cloud Tasks targets the private worker with an OIDC token. Scheduler targets the public CPU service's maintenance endpoint with an OIDC token that the application verifies against `MAINTENANCE_AUDIENCE` and `MAINTENANCE_INVOKER`. Keep these identities distinct. The CPU API is public because guest and Clerk authentication are handled by the application. [Cloud Tasks authentication](https://docs.cloud.google.com/tasks/docs/creating-http-target-tasks) · [Cloud Scheduler authentication](https://docs.cloud.google.com/scheduler/docs/http-target-auth)
 
-In the Console, use **APIs & Services → Library** to enable the APIs listed above. Under **IAM & Admin → Service Accounts**, create the four identities and copy their email addresses; these are the runtime and invoker values used below. Use **IAM & Admin → IAM** to grant the runtimes Firestore access and the CPU identity Cloud Tasks enqueue access. Grant the CPU identity permission to act as the task invoker on that service account. Under **Cloud Run → reconstruction-worker → Permissions**, grant Cloud Run Invoker to the task invoker after the worker exists. Configure Scheduler's OIDC caller separately; do not make the worker public.
+In the Console, use **APIs & Services → Library** to enable the APIs listed above. Under **IAM & Admin → Service Accounts**, create the four identities and copy their email addresses; these are the runtime and invoker values used below. In **IAM & Admin → IAM**, grant each runtime **Cloud Datastore User** (`roles/datastore.user`) for Firestore access, and grant the CPU runtime **Cloud Tasks Enqueuer** (`roles/cloudtasks.enqueuer`). Under **IAM & Admin → Service Accounts**, open the task invoker, select **Permissions → Grant access**, and grant the CPU runtime **Service Account User** (`roles/iam.serviceAccountUser`) on that account. Under **Cloud Run → reconstruction-worker → Permissions**, grant **Cloud Run Invoker** (`roles/run.invoker`) to the task invoker after the worker exists. The person creating Scheduler's job also needs permission to use its invoker identity. Configure Scheduler's OIDC caller separately; do not make the worker public.
 
 ## 3. Configure the L4 ceiling
 
@@ -92,6 +92,16 @@ Deploy in this order:
 The maintenance job reconciles missed dispatches and cleans up uploads and expired results. Verify it before accepting work.
 
 For the worker script, set `PROJECT_ID` to your Google Cloud project ID, `WORKER_IMAGE` to the pushed image URI in `asia-southeast1-docker.pkg.dev/PROJECT_ID/audioreconstruction/`, and `WORKER_ACCOUNT` to the worker runtime service-account email. The script defaults to `asia-southeast1` and `audioreconstruction-db`; `REGION` and `FIRESTORE_DATABASE` can override them. It requires `gcloud` and `jq`. The script deploys the worker, so inspect the arguments and quota before running it. In **Cloud Run**, open the resulting service to find its URL and verify its permissions and health.
+
+To configure the CPU service in the Console after its image is in Artifact Registry:
+
+1. Open **Cloud Run → Create service**, select the CPU image, choose `asia-southeast1`, and allow unauthenticated invocation. Select the CPU runtime service account; application-level bearer authentication protects the user endpoints.
+2. In **Container(s) → Variables & Secrets**, add the CPU environment variables from step 4 above. Add references to the five existing secrets using the variable names shown in the [CPU deployment command](README.md#cloud-run-setup). Do not paste secret values into ordinary environment variables.
+3. Set minimum instances to 0, maximum instances to 2, one CPU, 512 MiB memory, concurrency 8 and request timeout 120 seconds. Create the service and copy its URL. Use the worker URL for `WORKER_URL`, without the `/internal/reconstruct` path.
+4. Open **Cloud Scheduler → Create job**. Select `asia-southeast1`, use frequency `* * * * *`, target HTTP, method POST and URL `CPU_API_URL/internal/maintenance`. Choose OIDC authentication and the Scheduler invoker service account; set the audience to the same `MAINTENANCE_AUDIENCE` used by the CPU service.
+5. Under **Firestore → Data**, select database `audioreconstruction-db` before creating the admission control document described below. Under **Billing → Budgets & alerts**, add budget alerts for the project. A budget alert does not stop billing.
+
+In Azure Portal, open the storage account's **Resource sharing (CORS)** settings for Blob service and add the frontend origin, `PUT` and `GET`, and the `x-ms-blob-type` and `Content-Type` request headers. In Vercel, configure the Clerk publishable key for the intended environment when implementing the frontend, and use the CPU service URL as its backend URL. The backend uses the Clerk issuer URL, not the publishable or secret key.
 
 ## 6. Set the budget and admission control
 
