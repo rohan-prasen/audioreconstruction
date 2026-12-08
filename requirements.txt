@@ -265,7 +265,9 @@ pyjwt==2.15.1
 pyreadline3==3.5.6 ; sys_platform == 'win32'
     # via humanfriendly
 python-dotenv==1.2.4
-    # via audioreconstruction-backend
+    # via
+    #   audioreconstruction-backend
+    #   audioreconstruction-gcp
 python-multipart==0.0.34
     # via
     #   audioreconstruction-api

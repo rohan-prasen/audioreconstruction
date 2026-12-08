@@ -9,9 +9,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, Response
 from google.api_core.exceptions import GoogleAPIError
 from pydantic import BaseModel, Field
+
+load_dotenv()
 
 from . import blob_storage, dispatch, job_audio, jobs
 from .model.config import ModelConfig

@@ -130,6 +130,16 @@ def test_public_quota_requires_identity_and_does_not_load_model(monkeypatch):
     )
     token = identity.issue_guest("127.0.0.1")
     with TestClient(api_app.app) as client:
+        schema = client.get("/openapi.json").json()
+        assert (
+            schema["components"]["securitySchemes"]["HTTPBearer"]["scheme"] == "bearer"
+        )
+        for path, methods in schema["paths"].items():
+            for operation in methods.values():
+                if path not in ("/health-check", "/api/v1/guest-sessions"):
+                    assert operation["security"] == [{"HTTPBearer": []}]
+                else:
+                    assert "security" not in operation
         assert client.get("/health-check").status_code == 200
         assert client.get("/api/v1/audio-quota").status_code == 401
         assert (

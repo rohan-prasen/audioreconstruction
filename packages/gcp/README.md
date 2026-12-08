@@ -11,11 +11,13 @@ uv sync --locked --package audioreconstruction-onnx --extra export
 uv run --no-sync python -m audioreconstruction_onnx.export \
   --checkpoint packages/model/checkpoints/best --output packages/gcp/model-assets
 uv sync --locked --package audioreconstruction-gcp
+cp packages/gcp/.env.example packages/gcp/.env
+# Edit packages/gcp/.env with your local values, then:
 uv run --no-sync uvicorn gcp.app:app --port 8000
 uv run --no-sync uvicorn gcp.worker:app --port 8001
 ```
 
-Set the Azure credentials, Firestore ADC or an emulator, `GUEST_SIGNING_KEY` (a long random secret), `CLERK_ISSUER`, and allowed origins before using the API. Full dispatch uses a GCP Cloud Tasks queue. The CPU Python workspace can load ONNX locally. The worker image ships its own CUDA runtime and model, and readiness requires successful warmup.
+The API and worker load `packages/gcp/.env` automatically. For guest sessions and quotas, configure Firestore ADC for an existing database or run the Firestore emulator and set its host in `.env`. Also set a long random `GUEST_SIGNING_KEY`; `CLERK_ISSUER` is only needed for Clerk bearer tokens. Azure credentials are needed for signed upload/download URLs. Full reconstruction needs Firestore admission configuration, a Cloud Tasks queue, and a reachable worker. The local worker uses ONNX Runtime on CPU unless CUDA is available. The worker image ships its own CUDA runtime and model, and readiness requires successful warmup.
 
 ## Cloud Run setup
 
@@ -52,8 +54,14 @@ The 30-minute queue expiry, 14-minute worker lease and HTTP concurrency are stag
 
 ## API and future web client
 
+### Authentication
+
+Create a guest with `POST /api/v1/guest-sessions` and retain its returned `token`, or obtain a session token from Clerk after sign-in. Send that token on each protected request in the HTTP header `Authorization: Bearer <token>`. Tokens do not belong in request bodies or URLs. Guest tokens identify the quota owner; keep the same token to continue using that guest's quota and jobs.
+
+In `/docs`, click **Authorize** and paste only the token, without `Bearer`. Swagger adds the header to protected requests. The health and guest-session routes are public. The private maintenance endpoint instead requires the Scheduler service account's Google OIDC token; the worker is protected by Cloud Run IAM. Missing or invalid credentials return `401` with `WWW-Authenticate: Bearer`; an unavailable Clerk key service returns `503`. A successful health check does not verify Firestore, Azure, or Clerk connectivity.
+
 Visit the CPU API's `/docs` for its versioned resource contract. `GET /api/v1/audio-quota` accepts the current guest or Clerk bearer credential and returns `limitMs`, `usedMs`, `reservedMs`, `remainingMs`, and `resetAt`. A queued reservation is immediately visible. Before the first reconstruction, the reset timestamp is null.
 
 The future application frontend is `apps/web-next`. Its Clerk sign-in and API integration will be implemented separately. The backend verifies Clerk session tokens using `CLERK_ISSUER` and `ALLOWED_ORIGINS`; it obtains public signing keys from the issuer's JWKS endpoint. The backend does not require a Clerk secret key. The future frontend can obtain upload URLs, upload directly to Azure, submit owned upload IDs with an idempotency key, and follow the returned job.
 
-For local API development, export `CLERK_ISSUER`, `ALLOWED_ORIGINS`, `GUEST_SIGNING_KEY`, and the Azure settings into the server process environment. Uvicorn does not automatically load an arbitrary `.env` file. For Cloud Run, configure the issuer and allowed origins as service environment variables and the guest signing key and Azure credentials in Secret Manager.
+For local API development, copy `packages/gcp/.env.example` to `packages/gcp/.env`; the API and worker load it automatically. Keep `.env` out of Git. For Cloud Run, configure the issuer and allowed origins as service environment variables and the guest signing key and Azure credentials in Secret Manager.

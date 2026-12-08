@@ -9,15 +9,19 @@ from pathlib import PureWindowsPath
 from typing import Annotated
 from uuid import uuid4
 
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from google.api_core.exceptions import GoogleAPIError
 from google.auth import exceptions as auth_errors
 from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import id_token
 from pydantic import BaseModel, Field, StringConstraints, field_validator
+
+load_dotenv()
 
 from . import blob_storage, dispatch, identity, job_audio, jobs
 
@@ -64,8 +68,16 @@ async def bad_request(request, error):
     return await job_error(request, jobs.JobError(422, "invalid_request"))
 
 
-def owner(authorization: Annotated[str | None, Header()] = None):
-    return identity.resolve(authorization)
+bearer = HTTPBearer(
+    auto_error=False,
+    description="Enter a guest token from POST /api/v1/guest-sessions or a Clerk session token. Do not include the Bearer prefix.",
+)
+
+
+def owner(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):
+    return identity.resolve(
+        f"Bearer {credentials.credentials}" if credentials else None
+    )
 
 
 Owner = Annotated[identity.Owner, Depends(owner)]

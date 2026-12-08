@@ -25,14 +25,14 @@ The frontend has not been implemented. When adding Clerk to `apps/web-next`, pla
 
 For this backend, configure the matching issuer URL and allowed frontend origin on the **CPU Cloud Run service**. The service verifies Clerk signatures with `CLERK_ISSUER/.well-known/jwks.json` and validates the issuer and authorized origin. No Clerk publishable or secret key is read by the current Python code.
 
-For local backend runs, export these values in the shell that starts Uvicorn:
+For local backend runs, copy `packages/gcp/.env.example` to `packages/gcp/.env` and edit the values:
 
 ```sh
-export CLERK_ISSUER='https://YOUR_CLERK_INSTANCE'
-export ALLOWED_ORIGINS='http://localhost:3000'
+cp packages/gcp/.env.example packages/gcp/.env
+uv run --no-sync uvicorn gcp.app:app --port 8000
 ```
 
-Use the actual local frontend port. A local `.env` is not automatically read by this API. Store the guest signing key and Azure credentials in the shell environment or an explicitly loaded local environment file.
+The app and worker load this file automatically. Use the actual local frontend port. The worker can be started similarly on port 8001. Store the guest signing key and Azure credentials only in the ignored local `.env` file or the shell environment. Guest sessions and quotas also require a running Firestore emulator or a Firestore database in the ADC-selected Google Cloud project.
 
 ## 2. Prepare the Google Cloud project
 
