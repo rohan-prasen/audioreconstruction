@@ -33,14 +33,12 @@ docker push "$API_IMAGE"
 
 packages/gcp/deploy-worker.sh
 
-gcloud tasks queues create reconstruction --project="$PROJECT_ID" --location="$REGION" \
-  --max-concurrent-dispatches=16 --max-attempts=20 --max-retry-duration=1800s \
-  --min-backoff=10s --max-backoff=120s
+# Configure the existing reconstruction queue as described in deployment.md.
 
 gcloud run deploy reconstruction-api --project="$PROJECT_ID" --region="$REGION" \
   --image="$API_IMAGE" --service-account="$API_ACCOUNT" --allow-unauthenticated \
   --min=0 --max=2 --cpu=1 --memory=512Mi --concurrency=8 --timeout=120 \
-  --set-env-vars="^|^ALLOWED_ORIGINS=$BROWSER_ORIGIN|CLERK_ISSUER=$CLERK_ISSUER|TASK_QUEUE=$TASK_QUEUE|WORKER_URL=$WORKER_URL|TASK_INVOKER=$TASK_INVOKER|MAINTENANCE_AUDIENCE=$MAINTENANCE_AUDIENCE|MAINTENANCE_INVOKER=$MAINTENANCE_INVOKER" \
+  --set-env-vars="^|^FIRESTORE_DATABASE=audioreconstruction-db|ALLOWED_ORIGINS=$BROWSER_ORIGIN|CLERK_ISSUER=$CLERK_ISSUER|TASK_QUEUE=$TASK_QUEUE|WORKER_URL=$WORKER_URL|TASK_INVOKER=$TASK_INVOKER|MAINTENANCE_AUDIENCE=$MAINTENANCE_AUDIENCE|MAINTENANCE_INVOKER=$MAINTENANCE_INVOKER" \
   --set-secrets='GUEST_SIGNING_KEY=guest-signing-key:latest,AZURE_STORAGE_ACCOUNT=azure-storage-account:latest,AZURE_STORAGE_KEY=azure-storage-key:latest,AZURE_UPLOAD_CONTAINER=azure-upload-container:latest,AZURE_OUTPUT_CONTAINER=azure-output-container:latest'
 ```
 

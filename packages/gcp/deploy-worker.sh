@@ -2,7 +2,8 @@
 set -euo pipefail
 
 : "${PROJECT_ID:?Set the dedicated GCP project ID}"
-: "${REGION:?Set the Cloud Run region}"
+: "${REGION:=asia-southeast1}"
+: "${FIRESTORE_DATABASE:=audioreconstruction-db}"
 : "${WORKER_IMAGE:?Set the versioned Artifact Registry worker image}"
 : "${WORKER_ACCOUNT:?Set the worker runtime service account}"
 
@@ -26,5 +27,5 @@ gcloud run deploy reconstruction-worker --project="$PROJECT_ID" --region="$REGIO
     --cpu=4 --memory=16Gi --min=0 --max=3 --concurrency=6 \
     --timeout=900 --no-cpu-throttling --cpu-boost \
     --startup-probe='httpGet.path=/health-check,httpGet.port=8080,timeoutSeconds=5,periodSeconds=10,failureThreshold=18' \
-    --set-env-vars=REQUIRE_CUDA=1 \
+    --set-env-vars="REQUIRE_CUDA=1,FIRESTORE_DATABASE=$FIRESTORE_DATABASE" \
     --set-secrets='AZURE_STORAGE_ACCOUNT=azure-storage-account:latest,AZURE_STORAGE_KEY=azure-storage-key:latest,AZURE_UPLOAD_CONTAINER=azure-upload-container:latest,AZURE_OUTPUT_CONTAINER=azure-output-container:latest'
