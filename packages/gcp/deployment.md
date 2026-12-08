@@ -1,6 +1,6 @@
 # Deploy the Cloud Run API
 
-This guide covers the backend in `packages/gcp`. It runs a public CPU API, a private NVIDIA L4 worker, Firestore, Cloud Tasks, and Cloud Scheduler on Google Cloud. Audio files use Azure Blob Storage. The future frontend is `apps/web-next`.
+This guide covers the backend in `packages/gcp`. It runs a public CPU API, a private NVIDIA L4 worker, Firestore, Cloud Tasks, and Cloud Scheduler on Google Cloud. Audio files use Azure Blob Storage. The future frontend is `apps/app`.
 
 The implementation and this procedure have not yet been verified against a live Cloud Run L4 deployment. Keep admission closed until the setup and verification steps below are complete.
 
@@ -26,7 +26,7 @@ Record these values for each environment:
 
 | Value | Where to find it | Where it is used |
 | --- | --- | --- |
-| Clerk publishable key | Clerk Dashboard → select the instance → **API keys**. Development starts with `pk_test_`; production starts with `pk_live_`. | The future `apps/web-next` frontend and its hosting environment. |
+| Clerk publishable key | Clerk Dashboard → select the instance → **API keys**. Development starts with `pk_test_`; production starts with `pk_live_`. | The future `apps/app` frontend and its hosting environment. |
 | Clerk issuer URL | Clerk Dashboard → select the same instance → **API keys** and find the Frontend API or JWKS endpoint. Use the issuer URL corresponding to that instance, without `/.well-known/jwks.json`. Confirm it matches the `iss` claim in a development session token. | `CLERK_ISSUER` on the CPU API. |
 | Clerk secret key | Clerk Dashboard → **API keys**. Development starts with `sk_test_`; production starts with `sk_live_`. | The current backend verifies session tokens using public JWKS and does not use this key. Keep it in a secret manager if a future server-side Clerk integration needs it. |
 | Frontend origin | The full origin of the frontend, including scheme and port when applicable. | `ALLOWED_ORIGINS` on the CPU API and the Azure Blob Storage CORS rule. |
@@ -35,7 +35,7 @@ Do not paste secret keys into this guide, Git, a `VITE_` or `NEXT_PUBLIC_` varia
 
 ### Where to put the keys
 
-The frontend has not been implemented. When adding Clerk to `apps/web-next`, place the publishable key in that frontend's local environment file and configure the production publishable key in its hosting provider's production environment. Follow the Clerk Next.js integration documentation at that time to select the variable names.
+The frontend has not been implemented. When adding Clerk to `apps/app`, place the publishable key in that frontend's local environment file and configure the production publishable key in its hosting provider's production environment. Follow the Clerk Next.js integration documentation at that time to select the variable names.
 
 For this backend, configure the matching issuer URL and allowed frontend origin on the **CPU Cloud Run service**. The service verifies Clerk signatures with `CLERK_ISSUER/.well-known/jwks.json` and validates the issuer and authorized origin. No Clerk publishable or secret key is read by the current Python code.
 
@@ -256,4 +256,4 @@ Set Google Cloud billing alerts and review both Google Cloud and Azure spend reg
 - Run an authorized L4 workload to measure cold start, queue wait, processing time, GPU utilization, instance scaling, and cost. Confirm the three-GPU allocation ceiling and evaluate the 80% utilization target under sustained load.
 - Reconcile the budget reserve against measured costs before changing `control/admission.enabled` to `true`.
 
-Frontend Clerk sign-in and integration with this API will be built in `apps/web-next` separately. The current backend implementation and deployment guide do not create that frontend.
+Frontend Clerk sign-in and integration with this API will be built in `apps/app` separately. The current backend implementation and deployment guide do not create that frontend.

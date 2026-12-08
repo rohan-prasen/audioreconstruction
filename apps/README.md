@@ -5,7 +5,7 @@
 | Directory                 | Purpose                                                                         | Where to make changes                                                                                                                          |
 | ------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | [web/](./web/)            | Existing React and Vite app for audio reconstruction                            | [src/App.jsx](./web/src/App.jsx) handles the current upload flow and results.                                                                   |
-| [web-next/](./web-next/)  | Next.js scaffold for migrating the reconstruction app                           | Build the replacement app here; keep `web/` available during migration.                                                                        |
+| [app/](./app/)            | Next.js scaffold for migrating the reconstruction app                           | Build the replacement app here; keep `web/` available during migration.                                                                        |
 | [www/](./www/)            | Next.js project website                                                         | Add or edit routes in [app/](./www/app/).                                                                                                      |
 | [docs/](./docs/)          | Documentation site built with Astro and Starlight                               | Write guides and reference pages in [src/content/docs/](./docs/src/content/docs/).                                                             |
 | [ui/](./ui/)              | Shared React components, styles, and utilities                                  | Edit [src/components/](./ui/src/components/) for reusable controls or [src/styles/globals.css](./ui/src/styles/globals.css) for shared styles. |
@@ -26,7 +26,7 @@ Run all workspace commands from `apps/` using `vp`:
 | Frontend                  | Start a development server | Build for production       |
 | ------------------------- | -------------------------- | -------------------------- |
 | Existing reconstruction  | `vp run dev:web`           | `vp run build:web`         |
-| Next.js reconstruction   | `vp run dev:web-next`      | `vp run build:web-next`    |
+| Next.js reconstruction   | `vp run dev:app`           | `vp run build:app`         |
 | Project website          | `vp run dev:www`           | `vp run build:www`         |
 | Documentation site       | `vp run dev:docs`          | `vp run build:docs`        |
 

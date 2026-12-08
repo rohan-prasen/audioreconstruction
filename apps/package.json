@@ -10,11 +10,11 @@
   "scripts": {
     "dev": "vp run -r --parallel dev",
     "dev:web": "vp run --filter ./web dev",
-    "dev:web-next": "vp run --filter ./web-next dev",
+    "dev:app": "vp run --filter ./app dev",
     "dev:www": "vp run --filter ./www dev",
     "dev:docs": "vp run --filter ./docs dev",
     "build:web": "vp run --filter ./web --cache build",
-    "build:web-next": "vp run --filter ./web-next --cache build",
+    "build:app": "vp run --filter ./app --cache build",
     "build:www": "vp run --filter ./www --cache build",
     "build:docs": "vp run --filter ./docs --cache build",
     "build": "vp run -r --cache build",
