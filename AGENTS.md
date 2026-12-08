@@ -6,7 +6,7 @@ This file provides guidance for coding agents working in this repository.
 
 GAN-based audio super-resolution: reconstructs high-fidelity FLAC from lossy MP3 (128/256/320 kbps). Uses a 1D U-Net generator (~28M params) with a multi-scale discriminator (~25M params), trained with mixed-precision on CUDA. Two FastAPI servers wrap the trained generator for inference — a local dev server (`packages/backend/`) and a production server (`packages/api/`) packaged for Google Cloud Run L4 GPU containers. A third delivery path ships the model as a native Rust ONNX CLI (`crates/{core,tui,cli}` packaged for PyPI via Maturin + PyO3 in `crates/python-bindings/`, the `audioreconstructor` PyPI package).
 
-For product intent and the target user, see `PRODUCT.md`; for the design system (color tokens, typography), see `DESIGN.md`. `CLAUDE.md` and `GEMINI.md` link to this guide.
+For product intent and the target user, see `PRODUCT.md`. `CLAUDE.md` and `GEMINI.md` link to this guide.
 
 ## Commands
 
@@ -152,7 +152,7 @@ Vite+ (`vp`) + pnpm workspace orchestrated from `apps/` via `apps/vite.config.ts
 
 - `apps/ui` (`@workspace/ui`) is the design system for `apps/www/`, the future `apps/web-next/` rewrite, and `apps/docs/`.
 - **Any new UI or style component must be added to `apps/ui/src/` first and then consumed via `import`.** Never declare or create components or shared styles separately inside an app package (including `shadcn add` output under an app's `components/ui/`). App packages hold only route/page composition.
-- `apps/www/` and `apps/web-next/` are Next.js apps (read `node_modules/next/dist/docs/` before coding); `apps/docs/` is Astro + Starlight. Design intent lives in `PRODUCT.md` / `DESIGN.md`.
+- `apps/www/` and `apps/web-next/` are Next.js apps (read `node_modules/next/dist/docs/` before coding); `apps/docs/` is Astro + Starlight. Product intent lives in `PRODUCT.md`.
 
 ### Audio similarity evaluation (`packages/benchmarks/`)
 
