@@ -10,7 +10,7 @@ def test_worker_deployment_requires_quota_and_sets_named_database(tmp_path):
     gcloud.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALL_LOG"\nprintf "{}\\n"\n')
     gcloud.chmod(0o755)
     jq = tmp_path / "jq"
-    jq.write_text('#!/bin/sh\nexit "${QUOTA_RESULT:-0}"\n')
+    jq.write_text('#!/bin/sh\ncat >/dev/null\nexit "${QUOTA_RESULT:-0}"\n')
     jq.chmod(0o755)
     env = {
         **os.environ,

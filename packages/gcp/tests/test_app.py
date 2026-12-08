@@ -131,6 +131,9 @@ def test_public_quota_requires_identity_and_does_not_load_model(monkeypatch):
     token = identity.issue_guest("127.0.0.1")
     with TestClient(api_app.app) as client:
         schema = client.get("/openapi.json").json()
+        assert "10 audio minutes" in schema["info"]["description"]
+        assert "30 audio minutes" in schema["info"]["description"]
+        assert "network_quota_exceeded" in schema["info"]["description"]
         assert (
             schema["components"]["securitySchemes"]["HTTPBearer"]["scheme"] == "bearer"
         )

@@ -33,7 +33,9 @@ app = FastAPI(
         "Both use the same reconstruction worker. Guests receive 10 audio minutes per 24 hours; "
         "guest jobs from one IP share 30 audio minutes per 24 hours. Accounts receive 100 audio minutes. "
         "Accepted audio reserves both applicable balances; canceled or failed work releases unused time. "
-        "An exhausted allowance returns 429, with per-file audio_quota_exceeded or network_quota_exceeded."
+        "For example, a guest who reserves a four-minute MP3 has six minutes remaining. "
+        "If no files fit, the API returns 429; rejected files report audio_quota_exceeded or "
+        "network_quota_exceeded. Each window starts when reconstruction first begins."
     ),
 )
 logger = logging.getLogger(__name__)
