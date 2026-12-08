@@ -161,6 +161,45 @@ def test_public_quota_requires_identity_and_does_not_load_model(monkeypatch):
         }
 
 
+def test_account_identity_keeps_account_limits(monkeypatch):
+    from types import SimpleNamespace
+
+    from gcp import identity
+
+    monkeypatch.setenv("CLERK_ISSUER", "https://clerk.example")
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://example.com")
+    monkeypatch.setattr(
+        identity,
+        "clerk_keys",
+        lambda issuer: SimpleNamespace(
+            get_signing_key_from_jwt=lambda token: SimpleNamespace(key="key")
+        ),
+    )
+    monkeypatch.setattr(
+        identity.jwt,
+        "decode",
+        lambda *args, **kwargs: {
+            "azp": "https://example.com",
+            "sub": "account",
+            "sid": "session",
+        },
+    )
+    account = identity.resolve("Bearer account-token")
+    assert (account.quota_ms, account.max_files, account.max_file_ms) == (
+        6_000_000,
+        7,
+        420_000,
+    )
+
+
+def test_guest_session_fails_closed_without_client_ip(monkeypatch):
+    monkeypatch.delenv("K_SERVICE", raising=False)
+    with TestClient(api_app.app, client=("unknown", 50000)) as client:
+        response = client.post("/api/v1/guest-sessions")
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "client_identity_unavailable"
+
+
 def test_audio_validation_checks_codec_and_decodable_duration(
     tmp_path, stored_mp3, monkeypatch
 ):
