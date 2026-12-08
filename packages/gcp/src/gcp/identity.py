@@ -25,6 +25,12 @@ def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
+def network_key(address):
+    return hmac.digest(
+        os.environ["GUEST_SIGNING_KEY"].encode(), address.encode(), "sha256"
+    ).hex()
+
+
 @lru_cache
 def clerk_keys(issuer):
     return jwt.PyJWKClient(issuer + "/.well-known/jwks.json", timeout=5)
@@ -53,7 +59,7 @@ def resolve(authorization):
             or not hmac.compare_digest(expected, signature)
         ):
             raise jobs.JobError(401, "invalid_identity")
-        return Owner("guest-" + digest(identity), 5, 300_000, 3_000_000)
+        return Owner("guest-" + digest(identity), 5, 300_000, 600_000)
 
     issuer = os.environ["CLERK_ISSUER"].rstrip("/")
     origins = {origin.strip() for origin in os.environ["ALLOWED_ORIGINS"].split(",")}

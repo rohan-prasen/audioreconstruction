@@ -38,6 +38,11 @@ def read(ref, transaction=None):
     return ref.get(transaction=transaction, timeout=8).to_dict() or {}
 
 
+def network_account(job, transaction):
+    ref = document("networks", job["network"]) if job.get("network") else None
+    return (ref, read(ref, transaction)) if ref else (None, None)
+
+
 def atomic(operation, *args):
     for attempt in range(3):
         try:
@@ -112,7 +117,7 @@ def require_budget(system, now):
         raise JobError(503, "admission_paused")
 
 
-def admit(transaction, owner, limit, job_id, fingerprint, files):
+def admit(transaction, owner, limit, job_id, fingerprint, files, network=None):
     now = datetime.now(UTC)
     job_ref = document("jobs", job_id)
     previous = read(job_ref, transaction)
@@ -129,20 +134,37 @@ def admit(transaction, owner, limit, job_id, fingerprint, files):
         raise JobError(409, "outstanding_job")
     state = quota_state(owner_data, now)
     remaining = limit - state["usedMs"] - state["reservedMs"]
+    network_ref = document("networks", network) if network else None
+    network_state = (
+        quota_state(read(network_ref, transaction), now) if network_ref else None
+    )
+    network_remaining = (
+        1_800_000 - network_state["usedMs"] - network_state["reservedMs"]
+        if network_state
+        else None
+    )
     selected = []
     used = 0
     for item in files:
         item = dict(item)
         if item["status"] != "rejected":
-            if item["durationMs"] <= remaining - used:
-                used += item["durationMs"]
-            else:
+            if item["durationMs"] > remaining - used:
                 item.update(status="rejected", code="audio_quota_exceeded")
+            elif (
+                network_remaining is not None
+                and item["durationMs"] > network_remaining - used
+            ):
+                item.update(status="rejected", code="network_quota_exceeded")
+            else:
+                used += item["durationMs"]
         selected.append(item)
     if used == 0:
         status = (
             429
-            if any(f.get("code") == "audio_quota_exceeded" for f in selected)
+            if any(
+                f.get("code") in ("audio_quota_exceeded", "network_quota_exceeded")
+                for f in selected
+            )
             else 422
         )
         raise JobError(status, "no_eligible_files", files=public_files(selected))
@@ -181,10 +203,17 @@ def admit(transaction, owner, limit, job_id, fingerprint, files):
         "dispatchAt": now,
         "queueDeadline": now + QUEUE_AGE,
     }
+    if network:
+        job["network"] = network
     for ref in upload_refs:
         transaction.update(ref, {"jobId": job_id, "cleanupAt": firestore.DELETE_FIELD})
     transaction.create(job_ref, job)
     transaction.set(owner_ref, {**state, "reservedMs": used, "outstanding": job_id})
+    if network_ref:
+        transaction.set(
+            network_ref,
+            {**network_state, "reservedMs": network_state["reservedMs"] + used},
+        )
     transaction.update(
         system_ref,
         {
@@ -236,13 +265,24 @@ def claim(transaction, job_id, token):
     system = read(system_ref, transaction)
     owner_ref = document("owners", job["owner"])
     owner = read(owner_ref, transaction)
+    network_ref, network = network_account(job, transaction)
     if (
         (job["status"] == "queued" and job["queueDeadline"] <= now)
         or job["attempt"] >= MAX_ATTEMPTS
         or (job["status"] == "running" and job["recoveryDeadline"] <= now)
     ):
         close_job(
-            transaction, ref, job, owner_ref, owner, system_ref, system, now, "expired"
+            transaction,
+            ref,
+            job,
+            owner_ref,
+            owner,
+            system_ref,
+            system,
+            now,
+            "expired",
+            network_ref,
+            network,
         )
         return None
     if job["status"] == "queued":
@@ -285,11 +325,19 @@ def start_audio(transaction, job_id, token):
         return
     owner_ref = document("owners", job["owner"])
     owner = read(owner_ref, transaction)
+    network_ref, network = network_account(job, transaction)
     reset = owner.get("resetAt")
     if reset is None or reset <= now:
         reset = now + WINDOW
         transaction.update(owner_ref, {"resetAt": reset, "usedMs": 0})
-    transaction.update(ref, {"windowEnd": reset})
+    change = {"windowEnd": reset}
+    if network_ref:
+        network_reset = network.get("resetAt")
+        if network_reset is None or network_reset <= now:
+            network_reset = now + WINDOW
+            transaction.update(network_ref, {"resetAt": network_reset, "usedMs": 0})
+        change["networkWindowEnd"] = network_reset
+    transaction.update(ref, change)
 
 
 def settle_file(transaction, job_id, token, file_id, result):
@@ -307,6 +355,7 @@ def settle_file(transaction, job_id, token, file_id, result):
         return
     owner_ref = document("owners", job["owner"])
     owner = read(owner_ref, transaction)
+    network_ref, network = network_account(job, transaction)
     amount = file["durationMs"]
     file.update(result)
     transaction.update(ref, {"files": job["files"]})
@@ -320,9 +369,34 @@ def settle_file(transaction, job_id, token, file_id, result):
     ):
         updates["usedMs"] = owner["usedMs"] + amount
     transaction.update(owner_ref, updates)
+    if network_ref:
+        net_updates = {"reservedMs": network["reservedMs"] - amount}
+        net_reset = network.get("resetAt")
+        if (
+            file["status"] == "completed"
+            and net_reset
+            and net_reset == job.get("networkWindowEnd")
+            and net_reset > now
+        ):
+            net_updates["usedMs"] = network["usedMs"] + amount
+        if net_updates["reservedMs"] == 0:
+            net_updates["cleanupAt"] = max(net_reset or now, now)
+        transaction.update(network_ref, net_updates)
 
 
-def close_job(transaction, ref, job, owner_ref, owner, system_ref, system, now, reason):
+def close_job(
+    transaction,
+    ref,
+    job,
+    owner_ref,
+    owner,
+    system_ref,
+    system,
+    now,
+    reason,
+    network_ref=None,
+    network=None,
+):
     updates = {}
     if job["status"] == "queued":
         updates.update(
@@ -356,6 +430,12 @@ def close_job(transaction, ref, job, owner_ref, owner, system_ref, system, now, 
         },
     )
     transaction.update(system_ref, updates)
+    if network_ref and release:
+        reserved = network["reservedMs"] - release
+        net_updates = {"reservedMs": reserved}
+        if reserved == 0:
+            net_updates["cleanupAt"] = max(network.get("resetAt") or now, now)
+        transaction.update(network_ref, net_updates)
     return {**job, **change}
 
 
@@ -380,9 +460,20 @@ def finish(transaction, job_id, owner=None, token=None):
     system_ref = document("control", "admission")
     owner_data = read(owner_ref, transaction)
     system = read(system_ref, transaction)
+    network_ref, network = network_account(job, transaction)
     reason = "canceled" if owner is not None else "reconstruction_failed"
     return close_job(
-        transaction, ref, job, owner_ref, owner_data, system_ref, system, now, reason
+        transaction,
+        ref,
+        job,
+        owner_ref,
+        owner_data,
+        system_ref,
+        system,
+        now,
+        reason,
+        network_ref,
+        network,
     )
 
 
@@ -402,8 +493,19 @@ def expire(transaction, job_id):
     system_ref = document("control", "admission")
     owner = read(owner_ref, transaction)
     system = read(system_ref, transaction)
+    network_ref, network = network_account(job, transaction)
     close_job(
-        transaction, ref, job, owner_ref, owner, system_ref, system, now, "expired"
+        transaction,
+        ref,
+        job,
+        owner_ref,
+        owner,
+        system_ref,
+        system,
+        now,
+        "expired",
+        network_ref,
+        network,
     )
     return True
 

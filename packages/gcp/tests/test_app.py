@@ -153,10 +153,10 @@ def test_public_quota_requires_identity_and_does_not_load_model(monkeypatch):
         )
         assert response.headers["cache-control"] == "private, no-store"
         assert response.json() == {
-            "limitMs": 3000000,
+            "limitMs": 600000,
             "usedMs": 0,
             "reservedMs": 300000,
-            "remainingMs": 2700000,
+            "remainingMs": 300000,
             "resetAt": None,
         }
 
