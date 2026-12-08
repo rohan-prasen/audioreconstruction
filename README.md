@@ -154,7 +154,6 @@ audioreconstruction/
 ├── media/                 # Demo GIFs, sample audio and screenshots
 ├── AGENTS.md              # Agent guide, linked from CLAUDE.md and GEMINI.md
 ├── PRODUCT.md             # Product intent and target user
-├── DESIGN.md              # Design system
 └── uv.lock, apps/pnpm-lock.yaml, Cargo.lock
 ```
 
@@ -334,7 +333,6 @@ cargo test --workspace --locked
 | --- | ------------ |
 | [`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md) | Full architecture guide for agents (mirrors of each other) |
 | [`PRODUCT.md`](PRODUCT.md) | Product purpose and target user |
-| [`DESIGN.md`](DESIGN.md) | Design system — color tokens, typography |
 | [`apps/web/CLAUDE.md`](apps/web/CLAUDE.md) | Frontend state model, retry logic, styling |
 | [`crates/python-bindings/README.md`](crates/python-bindings/README.md) | CLI usage, execution providers, cache locations |
 | [`packages/benchmarks/README.md`](packages/benchmarks/README.md) | Audio-similarity evaluation scripts |

@@ -5,7 +5,6 @@
 The upcoming Rust CLI (`crates/cli`) will call `crates/tui` to render every user-facing command (`setup`, `doctor`, single-file `enhance`, recursive `--folder` `enhance`, and top-level notes/errors). The project's root `pyproject.toml` tracks the `2.0.0` release line; the CLI will pass that version string into the TUI banner at runtime.
 
 Per collaborative design direction:
-- Root `DESIGN.md` ("The Warm Listening Room") governs the web app and is intentionally **not** translated to this crate.
 - The TUI mirrors **Codex CLI**: output-only inline Ratatui (`Viewport::Inline` + `insert_before`), terminal-native monochrome chrome with clean semantic colors (green success, amber/yellow warnings and provider fallbacks, red errors), and a horizontal shimmer highlight gliding across calm audiophile-friendly status copy while progress advances.
 - `PRODUCT.md`'s audiophile audience and anti-DAW-clutter restraint still apply: plain human language, honest machine states, no level meters, spectrum bars, or engineering dashboards.
 
