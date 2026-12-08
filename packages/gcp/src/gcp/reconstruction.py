@@ -41,16 +41,21 @@ class Reconstructor:
         await self._batcher.stop()
 
     async def reconstruct(
-        self, mp3_path: Path, flac_path: Path, *, timeout: float
+        self,
+        mp3_path: Path,
+        flac_path: Path,
+        *,
+        timeout: float,
+        max_duration_s: int = MAX_DURATION_S,
     ) -> None:
         """Write a reconstructed FLAC with the MP3's tags.
 
         Raises AudioRejected for unusable audio and TimeoutError when
         inference exceeds `timeout` seconds.
         """
-        segments = await asyncio.to_thread(self._segment, mp3_path)
+        segments = await asyncio.to_thread(self._segment, mp3_path, max_duration_s)
         results = await asyncio.wait_for(
-            asyncio.gather(*(self._batcher.submit(seg) for seg, _ in segments)),
+            self._infer(segments),
             timeout=timeout,
         )
         combined = np.concatenate(
@@ -63,11 +68,20 @@ class Reconstructor:
         del segments, results
         await asyncio.to_thread(self._encode, combined, mp3_path, flac_path)
 
-    def _segment(self, path: Path) -> list[tuple[np.ndarray, int]]:
+    async def _infer(self, segments):
+        results = []
+        for start in range(0, len(segments), 4):
+            batch = segments[start : start + 4]
+            results.extend(
+                await asyncio.gather(*(self._batcher.submit(seg) for seg, _ in batch))
+            )
+        return results
+
+    def _segment(self, path: Path, max_duration_s: int) -> list[tuple[np.ndarray, int]]:
         cfg = self._cfg
         info = sf.info(str(path))
-        if info.frames / info.samplerate > MAX_DURATION_S:
-            raise AudioRejected("Audio exceeds 6 minute limit.")
+        if info.frames / info.samplerate > max_duration_s:
+            raise AudioRejected(f"Audio exceeds {max_duration_s} second limit.")
         if info.frames == 0:
             raise AudioRejected("Audio contains no samples.")
 

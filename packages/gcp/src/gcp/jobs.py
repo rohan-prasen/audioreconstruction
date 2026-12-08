@@ -1,0 +1,413 @@
+"""Firestore transactions for admission, execution and allowance accounting."""
+
+import os
+import random
+import time
+from datetime import UTC, datetime, timedelta
+from functools import lru_cache
+
+from google.api_core.exceptions import Aborted
+from google.cloud import firestore
+
+WINDOW = timedelta(hours=24)
+ACTIVE_LIMIT = 16
+QUEUE_LIMIT = 32
+QUEUE_AUDIO_MS = 960 * 60_000
+QUEUE_AGE = timedelta(seconds=int(os.getenv("QUEUE_MAX_WAIT_SECONDS", "1800")))
+LEASE = timedelta(seconds=int(os.getenv("WORKER_LEASE_SECONDS", "840")))
+MAX_ATTEMPTS = 2
+
+
+class JobError(Exception):
+    def __init__(self, status, code, **details):
+        self.status = status
+        self.code = code
+        self.details = details
+
+
+@lru_cache
+def database():
+    return firestore.Client(database=os.getenv("FIRESTORE_DATABASE", "(default)"))
+
+
+def document(collection, key):
+    return database().collection(collection).document(key)
+
+
+def read(ref, transaction=None):
+    return ref.get(transaction=transaction, timeout=8).to_dict() or {}
+
+
+def atomic(operation, *args):
+    for attempt in range(3):
+        try:
+            return firestore.transactional(operation)(
+                database().transaction(max_attempts=2), *args
+            )
+        except (Aborted, ValueError) as error:
+            if isinstance(error, ValueError) and not isinstance(
+                error.__cause__, Aborted
+            ):
+                raise
+            if attempt == 2:
+                raise JobError(503, "transaction_contended") from error
+            time.sleep(random.uniform(0.025, 0.125) * (attempt + 1))
+
+
+def quota_state(owner_data, now):
+    reset = owner_data.get("resetAt")
+    if reset is not None and reset <= now:
+        return {
+            "usedMs": 0,
+            "reservedMs": owner_data.get("reservedMs", 0),
+            "resetAt": None,
+        }
+    return {
+        "usedMs": owner_data.get("usedMs", 0),
+        "reservedMs": owner_data.get("reservedMs", 0),
+        "resetAt": reset,
+    }
+
+
+def quota(owner, limit):
+    state = quota_state(read(document("owners", owner)), datetime.now(UTC))
+    return {
+        **state,
+        "limitMs": limit,
+        "remainingMs": max(0, limit - state["usedMs"] - state["reservedMs"]),
+    }
+
+
+def rate_limit(transaction, key, limit, interval):
+    now = datetime.now(UTC)
+    ref = document("rates", key)
+    state = read(ref, transaction)
+    if not state or now >= state["expiresAt"]:
+        state = {"count": 0, "expiresAt": now + interval}
+    if state["count"] >= limit:
+        raise JobError(429, "rate_limited")
+    state["count"] += 1
+    transaction.set(ref, state)
+
+
+def owned_job(owner, job_id):
+    job = read(document("jobs", job_id))
+    if not job or job["owner"] != owner:
+        raise JobError(404, "job_not_found")
+    if job.get("expiresAt") and job["expiresAt"] <= datetime.now(UTC):
+        raise JobError(404, "job_not_found")
+    return job
+
+
+def require_budget(system, now):
+    cost = system.get("jobReserveMicrousd", 0)
+    remaining_budget = system.get("remainingMicrousd", 0)
+    if (
+        not system.get("enabled")
+        or not system.get("endsAt")
+        or system["endsAt"] <= now + QUEUE_AGE + (MAX_ATTEMPTS + 1) * LEASE
+        or cost <= 0
+        or not cost <= remaining_budget <= 275_000_000
+    ):
+        raise JobError(503, "admission_paused")
+
+
+def admit(transaction, owner, limit, job_id, fingerprint, files):
+    now = datetime.now(UTC)
+    job_ref = document("jobs", job_id)
+    previous = read(job_ref, transaction)
+    if previous:
+        if previous["fingerprint"] != fingerprint:
+            raise JobError(409, "idempotency_conflict")
+        return previous
+
+    owner_ref = document("owners", owner)
+    owner_data = read(owner_ref, transaction)
+    system_ref = document("control", "admission")
+    system = read(system_ref, transaction)
+    if owner_data.get("outstanding"):
+        raise JobError(409, "outstanding_job")
+    state = quota_state(owner_data, now)
+    remaining = limit - state["usedMs"] - state["reservedMs"]
+    selected = []
+    used = 0
+    for item in files:
+        item = dict(item)
+        if item["status"] != "rejected":
+            if item["durationMs"] <= remaining - used:
+                used += item["durationMs"]
+            else:
+                item.update(status="rejected", code="audio_quota_exceeded")
+        selected.append(item)
+    if used == 0:
+        status = (
+            429
+            if any(f.get("code") == "audio_quota_exceeded" for f in selected)
+            else 422
+        )
+        raise JobError(status, "no_eligible_files", files=public_files(selected))
+    if (
+        system.get("queued", 0) >= QUEUE_LIMIT
+        or system.get("queuedMs", 0) + used > QUEUE_AUDIO_MS
+    ):
+        raise JobError(503, "queue_full")
+
+    require_budget(system, now)
+    cost = system["jobReserveMicrousd"]
+    remaining_budget = system["remainingMicrousd"]
+
+    upload_refs = [
+        document("uploads", f["id"]) for f in selected if f["status"] == "queued"
+    ]
+    for ref in upload_refs:
+        upload = read(ref, transaction)
+        if (
+            upload.get("owner") != owner
+            or upload.get("jobId")
+            or upload.get("cleaning")
+            or not upload.get("cleanupAt")
+            or upload["cleanupAt"] <= now
+        ):
+            raise JobError(409, "upload_unavailable")
+    job = {
+        "id": job_id,
+        "owner": owner,
+        "fingerprint": fingerprint,
+        "files": selected,
+        "audioMs": used,
+        "status": "queued",
+        "attempt": 0,
+        "queuedAt": now,
+        "dispatchAt": now,
+        "queueDeadline": now + QUEUE_AGE,
+    }
+    for ref in upload_refs:
+        transaction.update(ref, {"jobId": job_id, "cleanupAt": firestore.DELETE_FIELD})
+    transaction.create(job_ref, job)
+    transaction.set(owner_ref, {**state, "reservedMs": used, "outstanding": job_id})
+    transaction.update(
+        system_ref,
+        {
+            "queued": system.get("queued", 0) + 1,
+            "queuedMs": system.get("queuedMs", 0) + used,
+            "remainingMicrousd": remaining_budget - cost,
+        },
+    )
+    return job
+
+
+def public_files(files):
+    return [
+        {
+            key: value
+            for key, value in f.items()
+            if key
+            in {
+                "id",
+                "filename",
+                "durationMs",
+                "status",
+                "code",
+                "size",
+            }
+        }
+        for f in files
+    ]
+
+
+def public_job(job):
+    return {
+        "id": job["id"],
+        "status": job["status"],
+        "files": public_files(job["files"]),
+        "expiresAt": job.get("expiresAt"),
+    }
+
+
+def claim(transaction, job_id, token):
+    now = datetime.now(UTC)
+    ref = document("jobs", job_id)
+    job = read(ref, transaction)
+    if job.get("status") not in ("queued", "running"):
+        return None
+    if job["status"] == "running" and job["leaseUntil"] > now:
+        raise JobError(503, "worker_busy")
+    system_ref = document("control", "admission")
+    system = read(system_ref, transaction)
+    owner_ref = document("owners", job["owner"])
+    owner = read(owner_ref, transaction)
+    if (job["status"] == "queued" and job["queueDeadline"] <= now) or job[
+        "attempt"
+    ] >= MAX_ATTEMPTS:
+        close_job(
+            transaction, ref, job, owner_ref, owner, system_ref, system, now, "expired"
+        )
+        return None
+    if job["status"] == "queued":
+        if system.get("active", 0) >= ACTIVE_LIMIT:
+            raise JobError(503, "worker_capacity")
+        transaction.update(
+            system_ref,
+            {
+                "active": system.get("active", 0) + 1,
+                "queued": system["queued"] - 1,
+                "queuedMs": system["queuedMs"] - job["audioMs"],
+            },
+        )
+    change = {
+        "status": "running",
+        "attempt": job["attempt"] + 1,
+        "claim": token,
+        "claims": [*job.get("claims", []), token],
+        "leaseUntil": now + LEASE,
+        "recoveryDeadline": job.get(
+            "recoveryDeadline", now + (MAX_ATTEMPTS + 1) * LEASE
+        ),
+        "dispatchAt": now + LEASE,
+    }
+    transaction.update(ref, change)
+    return {**job, **change}
+
+
+def start_audio(transaction, job_id, token):
+    now = datetime.now(UTC)
+    ref = document("jobs", job_id)
+    job = read(ref, transaction)
+    if (
+        job.get("status") != "running"
+        or job.get("claim") != token
+        or job["leaseUntil"] <= now
+    ):
+        raise JobError(503, "claim_lost")
+    if job.get("windowEnd"):
+        return
+    owner_ref = document("owners", job["owner"])
+    owner = read(owner_ref, transaction)
+    reset = owner.get("resetAt")
+    if reset is None or reset <= now:
+        reset = now + WINDOW
+        transaction.update(owner_ref, {"resetAt": reset, "usedMs": 0})
+    transaction.update(ref, {"windowEnd": reset})
+
+
+def settle_file(transaction, job_id, token, file_id, result):
+    now = datetime.now(UTC)
+    ref = document("jobs", job_id)
+    job = read(ref, transaction)
+    if (
+        job.get("status") != "running"
+        or job.get("claim") != token
+        or job["leaseUntil"] <= now
+    ):
+        raise JobError(503, "claim_lost")
+    file = next(f for f in job["files"] if f["id"] == file_id)
+    if file["status"] != "queued":
+        return
+    owner_ref = document("owners", job["owner"])
+    owner = read(owner_ref, transaction)
+    amount = file["durationMs"]
+    file.update(result)
+    transaction.update(ref, {"files": job["files"]})
+    updates = {"reservedMs": owner["reservedMs"] - amount}
+    reset = owner.get("resetAt")
+    if (
+        file["status"] == "completed"
+        and reset
+        and reset == job.get("windowEnd")
+        and reset > now
+    ):
+        updates["usedMs"] = owner["usedMs"] + amount
+    transaction.update(owner_ref, updates)
+
+
+def close_job(transaction, ref, job, owner_ref, owner, system_ref, system, now, reason):
+    updates = {}
+    if job["status"] == "queued":
+        updates.update(
+            queued=system["queued"] - 1, queuedMs=system["queuedMs"] - job["audioMs"]
+        )
+    else:
+        updates["active"] = system["active"] - 1
+    release = 0
+    for file in job["files"]:
+        if file["status"] == "queued":
+            release += file["durationMs"]
+            file.update(status="failed", code=reason)
+    status = reason
+    if any(file["status"] == "completed" for file in job["files"]):
+        status = "completed"
+    elif reason == "reconstruction_failed":
+        status = "failed"
+    change = {
+        "files": job["files"],
+        "status": status,
+        "expiresAt": now + WINDOW,
+        "cleanupAt": now,
+        "dispatchAt": firestore.DELETE_FIELD,
+    }
+    transaction.update(ref, change)
+    transaction.update(
+        owner_ref,
+        {
+            "reservedMs": owner["reservedMs"] - release,
+            "outstanding": firestore.DELETE_FIELD,
+        },
+    )
+    transaction.update(system_ref, updates)
+    return {**job, **change}
+
+
+def finish(transaction, job_id, owner=None, token=None):
+    now = datetime.now(UTC)
+    ref = document("jobs", job_id)
+    job = read(ref, transaction)
+    if owner is not None:
+        if job.get("owner") != owner:
+            raise JobError(404, "job_not_found")
+        if job["status"] == "canceled":
+            return job
+        if job["status"] != "queued":
+            raise JobError(409, "job_already_started")
+    elif (
+        job.get("status") != "running"
+        or job.get("claim") != token
+        or job["leaseUntil"] <= now
+    ):
+        raise JobError(503, "claim_lost")
+    owner_ref = document("owners", job["owner"])
+    system_ref = document("control", "admission")
+    owner_data = read(owner_ref, transaction)
+    system = read(system_ref, transaction)
+    reason = "canceled" if owner is not None else "reconstruction_failed"
+    return close_job(
+        transaction, ref, job, owner_ref, owner_data, system_ref, system, now, reason
+    )
+
+
+def expire(transaction, job_id):
+    now = datetime.now(UTC)
+    ref = document("jobs", job_id)
+    job = read(ref, transaction)
+    queued_expired = job.get("status") == "queued" and job["queueDeadline"] <= now
+    running_expired = (
+        job.get("status") == "running"
+        and job["leaseUntil"] <= now
+        and (job["attempt"] >= MAX_ATTEMPTS or job["recoveryDeadline"] <= now)
+    )
+    if not (queued_expired or running_expired):
+        return False
+    owner_ref = document("owners", job["owner"])
+    system_ref = document("control", "admission")
+    owner = read(owner_ref, transaction)
+    system = read(system_ref, transaction)
+    close_job(
+        transaction, ref, job, owner_ref, owner, system_ref, system, now, "expired"
+    )
+    return True
+
+
+def retry_dispatch(transaction, job_id, expected, delay):
+    ref = document("jobs", job_id)
+    job = read(ref, transaction)
+    if job.get("dispatchAt") == expected:
+        transaction.update(ref, {"dispatchAt": expected + delay})

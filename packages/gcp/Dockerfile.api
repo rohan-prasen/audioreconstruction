@@ -1,0 +1,11 @@
+FROM python:3.12-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /opt/app
+COPY requirements.txt .
+RUN sed '/^onnxruntime-gpu\|^scipy\|^mutagen/d' requirements.txt > /tmp/api-requirements.txt \
+    && pip install --no-cache-dir -r /tmp/api-requirements.txt
+COPY src/gcp/ ./gcp/
+ENV PYTHONUNBUFFERED=1 PORT=8080
+CMD ["sh", "-c", "exec uvicorn gcp.app:app --no-proxy-headers --host 0.0.0.0 --port \"${PORT}\""]

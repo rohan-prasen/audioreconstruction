@@ -1,208 +1,285 @@
-from __future__ import annotations
+"""CPU-only public job and quota service."""
 
-import asyncio
-import datetime as dt
+import ipaddress
 import logging
 import os
-import sys
-import tempfile
-import time
-from contextlib import asynccontextmanager
-from pathlib import Path
+import re
+from datetime import UTC, datetime, timedelta
+from pathlib import PureWindowsPath
+from typing import Annotated
+from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
-from slowapi.middleware import SlowAPIMiddleware
-from slowapi.util import get_remote_address
+from google.api_core.exceptions import GoogleAPIError
+from google.auth import exceptions as auth_errors
+from google.auth.transport.requests import Request as GoogleRequest
+from google.oauth2 import id_token
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-from .blob_storage import AzureBlobBackend
-from .model.config import ModelConfig
-from .model.runtime import load_session
-from .reconstruction import AudioRejected, Reconstructor
-from .uploads import (
-    InvalidUploadName,
-    StorageUnavailable,
-    UploadNotFound,
-    UploadStore,
-    UploadTooLarge,
-)
+from . import blob_storage, dispatch, identity, job_audio, jobs
 
-_IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
-
-
-class _ISTFormatter(logging.Formatter):
-    def formatTime(self, record, datefmt=None):
-        return dt.datetime.fromtimestamp(record.created, tz=_IST).strftime(
-            datefmt or "%Y-%m-%d %H:%M:%S"
-        )
-
-
-_handler = logging.StreamHandler(sys.stdout)
-_handler.setFormatter(
-    _ISTFormatter(
-        fmt="%(asctime)s IST | %(levelname)-7s | %(name)s | %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
-    )
-)
-logging.root.handlers.clear()
-logging.root.addHandler(_handler)
-logging.root.setLevel(logging.INFO)
-logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
-
-logger = logging.getLogger("audioreconstruction")
-
-
-uploads = UploadStore(AzureBlobBackend())
-DEFAULT_MODEL_PATH = Path(__file__).resolve().parents[2] / "model-assets" / "model.onnx"
-INFERENCE_TIMEOUT = 180
-
-# Comma-separated. Defaults to production only; set in dev to add localhost.
-ALLOWED_ORIGINS = [
-    o.strip()
-    for o in os.getenv(
-        "ALLOWED_ORIGINS", "https://audioreconstruction.vercel.app"
-    ).split(",")
-    if o.strip()
-]
-
-
-class ServeRequest(BaseModel):
-    blobName: str
-    filename: str | None = None
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    logger.info("===== Startup | PID=%d =====", os.getpid())
-    app.state.reconstructor = None
-    reconstructor = None
-    try:
-        t0 = time.monotonic()
-        model_path = Path(os.getenv("MODEL_PATH") or DEFAULT_MODEL_PATH)
-        config_path = Path(
-            os.getenv("CONFIG_PATH") or model_path.with_name("config.json")
-        )
-        cfg = ModelConfig.load(config_path)
-        session = load_session(
-            model_path, cfg, require_cuda=os.getenv("REQUIRE_CUDA") == "1"
-        )
-        reconstructor = Reconstructor(session, cfg)
-        await reconstructor.start()
-
-        logger.info(
-            "Model ready in %.1fs | providers=%s",
-            time.monotonic() - t0,
-            session.get_providers(),
-        )
-    except Exception:
-        logger.exception("Startup failed")
-        if reconstructor is not None:
-            await reconstructor.stop()
-            reconstructor = None
-    else:
-        app.state.reconstructor = reconstructor
-
-    try:
-        yield
-    finally:
-        app.state.reconstructor = None
-        if reconstructor is not None:
-            await reconstructor.stop()
-        logger.info("===== Shutdown =====")
-
-
-app = FastAPI(title="Audio Reconstruction", version="1.3.0", lifespan=lifespan)
-
-limiter = Limiter(key_func=get_remote_address)
-
-app.state.limiter = limiter
-
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-
-app.add_middleware(SlowAPIMiddleware)
-
+app = FastAPI(title="Audio Reconstruction", version="1.0.0")
+logger = logging.getLogger(__name__)
+NAME = Annotated[str, StringConstraints(min_length=1, max_length=255)]
+FILE_ID = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{32}$")]
+JOB_ID = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
-    allow_credentials=False,
-    allow_methods=["GET", "HEAD", "POST"],
-    allow_headers=["Accept", "Content-Type"],
+    allow_origins=[
+        origin.strip()
+        for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+        if origin.strip()
+    ],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+    expose_headers=["Location", "Retry-After"],
 )
 
 
-@app.get("/")
-@limiter.limit("10/minute")
-async def root(request: Request):
-    return {"message": "Welcome to Audio Reconstruction API"}
+@app.exception_handler(jobs.JobError)
+async def job_error(request, error):
+    headers = {"Cache-Control": "private, no-store"}
+    if error.status in (429, 503):
+        headers["Retry-After"] = "30"
+    if error.status == 401:
+        headers["WWW-Authenticate"] = "Bearer"
+    return JSONResponse(
+        {"error": {"code": error.code, **error.details}}, error.status, headers
+    )
+
+
+@app.exception_handler(GoogleAPIError)
+@app.exception_handler(auth_errors.GoogleAuthError)
+@app.exception_handler(blob_storage.BlobStorageError)
+async def dependencies_unavailable(request, error):
+    logger.warning("Dependency failure: %s", type(error).__name__)
+    return await job_error(request, jobs.JobError(503, "service_unavailable"))
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_request(request, error):
+    return await job_error(request, jobs.JobError(422, "invalid_request"))
+
+
+def owner(authorization: Annotated[str | None, Header()] = None):
+    return identity.resolve(authorization)
+
+
+Owner = Annotated[identity.Owner, Depends(owner)]
+
+
+class AudioQuota(BaseModel):
+    limitMs: int
+    usedMs: int
+    reservedMs: int
+    remainingMs: int
+    resetAt: datetime | None
+
+
+class UploadRequest(BaseModel):
+    filenames: list[NAME] = Field(min_length=1, max_length=7)
+
+    @field_validator("filenames")
+    @classmethod
+    def validate_filenames(cls, names):
+        for name in names:
+            if (
+                PureWindowsPath(name).name != name
+                or not name.lower().endswith(".mp3")
+                or len(name) == 4
+                or any(ord(char) < 32 for char in name)
+            ):
+                raise ValueError("Expected MP3 filenames")
+        return names
+
+
+class JobRequest(BaseModel):
+    uploadIds: list[FILE_ID] = Field(min_length=1, max_length=7)
+
+    @field_validator("uploadIds")
+    @classmethod
+    def distinct_ids(cls, ids):
+        if len(ids) != len(set(ids)):
+            raise ValueError("Expected distinct uploads")
+        return ids
+
+
+def rate(caller, action, count, seconds=60):
+    jobs.atomic(
+        jobs.rate_limit, action + "-" + caller.key, count, timedelta(seconds=seconds)
+    )
+
+
+def client_ip(request):
+    # Cloud Run appends the immediate client address to the forwarded chain.
+    trust_cloud_run = bool(os.getenv("K_SERVICE"))
+    forwarded = request.headers.get("x-forwarded-for", "")
+    candidate = forwarded.rsplit(",", 1)[-1].strip() if trust_cloud_run else ""
+    if not candidate and request.client is not None and not trust_cloud_run:
+        candidate = request.client.host
+    try:
+        return ipaddress.ip_address(candidate).compressed
+    except ValueError as exc:
+        raise jobs.JobError(503, "client_identity_unavailable") from exc
 
 
 @app.get("/health-check")
-@limiter.limit("10/minute")
-async def health_check(request: Request):
-    reconstructor = getattr(request.app.state, "reconstructor", None)
-    ready = reconstructor is not None and reconstructor.running
-    return JSONResponse(
-        {"status": "ok" if ready else "degraded", "model_loaded": ready},
-        status_code=200 if ready else 503,
+def health_check():
+    return {"status": "ok"}
+
+
+@app.post("/api/v1/guest-sessions", status_code=201)
+def guest_session(request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"token": identity.issue_guest(client_ip(request))}
+
+
+@app.get("/api/v1/audio-quota", response_model=AudioQuota)
+def audio_quota(caller: Owner, response: Response):
+    rate(caller, "status", 60)
+    response.headers["Cache-Control"] = "private, no-store"
+    return jobs.quota(caller.key, caller.quota_ms)
+
+
+@app.post("/api/v1/uploads", status_code=201)
+def uploads(body: UploadRequest, caller: Owner, response: Response):
+    if len(body.filenames) > caller.max_files:
+        raise jobs.JobError(422, "too_many_files")
+    jobs.require_budget(
+        jobs.read(jobs.document("control", "admission")), datetime.now(UTC)
     )
+    rate(caller, "upload", 10)
+    response.headers["Cache-Control"] = "private, no-store"
+    now = datetime.now(UTC)
+    cleanup = now + timedelta(hours=1)
+    sas_expiry = now + timedelta(minutes=blob_storage.UPLOAD_SAS_MINUTES + 1)
+    batch = jobs.database().batch()
+    results = []
+    for filename in body.filenames:
+        file_id = uuid4().hex
+        results.append(
+            {
+                "id": file_id,
+                "uploadUrl": blob_storage.make_upload_sas(file_id + ".mp3"),
+            }
+        )
+        batch.create(
+            jobs.document("uploads", file_id),
+            {
+                "owner": caller.key,
+                "filename": filename,
+                "cleanupAt": cleanup,
+                "sasExpiresAt": sas_expiry,
+            },
+        )
+    batch.commit(timeout=8)
+    return {"uploads": results}
 
 
-@app.post("/model-serve")
-@limiter.limit("40/minute")
-async def model_serve(request: Request, body: ServeRequest):
-    reconstructor: Reconstructor | None = getattr(
-        request.app.state, "reconstructor", None
-    )
-    if reconstructor is None or not reconstructor.running:
-        raise HTTPException(503, "Model not loaded.")
+def find_submission(job_id, fingerprint):
+    job = jobs.read(jobs.document("jobs", job_id))
+    if job and job["fingerprint"] != fingerprint:
+        raise jobs.JobError(409, "idempotency_conflict")
+    return job
 
-    blob_name = body.blobName
-    try:
-        with tempfile.TemporaryDirectory(prefix="audioreconstruction-") as temp_dir:
-            mp3_path = await asyncio.to_thread(uploads.fetch, blob_name, Path(temp_dir))
-            try:
-                flac_path = Path(temp_dir) / "reconstructed.flac"
-                await reconstructor.reconstruct(
-                    mp3_path, flac_path, timeout=INFERENCE_TIMEOUT
+
+@app.post("/api/v1/reconstruction-jobs", status_code=202)
+def submit(
+    body: JobRequest,
+    caller: Owner,
+    response: Response,
+    idempotency_key: Annotated[str, Header(min_length=1, max_length=128)],
+):
+    if len(body.uploadIds) > caller.max_files:
+        raise jobs.JobError(422, "too_many_files")
+    job_id = identity.digest(caller.key + ":" + idempotency_key)
+    fingerprint = identity.digest(",".join(body.uploadIds))
+    job = find_submission(job_id, fingerprint)
+    if not job:
+        try:
+            jobs.require_budget(
+                jobs.read(jobs.document("control", "admission")), datetime.now(UTC)
+            )
+            rate(caller, "submit", 6)
+            if jobs.read(jobs.document("owners", caller.key)).get("outstanding"):
+                raise jobs.JobError(409, "outstanding_job")
+            files = []
+            for file_id in body.uploadIds:
+                upload = jobs.read(jobs.document("uploads", file_id))
+                if upload.get("owner") != caller.key:
+                    raise jobs.JobError(404, "upload_not_found")
+                if (
+                    upload.get("jobId")
+                    or upload.get("cleaning")
+                    or not upload.get("cleanupAt")
+                    or upload["cleanupAt"] <= datetime.now(UTC)
+                ):
+                    raise jobs.JobError(409, "upload_unavailable")
+                files.append(
+                    job_audio.inspect(file_id, upload["filename"], caller.max_file_ms)
                 )
-                download_url, download_name = await asyncio.to_thread(
-                    uploads.publish, flac_path, body.filename
-                )
-                return {
-                    "downloadUrl": download_url,
-                    "filename": download_name,
-                    "size": flac_path.stat().st_size,
-                }
-            finally:
-                await asyncio.to_thread(uploads.discard, blob_name)
-    except InvalidUploadName as exc:
-        raise HTTPException(400, str(exc)) from exc
-    except UploadNotFound as exc:
-        raise HTTPException(404, str(exc)) from exc
-    except (UploadTooLarge, AudioRejected) as exc:
-        raise HTTPException(413, str(exc)) from exc
-    except TimeoutError:
-        raise HTTPException(504, "Inference timed out — file may be too big.")
-    except StorageUnavailable as exc:
-        logger.error("Storage failure: %s", exc)
-        raise HTTPException(502, "Storage unavailable.")
-    except Exception:
-        logger.exception("Inference failed")
-        raise HTTPException(500, "Inference failed.")
-
-
-@app.post("/upload-url")
-@limiter.limit("20/minute")
-async def upload_url(request: Request):
-    """Hand the browser a short-lived, write-only key for one new blob."""
+            job = jobs.atomic(
+                jobs.admit, caller.key, caller.quota_ms, job_id, fingerprint, files
+            )
+        except jobs.JobError:
+            job = find_submission(job_id, fingerprint)
+            if not job:
+                raise
     try:
-        url, blob_name = uploads.begin_upload()
-    except StorageUnavailable as exc:
-        logger.error("Could not mint upload SAS: %s", exc)
-        raise HTTPException(503, "Storage unavailable.")
+        dispatch.enqueue(job)
+    except (GoogleAPIError, auth_errors.GoogleAuthError) as exc:
+        logger.warning("Deferred dispatch for %s: %s", job_id, type(exc).__name__)
+    response.headers["Location"] = "/api/v1/reconstruction-jobs/" + job_id
+    response.headers["Cache-Control"] = "private, no-store"
+    return jobs.public_job(job)
 
-    return {"uploadUrl": url, "blobName": blob_name}
+
+@app.get("/api/v1/reconstruction-jobs/{job_id}")
+def status(job_id: JOB_ID, caller: Owner, response: Response):
+    rate(caller, "status", 60)
+    response.headers["Cache-Control"] = "private, no-store"
+    return jobs.public_job(jobs.owned_job(caller.key, job_id))
+
+
+@app.post("/api/v1/reconstruction-jobs/{job_id}/cancel")
+def cancel(job_id: JOB_ID, caller: Owner, response: Response):
+    rate(caller, "cancel", 10)
+    response.headers["Cache-Control"] = "private, no-store"
+    jobs.owned_job(caller.key, job_id)
+    return jobs.public_job(jobs.atomic(jobs.finish, job_id, caller.key))
+
+
+@app.get("/api/v1/reconstruction-jobs/{job_id}/files/{file_id}/download")
+def download(job_id: JOB_ID, file_id: FILE_ID, caller: Owner, response: Response):
+    rate(caller, "download", 30)
+    job = jobs.owned_job(caller.key, job_id)
+    file = next((item for item in job["files"] if item["id"] == file_id), None)
+    if file is None:
+        raise jobs.JobError(404, "file_not_found")
+    if file["status"] != "completed":
+        raise jobs.JobError(409, "file_not_ready")
+    expiry = job.get("expiresAt") or datetime.now(UTC) + timedelta(minutes=15)
+    response.headers["Cache-Control"] = "private, no-store"
+    return job_audio.download_url(file, expiry)
+
+
+@app.post("/internal/maintenance", include_in_schema=False)
+def maintenance(authorization: Annotated[str | None, Header()] = None):
+    match = re.fullmatch(r"Bearer (\S+)", authorization or "", re.IGNORECASE)
+    if not match:
+        raise jobs.JobError(401, "invalid_identity")
+    try:
+        claims = id_token.verify_oauth2_token(
+            match[1], GoogleRequest(), audience=os.environ["MAINTENANCE_AUDIENCE"]
+        )
+    except (ValueError, auth_errors.GoogleAuthError) as exc:
+        raise jobs.JobError(401, "invalid_identity") from exc
+    if claims.get("email") != os.environ["MAINTENANCE_INVOKER"] or not claims.get(
+        "email_verified"
+    ):
+        raise jobs.JobError(401, "invalid_identity")
+    dispatch.maintain()
+    return Response(status_code=204)

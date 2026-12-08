@@ -203,7 +203,7 @@ pnpm --dir apps install --frozen-lockfile
 
 ### Run locally
 
-The Modal API loads the PyTorch checkpoint. To run the Cloud Run implementation locally, [export the ONNX model](packages/gcp/README.md#prepare-the-model-and-run-locally) and use `uv run uvicorn gcp.app:app --reload`.
+The Modal API loads the PyTorch checkpoint. To run the Cloud Run implementation locally, [export the ONNX model](packages/gcp/README.md#prepare-the-model-and-run-locally) and follow the [CPU API and worker setup](packages/gcp/README.md#prepare-the-model-and-run-locally).
 
 ```bash
 # Terminal 1 — API used by the web app

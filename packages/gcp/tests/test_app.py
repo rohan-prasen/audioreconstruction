@@ -1,7 +1,5 @@
 import base64
 import json
-import shutil
-from pathlib import Path
 
 import numpy as np
 import onnx
@@ -9,56 +7,14 @@ import pytest
 import soundfile as sf
 from fastapi.testclient import TestClient
 from gcp import app as api_app
-from gcp.uploads import BlobStorageError, UploadStore
+from gcp import jobs, worker
 from mutagen.flac import FLAC
 from mutagen.id3 import APIC, COMM, ID3, TIT2
 from onnx import TensorProto, helper
 
-BLOB_NAME = "a" * 32 + ".mp3"
 COVER = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQioAAAAASUVORK5CYII="
 )
-
-
-class FakeBackend:
-    """In-memory adapter: the second adapter that makes the seam real."""
-
-    def __init__(self, src: Path, dst: Path) -> None:
-        self.src, self.dst = src, dst
-        self.deleted: list[str] = []
-        self.downloaded: list[Path] = []
-        self.size_value = src.stat().st_size
-        self.missing = False
-
-    def upload_url(self, blob_name):
-        return f"https://blob.test/{blob_name}"
-
-    def download_url(self, blob_name, filename):
-        return f"https://blob.test/{blob_name}"
-
-    def size(self, blob_name):
-        if self.missing:
-            raise BlobStorageError("Missing")
-        return self.size_value
-
-    def download(self, blob_name, dest):
-        assert blob_name == BLOB_NAME
-        self.downloaded.append(dest)
-        shutil.copyfile(self.src, dest)
-
-    def put_output(self, src, blob_name):
-        shutil.copyfile(src, self.dst)
-
-    def delete(self, blob_name):
-        self.deleted.append(blob_name)
-
-
-@pytest.fixture(autouse=True)
-def limit_storage():
-    storage = api_app.limiter.limiter.storage
-    storage.reset()
-    yield
-    storage.reset()
 
 
 @pytest.fixture
@@ -87,9 +43,8 @@ def model_path(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def stored_mp3(tmp_path, monkeypatch):
+def stored_mp3(tmp_path):
     src = tmp_path / "source.mp3"
-    dst = tmp_path / "uploaded.flac"
     audio = np.sin(np.arange(2400, dtype=np.float32) * 0.15) * 0.5
     sf.write(src, audio, 24000, format="MP3")
     tags = ID3()
@@ -97,91 +52,164 @@ def stored_mp3(tmp_path, monkeypatch):
     tags.add(COMM(encoding=3, lang="eng", desc="comment", text=["Test comment"]))
     tags.add(APIC(encoding=3, mime="image/png", type=3, data=COVER))
     tags.save(src)
-
-    backend = FakeBackend(src, dst)
-    monkeypatch.setattr(api_app, "uploads", UploadStore(backend))
-    return src, dst, backend.deleted, backend.downloaded
+    return src
 
 
-def test_health_upload_and_reconstruction(model_path, stored_mp3, monkeypatch):
-    src, dst, deleted, downloaded = stored_mp3
-    with TestClient(api_app.app) as client:
-        response = client.get("/health-check")
-        assert response.status_code == 200
-        assert response.json() == {"status": "ok", "model_loaded": True}
+def test_worker_warmup_reconstruction_and_metadata(
+    model_path, stored_mp3, tmp_path, monkeypatch
+):
+    import shutil
 
-        response = client.post("/upload-url")
-        assert response.status_code == 200
-        blob = response.json()["blobName"]
-        assert blob.endswith(".mp3")
-        assert response.json()["uploadUrl"] == f"https://blob.test/{blob}"
+    output = tmp_path / "output.flac"
+    file = {"id": "a" * 32, "etag": '"tag"', "status": "queued"}
+    job_id = "b" * 64
+    settled = []
 
-        response = client.post(
-            "/model-serve", json={"blobName": BLOB_NAME, "filename": "Track #1.mp3"}
+    def atomic(operation, *args):
+        if operation is jobs.claim:
+            return {"id": job_id, "files": [file]}
+        if operation is jobs.settle_file:
+            settled.append(args[-1])
+
+    monkeypatch.setattr(jobs, "atomic", atomic)
+    monkeypatch.setattr(
+        worker.job_audio,
+        "fetch",
+        lambda _id, dest, _tag: shutil.copyfile(stored_mp3, dest),
+    )
+    monkeypatch.setattr(
+        worker.blob_storage,
+        "upload_flac",
+        lambda path, _name: shutil.copyfile(path, output),
+    )
+
+    with TestClient(worker.app) as client:
+        assert client.get("/health-check").status_code == 200
+        assert (
+            client.post("/internal/reconstruct", json={"id": job_id}).status_code == 204
         )
-        assert response.status_code == 200
-        assert response.json()["filename"] == "Track _1_reconstructed.flac"
-        assert response.json()["downloadUrl"].endswith(".flac")
-        assert response.json()["size"] == dst.stat().st_size
 
-    flac = FLAC(dst)
+    assert settled[0]["status"] == "completed"
+    assert settled[0]["size"] == output.stat().st_size
+    flac = FLAC(output)
     assert flac["title"] == ["Test title"]
     assert flac["comment"] == ["Test comment"]
     assert flac.pictures[0].data == COVER
-    audio, rate = sf.read(dst)
+    audio, rate = sf.read(output)
     assert rate == 44100
-    expected_frames = (sf.info(src).frames * 44100 + 24000 - 1) // 24000
-    assert audio.shape == (expected_frames, 2)
+    expected = (sf.info(stored_mp3).frames * 44100 + 24000 - 1) // 24000
+    assert audio.shape == (expected, 2)
     np.testing.assert_array_equal(audio[:, 0], audio[:, 1])
-    assert np.abs(audio).max() >= 0.99
-    assert deleted == [BLOB_NAME]
-    assert not downloaded[0].parent.exists()
 
 
-def test_health_is_unavailable_when_startup_fails(model_path: Path):
+def test_worker_health_is_unavailable_when_startup_fails(model_path):
     model_path.unlink()
-    with TestClient(api_app.app) as client:
-        response = client.get("/health-check")
-        assert response.status_code == 503
-        assert response.json() == {"status": "degraded", "model_loaded": False}
+    with TestClient(worker.app) as client:
+        assert client.get("/health-check").status_code == 503
         assert (
-            client.post("/model-serve", json={"blobName": BLOB_NAME}).status_code == 503
+            client.post("/internal/reconstruct", json={"id": "a" * 64}).status_code
+            == 503
         )
 
 
-@pytest.mark.parametrize(
-    "case, expected",
-    [
-        ("invalid", 400),
-        ("missing", 404),
-        ("size", 413),
-        ("duration", 413),
-        ("timeout", 504),
-    ],
-)
-def test_reconstruction_rejects_invalid_inputs_and_cleans_up(
-    model_path, stored_mp3, monkeypatch, case, expected
-):
-    src, dst, deleted, downloaded = stored_mp3
-    blob = BLOB_NAME
-    if case == "invalid":
-        blob += "\n"
-    elif case == "missing":
-        api_app.uploads._backend.missing = True
-    elif case == "size":
-        api_app.uploads._backend.size_value = api_app.uploads._max_bytes + 1
-    elif case == "duration":
-        sf.write(src, np.zeros(361 * 8000, dtype=np.float32), 8000, format="MP3")
-    elif case == "timeout":
-        monkeypatch.setattr(api_app, "INFERENCE_TIMEOUT", 0)
+def test_public_quota_requires_identity_and_does_not_load_model(monkeypatch):
+    from gcp import identity
 
+    monkeypatch.setenv("GUEST_SIGNING_KEY", "local-only")
+    monkeypatch.setattr(jobs, "atomic", lambda *args: None)
+    monkeypatch.setattr(
+        jobs,
+        "quota",
+        lambda owner, limit: {
+            "limitMs": limit,
+            "usedMs": 0,
+            "reservedMs": 300000,
+            "remainingMs": limit - 300000,
+            "resetAt": None,
+        },
+    )
+    token = identity.issue_guest("127.0.0.1")
     with TestClient(api_app.app) as client:
-        response = client.post("/model-serve", json={"blobName": blob})
-    assert response.status_code == expected
-    assert not dst.exists()
-    if case in {"duration", "timeout"}:
-        assert len(downloaded) == 1
-        assert not downloaded[0].parent.exists()
-    else:
-        assert not downloaded
-    assert deleted == ([BLOB_NAME] if case in {"size", "duration", "timeout"} else [])
+        assert client.get("/health-check").status_code == 200
+        assert client.get("/api/v1/audio-quota").status_code == 401
+        assert (
+            client.get(
+                "/api/v1/audio-quota", headers={"Authorization": f"Bearer {token}bad"}
+            ).status_code
+            == 401
+        )
+        response = client.get(
+            "/api/v1/audio-quota", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert response.headers["cache-control"] == "private, no-store"
+        assert response.json() == {
+            "limitMs": 3000000,
+            "usedMs": 0,
+            "reservedMs": 300000,
+            "remainingMs": 2700000,
+            "resetAt": None,
+        }
+
+
+def test_audio_validation_checks_codec_and_decodable_duration(
+    tmp_path, stored_mp3, monkeypatch
+):
+    import shutil
+
+    from gcp import job_audio
+
+    monkeypatch.setattr(
+        job_audio,
+        "fetch",
+        lambda _id, dest: shutil.copyfile(stored_mp3, dest) and '"tag"',
+    )
+    exact = job_audio.inspect("a" * 32, "song.mp3", 100)
+    assert exact["durationMs"] == 100
+    assert job_audio.inspect("a" * 32, "song.mp3", 99)["code"] == "audio_too_long"
+
+    wav = tmp_path / "not-an-mp3"
+    sf.write(wav, np.zeros(400, dtype=np.float32), 8000, format="WAV")
+    monkeypatch.setattr(
+        job_audio, "fetch", lambda _id, dest: shutil.copyfile(wav, dest) and '"tag"'
+    )
+    assert job_audio.inspect("a" * 32, "song.mp3", 100)["code"] == "mp3_required"
+
+
+def test_azure_transport_failure_is_retryable(monkeypatch, tmp_path):
+    from azure.core.exceptions import ServiceRequestError
+    from gcp import job_audio
+
+    class DisconnectedBlob:
+        def get_blob_properties(self):
+            raise ServiceRequestError("Azure is unreachable")
+
+    monkeypatch.setattr(job_audio.blobs, "_blob", lambda *args: DisconnectedBlob())
+    with pytest.raises(jobs.JobError) as exc:
+        job_audio.fetch("a" * 32, tmp_path / "audio.mp3")
+    assert exc.value.status == 503
+
+
+def test_dispatch_uses_stable_name_and_worker_audience(monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from gcp import dispatch
+    from google.cloud import tasks_v2
+
+    worker_url = "https://worker.example.test"
+    called = []
+    monkeypatch.setenv("WORKER_URL", worker_url)
+    monkeypatch.setenv("TASK_QUEUE", "projects/p/locations/a/queues/reconstruction")
+    monkeypatch.setenv("TASK_INVOKER", "tasks@example.test")
+
+    class TaskClient:
+        def create_task(self, parent, task, timeout):
+            called.append(tasks_v2.Task(task))
+
+    monkeypatch.setattr(dispatch, "task_client", TaskClient)
+    now = datetime.now(UTC)
+    job = {"id": "a" * 64, "status": "queued", "attempt": 0, "dispatchAt": now}
+    dispatch.enqueue(job)
+    dispatch.enqueue({**job, "dispatchAt": now + timedelta(minutes=2)})
+    assert called[0].name == called[1].name
+    assert called[0].http_request.url == worker_url + "/internal/reconstruct"
+    assert called[0].http_request.oidc_token.audience == worker_url
