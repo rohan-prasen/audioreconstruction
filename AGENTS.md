@@ -144,15 +144,15 @@ A **separate, self-contained delivery path** from the FastAPI servers: it runs t
 
 ### Frontend monorepo (`apps/`)
 
-Vite+ (`vp`) + pnpm workspace orchestrated from `apps/` via `apps/vite.config.ts` and `apps/package.json` (`web/` React 19 + Vite+ app, `web-next/` Next.js rewrite, `www/` Next.js marketing site, `docs/` Astro + Starlight docs, and `ui/` shared `@workspace/ui` React component library). Run all frontend commands from `apps/` using `vp` only (never raw `pnpm`, `npm`, or `npx`).
+Vite+ (`vp`) + pnpm workspace orchestrated from `apps/` via `apps/vite.config.ts` and `apps/package.json` (`web/` React 19 + Vite+ app, `app/` Next.js rewrite, `www/` Next.js marketing site, `docs/` Astro + Starlight docs, and `ui/` shared `@workspace/ui` React component library). Run all frontend commands from `apps/` using `vp` only (never raw `pnpm`, `npm`, or `npx`).
 
 `apps/web/` is a single-file app in `src/App.jsx` that uploads MP3s directly to Azure Blob Storage via a pre-signed SAS URL, then polls `POST /model-serve` and links to the reconstructed FLAC. See `apps/web/CLAUDE.md` for the detailed state model, retry/back-off logic, and styling approach; it proxies `/api/*` to the API in dev via `vite.config.js`.
 
 #### Frontend / UI guidelines
 
-- `apps/ui` (`@workspace/ui`) is the design system for `apps/www/`, the future `apps/web-next/` rewrite, and `apps/docs/`.
+- `apps/ui` (`@workspace/ui`) is the design system for `apps/www/`, the `apps/app/` rewrite, and `apps/docs/`.
 - **Any new UI or style component must be added to `apps/ui/src/` first and then consumed via `import`.** Never declare or create components or shared styles separately inside an app package (including `shadcn add` output under an app's `components/ui/`). App packages hold only route/page composition.
-- `apps/www/` and `apps/web-next/` are Next.js apps (read `node_modules/next/dist/docs/` before coding); `apps/docs/` is Astro + Starlight. Product intent lives in `PRODUCT.md`.
+- `apps/www/` and `apps/app/` are Next.js apps (read `node_modules/next/dist/docs/` before coding); `apps/docs/` is Astro + Starlight. Product intent lives in `PRODUCT.md`.
 
 ### Audio similarity evaluation (`packages/benchmarks/`)
 
