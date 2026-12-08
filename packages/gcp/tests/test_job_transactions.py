@@ -1,0 +1,152 @@
+import os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import pytest
+from gcp import jobs
+from google.cloud import firestore
+
+pytestmark = pytest.mark.skipif(
+    not os.getenv("FIRESTORE_EMULATOR_HOST"), reason="requires the Firestore emulator"
+)
+
+
+def test_concurrent_admission_and_idempotent_settlement(monkeypatch):
+    project = "demo-" + uuid4().hex[:16]
+    db = firestore.Client(project=project)
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    now = datetime.now(UTC)
+    jobs.document("control", "admission").set(
+        {
+            "enabled": True,
+            "endsAt": now + timedelta(days=1),
+            "remainingMicrousd": 1000,
+            "jobReserveMicrousd": 100,
+        }
+    )
+    owner = "guest-test"
+    for number in range(2):
+        jobs.document("uploads", str(number)).set(
+            {
+                "owner": owner,
+                "cleanupAt": now + timedelta(hours=1),
+            }
+        )
+
+    def submit(number):
+        name = str(number)
+        file = {
+            "id": name,
+            "filename": "a.mp3",
+            "status": "queued",
+            "durationMs": 300_000,
+        }
+        try:
+            return jobs.atomic(jobs.admit, owner, 300_000, name, name, [file])
+        except jobs.JobError as error:
+            assert error.code == "outstanding_job"
+            return None
+
+    with ThreadPoolExecutor(2) as executor:
+        accepted = [job for job in executor.map(submit, range(2)) if job]
+    assert len(accepted) == 1
+    job_id = accepted[0]["id"]
+    assert submit(int(job_id))["id"] == job_id
+    assert jobs.quota(owner, 300_000) == {
+        "limitMs": 300_000,
+        "usedMs": 0,
+        "reservedMs": 300_000,
+        "remainingMs": 0,
+        "resetAt": None,
+    }
+    assert jobs.atomic(jobs.claim, job_id, "token")["attempt"] == 1
+    jobs.atomic(jobs.start_audio, job_id, "token")
+    for _ in range(2):
+        jobs.atomic(jobs.settle_file, job_id, "token", job_id, {"status": "completed"})
+    jobs.atomic(jobs.finish, job_id, None, "token")
+    quota = jobs.quota(owner, 300_000)
+    assert quota["usedMs"] == 300_000
+    assert quota["reservedMs"] == quota["remainingMs"] == 0
+    assert quota["resetAt"] > now + timedelta(hours=23)
+    control = jobs.read(jobs.document("control", "admission"))
+    assert control["active"] == control["queued"] == 0
+    assert control["remainingMicrousd"] == 900
+
+
+def test_reconciliation_releases_expired_running_job_without_a_gpu(monkeypatch):
+    project = "demo-" + uuid4().hex[:16]
+    db = firestore.Client(project=project)
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    now = datetime.now(UTC)
+    jobs.document("control", "admission").set(
+        {
+            "active": 1,
+            "queued": 0,
+            "queuedMs": 0,
+        }
+    )
+    owner = "guest-waiting"
+    job_id = "expired"
+    jobs.document("owners", owner).set(
+        {
+            "outstanding": job_id,
+            "reservedMs": 300_000,
+            "usedMs": 123,
+            "resetAt": now - timedelta(seconds=1),
+        }
+    )
+    jobs.document("jobs", job_id).set(
+        {
+            "id": job_id,
+            "owner": owner,
+            "status": "running",
+            "leaseUntil": now - timedelta(seconds=1),
+            "recoveryDeadline": now,
+            "attempt": 1,
+            "files": [{"id": "f", "status": "queued", "durationMs": 300_000}],
+        }
+    )
+    assert jobs.quota(owner, 3_000_000)["reservedMs"] == 300_000
+    assert jobs.atomic(jobs.expire, job_id)
+    assert not jobs.atomic(jobs.expire, job_id)
+    assert jobs.quota(owner, 3_000_000)["remainingMs"] == 3_000_000
+    assert jobs.read(jobs.document("control", "admission"))["active"] == 0
+
+
+def test_seventeenth_owner_waits_and_budget_pause_rejects_new_work(monkeypatch):
+    db = firestore.Client(project="demo-" + uuid4().hex[:16])
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    now = datetime.now(UTC)
+    control = jobs.document("control", "admission")
+    control.set(
+        {
+            "enabled": True,
+            "endsAt": now + timedelta(days=1),
+            "jobReserveMicrousd": 100,
+            "remainingMicrousd": 100,
+            "active": 16,
+        }
+    )
+    jobs.document("uploads", "file").set(
+        {
+            "owner": "guest",
+            "cleanupAt": now + timedelta(hours=1),
+        }
+    )
+    file = {
+        "id": "file",
+        "filename": "valid.mp3",
+        "status": "queued",
+        "durationMs": 60_000,
+    }
+    jobs.atomic(jobs.admit, "guest", 3_000_000, "job", "fingerprint", [file])
+    with pytest.raises(jobs.JobError, match="worker_capacity"):
+        jobs.atomic(jobs.claim, "job", "worker")
+    with pytest.raises(jobs.JobError, match="admission_paused"):
+        jobs.require_budget(jobs.read(control), now)
+    assert jobs.read(control)["active"] == 16
+    assert jobs.read(control)["queued"] == 1
+    jobs.atomic(jobs.finish, "job", "guest")
+    assert jobs.quota("guest", 3_000_000)["remainingMs"] == 3_000_000
+    assert jobs.read(control)["queued"] == 0

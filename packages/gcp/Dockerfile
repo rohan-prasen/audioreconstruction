@@ -18,4 +18,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY src/gcp/ ./gcp/
 COPY model-assets/model.onnx model-assets/config.json /opt/model/
 
-CMD ["sh", "-c", "exec uvicorn gcp.app:app --host 0.0.0.0 --port \"${PORT}\""]
+CMD ["sh", "-c", "exec uvicorn gcp.worker:app --host 0.0.0.0 --port \"${PORT}\""]

@@ -44,7 +44,10 @@ click==8.5.1
 coloredlogs==15.0.1
     # via onnxruntime
 cryptography==50.0.2
-    # via azure-storage-blob
+    # via
+    #   azure-storage-blob
+    #   google-auth
+    #   pyjwt
 cuda-bindings==13.5.0 ; python_full_version < '3.15' and sys_platform == 'linux'
     # via torch
 cuda-pathfinder==1.9.1 ; python_full_version < '3.15' and sys_platform == 'linux'
@@ -68,6 +71,40 @@ frozenlist==1.8.0
     #   aiosignal
 fsspec==2026.9.0
     # via torch
+google-api-core==2.46.0
+    # via
+    #   google-cloud-core
+    #   google-cloud-firestore
+    #   google-cloud-tasks
+google-auth==2.63.3
+    # via
+    #   google-api-core
+    #   google-cloud-core
+    #   google-cloud-firestore
+    #   google-cloud-tasks
+google-cloud-core==2.9.0
+    # via google-cloud-firestore
+google-cloud-firestore==2.34.2
+    # via audioreconstruction-gcp
+google-cloud-tasks==2.26.0
+    # via audioreconstruction-gcp
+googleapis-common-protos==1.76.0
+    # via
+    #   google-api-core
+    #   grpc-google-iam-v1
+    #   grpcio-status
+grpc-google-iam-v1==0.14.6
+    # via google-cloud-tasks
+grpcio==1.86.0
+    # via
+    #   google-api-core
+    #   google-cloud-firestore
+    #   google-cloud-tasks
+    #   googleapis-common-protos
+    #   grpc-google-iam-v1
+    #   grpcio-status
+grpcio-status==1.86.0
+    # via google-api-core
 grpclib==0.4.9
     # via modal
 h11==0.16.0
@@ -176,7 +213,9 @@ onnxruntime==1.20.1
     #   audioreconstruction-gcp
     #   audioreconstruction-onnx
 opentelemetry-api==1.45.2
-    # via fastapi
+    # via
+    #   fastapi
+    #   google-api-core
 packaging==26.4
     # via
     #   limits
@@ -189,11 +228,27 @@ propcache==0.5.4
     # via
     #   aiohttp
     #   yarl
+proto-plus==1.29.0
+    # via
+    #   google-api-core
+    #   google-cloud-firestore
+    #   google-cloud-tasks
 protobuf==7.36.2
     # via
+    #   google-api-core
+    #   google-cloud-firestore
+    #   google-cloud-tasks
+    #   googleapis-common-protos
+    #   grpc-google-iam-v1
+    #   grpcio-status
     #   modal
     #   onnx
     #   onnxruntime
+    #   proto-plus
+pyasn1==0.6.5
+    # via pyasn1-modules
+pyasn1-modules==0.4.2
+    # via google-auth
 pycparser==3.12 ; implementation_name != 'PyPy'
     # via cffi
 pydantic==2.14.4
@@ -205,6 +260,8 @@ pydantic-core==2.50.5
     # via pydantic
 pygments==2.21.0
     # via rich
+pyjwt==2.15.1
+    # via audioreconstruction-gcp
 pyreadline3==3.5.6 ; sys_platform == 'win32'
     # via humanfriendly
 python-dotenv==1.2.4
@@ -214,7 +271,9 @@ python-multipart==0.0.34
     #   audioreconstruction-api
     #   audioreconstruction-backend
 requests==2.34.2
-    # via azure-core
+    # via
+    #   azure-core
+    #   google-api-core
 rich==15.0.0
     # via
     #   audioreconstruction-benchmarks
@@ -231,9 +290,7 @@ scipy==1.18.1
 setuptools==84.2.1
     # via torch
 slowapi==0.1.10
-    # via
-    #   audioreconstruction-api
-    #   audioreconstruction-gcp
+    # via audioreconstruction-api
 soundfile==0.14.0
     # via
     #   audioreconstruction-api
@@ -283,6 +340,7 @@ typing-extensions==4.16.0
     #   azure-core
     #   azure-storage-blob
     #   fastapi
+    #   grpcio
     #   limits
     #   modal
     #   onnx
