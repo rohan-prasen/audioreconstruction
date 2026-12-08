@@ -66,3 +66,30 @@ def test_shutdown_drains_partial_batch():
             await batcher.submit(segment)
 
     asyncio.run(run())
+
+
+def test_reconstructor_submits_full_bounded_batches():
+    import asyncio
+
+    from gcp.reconstruction import Reconstructor
+
+    class Batcher:
+        def __init__(self):
+            self.pending = 0
+            self.maximum = 0
+
+        async def submit(self, segment):
+            self.pending += 1
+            self.maximum = max(self.maximum, self.pending)
+            await asyncio.sleep(0)
+            self.pending -= 1
+            return segment
+
+    async def run():
+        model = object.__new__(Reconstructor)
+        model._batcher = Batcher()
+        segments = [(number, 1) for number in range(18)]
+        assert await model._infer(segments) == list(range(18))
+        assert model._batcher.maximum == 8
+
+    asyncio.run(run())

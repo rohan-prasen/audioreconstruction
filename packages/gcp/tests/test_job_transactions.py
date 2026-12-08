@@ -150,3 +150,99 @@ def test_seventeenth_owner_waits_and_budget_pause_rejects_new_work(monkeypatch):
     jobs.atomic(jobs.finish, "job", "guest")
     assert jobs.quota("guest", 3_000_000)["remainingMs"] == 3_000_000
     assert jobs.read(control)["queued"] == 0
+
+
+def test_claim_expired_recovery_releases_slot_once(monkeypatch):
+    db = firestore.Client(project="demo-" + uuid4().hex[:16])
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    now = datetime.now(UTC)
+    jobs.document("control", "admission").set({"active": 1, "queued": 0, "queuedMs": 0})
+    jobs.document("owners", "guest").set({"outstanding": "job", "reservedMs": 60000})
+    jobs.document("jobs", "job").set(
+        {
+            "id": "job",
+            "owner": "guest",
+            "status": "running",
+            "attempt": 1,
+            "leaseUntil": now - timedelta(seconds=2),
+            "recoveryDeadline": now - timedelta(seconds=1),
+            "files": [{"id": "file", "status": "queued", "durationMs": 60000}],
+        }
+    )
+    assert jobs.atomic(jobs.claim, "job", "new-claim") is None
+    assert jobs.atomic(jobs.claim, "job", "new-claim") is None
+    assert jobs.read(jobs.document("control", "admission"))["active"] == 0
+    assert jobs.quota("guest", 3000000)["remainingMs"] == 3000000
+
+
+def test_submission_http_ownership_idempotency_partial_and_dispatch(monkeypatch):
+    from fastapi.testclient import TestClient
+    from gcp import app, identity
+    from google.api_core.exceptions import ServiceUnavailable
+
+    db = firestore.Client(project="demo-" + uuid4().hex[:16])
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    monkeypatch.setenv("GUEST_SIGNING_KEY", "test-only-secret")
+    token = identity.issue_guest("127.0.0.1")
+    owner = identity.resolve("Bearer " + token)
+    now = datetime.now(UTC)
+    jobs.document("control", "admission").set(
+        {
+            "enabled": True,
+            "endsAt": now + timedelta(days=1),
+            "jobReserveMicrousd": 1,
+            "remainingMicrousd": 100,
+        }
+    )
+    ids = ["a" * 32, "b" * 32, "c" * 32]
+    for index, file_id in enumerate(ids):
+        jobs.document("uploads", file_id).set(
+            {
+                "owner": owner.key if index < 2 else "someone-else",
+                "filename": f"{index}.mp3",
+                "cleanupAt": now + timedelta(hours=1),
+            }
+        )
+    jobs.document("owners", owner.key).set({"usedMs": 2700000})
+    monkeypatch.setattr(
+        app.job_audio,
+        "inspect",
+        lambda file_id, filename, limit: {
+            "id": file_id,
+            "filename": filename,
+            "status": "queued",
+            "durationMs": 200000,
+        },
+    )
+
+    def fail_dispatch(job):
+        raise ServiceUnavailable("offline")
+
+    monkeypatch.setattr(app.dispatch, "enqueue", fail_dispatch)
+    headers = {"Authorization": "Bearer " + token, "Idempotency-Key": "test-key"}
+    url = "/api/v1/reconstruction-jobs"
+    with TestClient(app.app) as client:
+        missing = client.post(
+            url,
+            json={"uploadIds": [ids[0]]},
+            headers={
+                "Authorization": headers["Authorization"],
+            },
+        )
+        assert missing.status_code == 422
+        assert missing.json()["error"]["code"] == "invalid_request"
+        foreign = client.post(url, json={"uploadIds": [ids[2]]}, headers=headers)
+        assert foreign.status_code == 404
+        assert foreign.json()["error"]["code"] == "upload_not_found"
+        accepted = client.post(url, json={"uploadIds": ids[:2]}, headers=headers)
+        assert accepted.status_code == 202
+        body = accepted.json()
+        assert accepted.headers["location"] == f"{url}/{body['id']}"
+        assert [file["status"] for file in body["files"]] == ["queued", "rejected"]
+        assert body["files"][1]["code"] == "audio_quota_exceeded"
+        retry = client.post(url, json={"uploadIds": ids[:2]}, headers=headers)
+        assert retry.status_code == 202
+        assert retry.json() == body
+        conflict = client.post(url, json={"uploadIds": [ids[0]]}, headers=headers)
+        assert conflict.status_code == 409
+        assert conflict.json()["error"]["code"] == "idempotency_conflict"
