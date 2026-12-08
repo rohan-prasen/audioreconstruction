@@ -4,6 +4,14 @@ This guide covers the backend in `packages/gcp`. It runs a public CPU API, a pri
 
 The implementation and this procedure have not yet been verified against a live Cloud Run L4 deployment. Keep admission closed until the setup and verification steps below are complete.
 
+## If you are new to Google Cloud
+
+Google Cloud **projects** are containers for resources and billing. A project ID identifies the project in commands; it is not necessarily the project display name. **Artifact Registry** is the container image registry (similar to Azure Container Registry). **Cloud Run services** run those images. A Cloud Run **service account** is the identity the running container uses to access other resources. **Cloud Tasks** delivers queued jobs to the private worker, and **Cloud Scheduler** triggers maintenance. **Firestore** stores job and quota state; Azure Blob Storage continues to hold the audio files.
+
+There are two images and two Cloud Run services behind one public API. The CPU service accepts both guest and signed-in requests. The GPU worker is private and processes jobs for both groups. This guide uses the Google Cloud Console for configuration and a terminal on your own computer to build and push the images and deploy the worker. It does not deploy the Next.js frontend.
+
+Commands below are for macOS or Linux. Run them in the same terminal window, from the repository root, in the order shown. Variables such as `$PROJECT_ID` exist only in that terminal window; repeat the setup if you open a new one. Lines beginning with `#` are explanations, not commands. Commands that change cloud resources or push images are clearly identified before they appear.
+
 For this staging setup use region `asia-southeast1` (Singapore), Firestore database `audioreconstruction-db`, Artifact Registry Docker repository `audioreconstruction`, and Cloud Tasks queue `reconstruction`. The Azure account is in Australia East. The frontend URL is `https://audioreconstruction.rohanprasenkedari.dev/app`; its browser origin is `https://audioreconstruction.rohanprasenkedari.dev` (without `/app`). Set this origin in both `ALLOWED_ORIGINS` and Azure CORS.
 
 In the [Google Cloud Console](https://console.cloud.google.com/), select your staging project from the project selector. Under **Firestore → Databases**, verify the named database and region. Under **Artifact Registry → Repositories**, verify the Docker repository and region. Under **Cloud Tasks → Queues**, verify the queue and region. These resources already exist; do not create duplicates. Set `FIRESTORE_DATABASE=audioreconstruction-db` on **both** Cloud Run runtimes.
@@ -61,7 +69,7 @@ Google states that a first L4 service deployment can automatically grant three n
 
 ## 4. Prepare Azure and secrets
 
-Create or select Azure upload and output containers for this Cloud Run deployment. Configure Blob Storage CORS to permit the frontend origin to upload with `PUT` and the `x-ms-blob-type` header, and to download with `GET`. Configure lifecycle cleanup as a fallback for abandoned objects. Verify that your chosen retention settings support the API's 24-hour result availability.
+Create or select Azure upload and output containers for this Cloud Run deployment. Configure Blob Storage CORS to permit the frontend origin to upload with `PUT` and the `x-ms-blob-type` and `Content-Type` headers, and to download with `GET`. Configure lifecycle cleanup as a fallback for abandoned objects. Verify that your chosen retention settings support the API's 24-hour result availability.
 
 Create these Google Secret Manager secrets and add the corresponding values:
 
@@ -79,27 +87,146 @@ In **Security → Secret Manager**, open each existing secret, choose **Permissi
 
 ## 5. Build and deploy the services
 
-Export the ONNX model and build and push the CPU and GPU images. The exact commands and deployment flags are in the [Cloud Run setup section](README.md#cloud-run-setup) of the package README. Set the project, region, image URIs, service accounts, Clerk issuer, frontend origin, and Scheduler audience before running those commands.
+### 5.1. Check your local tools
 
-Deploy in this order:
+On your computer, install [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), [Docker Desktop](https://docs.docker.com/desktop/), [uv](https://docs.astral.sh/uv/getting-started/installation/) and `jq`. Start Docker Desktop and wait for it to finish starting. Open a terminal in the repository root. Check the tools and Docker engine:
 
-1. Export the model into `packages/gcp/model-assets`, then build and push both images.
-2. Run `packages/gcp/deploy-worker.sh`. Resolve quota or permissions errors before proceeding.
-3. Obtain the worker's Cloud Run URL and grant the task invoker access to that worker.
-4. Deploy the CPU API with `FIRESTORE_DATABASE=audioreconstruction-db`, `CLERK_ISSUER`, `ALLOWED_ORIGINS`, `TASK_QUEUE`, `WORKER_URL`, `TASK_INVOKER`, `MAINTENANCE_AUDIENCE`, and `MAINTENANCE_INVOKER`. Configure its five secret references. `TASK_QUEUE` is `projects/PROJECT_ID/locations/asia-southeast1/queues/reconstruction`, with `PROJECT_ID` replaced by your project ID.
-5. Create a Cloud Scheduler HTTP job to `POST` to the CPU API's `/internal/maintenance` endpoint every minute. Configure its OIDC service account and audience to match `MAINTENANCE_INVOKER` and `MAINTENANCE_AUDIENCE`. Confirm Scheduler can mint the token and that the endpoint returns success.
+```sh
+cd /Users/rohanprasenkedari/Projects/audioreconstruction
+gcloud version
+docker version
+uv --version
+jq --version
+```
 
-The maintenance job reconciles missed dispatches and cleans up uploads and expired results. Verify it before accepting work.
+The `cd` path above is your current checkout; replace it if you use a different computer or clone. `docker version` must show both **Client** and **Server**. If the server section is missing, start Docker Desktop and retry. These commands do not deploy anything.
 
-For the worker script, set `PROJECT_ID` to your Google Cloud project ID, `WORKER_IMAGE` to the pushed image URI in `asia-southeast1-docker.pkg.dev/PROJECT_ID/audioreconstruction/`, and `WORKER_ACCOUNT` to the worker runtime service-account email. The script defaults to `asia-southeast1` and `audioreconstruction-db`; `REGION` and `FIRESTORE_DATABASE` can override them. It requires `gcloud` and `jq`. The script deploys the worker, so inspect the arguments and quota before running it. In **Cloud Run**, open the resulting service to find its URL and verify its permissions and health.
+### 5.2. Select your Google Cloud project
 
-To configure the CPU service in the Console after its image is in Artifact Registry:
+In the Console's project selector, copy the **Project ID** of your staging project. Do not use the project number or display name. The first command opens a browser for Google sign-in; select an account that can push images and deploy Cloud Run services. Enter the project ID when prompted; the remaining commands configure this terminal and show what was selected:
 
-1. Open **Cloud Run → Create service**, select the CPU image, choose `asia-southeast1`, and allow unauthenticated invocation. Select the CPU runtime service account; application-level bearer authentication protects the user endpoints.
-2. In **Container(s) → Variables & Secrets**, add the CPU environment variables from step 4 above. Add references to the five existing secrets using the variable names shown in the [CPU deployment command](README.md#cloud-run-setup). Do not paste secret values into ordinary environment variables.
-3. Set minimum instances to 0, maximum instances to 2, one CPU, 512 MiB memory, concurrency 8 and request timeout 120 seconds. Create the service and copy its URL. Use the worker URL for `WORKER_URL`, without the `/internal/reconstruct` path.
-4. Open **Cloud Scheduler → Create job**. Select `asia-southeast1`, use frequency `* * * * *`, target HTTP, method POST and URL `CPU_API_URL/internal/maintenance`. Choose OIDC authentication and the Scheduler invoker service account; set the audience to the same `MAINTENANCE_AUDIENCE` used by the CPU service.
-5. Under **Firestore → Data**, select database `audioreconstruction-db` before creating the admission control document described below. Under **Billing → Budgets & alerts**, add budget alerts for the project. A budget alert does not stop billing.
+```sh
+gcloud auth login
+printf 'Google Cloud project ID: '
+read -r PROJECT_ID
+export PROJECT_ID
+export REGION=asia-southeast1
+gcloud config set project "$PROJECT_ID"
+gcloud config get-value project
+```
+
+Confirm the printed ID is your staging project before continuing. `gcloud auth login` authenticates your terminal; it does not expose a secret in this document. Setting the project changes the local gcloud default. If you use a different terminal later, repeat the variable setup.
+
+### 5.3. Prepare the model
+
+The GPU image needs the trained generator exported as ONNX **before the image is built**. From the repository root, check that your trained checkpoint has `generator.safetensors` and `config.json` in `packages/model/checkpoints/best/`. If it is stored elsewhere, replace the checkpoint path in the export command with your actual path. The export runs on your computer; it does not train a model or require a GPU.
+
+```sh
+uv sync --locked --package audioreconstruction-onnx --extra export
+ls -lh packages/model/checkpoints/best/generator.safetensors packages/model/checkpoints/best/config.json
+uv run --no-sync python -m audioreconstruction_onnx.export \
+  --checkpoint packages/model/checkpoints/best \
+  --output packages/gcp/model-assets
+ls -lh packages/gcp/model-assets/model.onnx packages/gcp/model-assets/config.json
+```
+
+Stop if the checkpoint files or either exported file are missing, or if export verification fails. The model is bundled into the worker image; the CPU image does not load it. Do not put credentials in the build context.
+
+### 5.4. Name, build and push both images
+
+The following commands assign image names using your existing `audioreconstruction` Artifact Registry repository. The Git commit ID is used as the tag so that both images can be traced to the same source revision. Keep the terminal open; later commands reuse these values.
+
+```sh
+export IMAGE_TAG="$(git rev-parse --short=12 HEAD)"
+export REGISTRY="${REGION}-docker.pkg.dev/${PROJECT_ID}/audioreconstruction"
+export WORKER_IMAGE="${REGISTRY}/reconstruction-worker:${IMAGE_TAG}"
+export API_IMAGE="${REGISTRY}/reconstruction-api:${IMAGE_TAG}"
+printf 'GPU image: %s\nCPU image: %s\n' "$WORKER_IMAGE" "$API_IMAGE"
+```
+
+Check that both printed paths contain the correct project ID and repository. Configure Docker to use your gcloud credentials for the Singapore registry; approve the Docker configuration prompt if shown:
+
+```sh
+gcloud auth configure-docker asia-southeast1-docker.pkg.dev
+```
+
+Build both Linux x86-64 images, even on an Apple Silicon Mac. Builds may take time and disk space. The second command uses the separate CPU Dockerfile; both use `packages/gcp` as the build context:
+
+```sh
+docker build --platform linux/amd64 -t "$WORKER_IMAGE" packages/gcp
+docker build --platform linux/amd64 -f packages/gcp/Dockerfile.api -t "$API_IMAGE" packages/gcp
+```
+
+The next commands **upload the images** to your Artifact Registry repository and can incur storage and transfer costs:
+
+```sh
+docker push "$WORKER_IMAGE"
+docker push "$API_IMAGE"
+```
+
+In **Artifact Registry → Repositories → audioreconstruction**, you should now see `reconstruction-worker` and `reconstruction-api` with the same tag. If pushing is denied, check the project selection and that your signed-in identity has Artifact Registry write access. See [Docker authentication](https://docs.cloud.google.com/artifact-registry/docs/docker/authentication) and [pushing images](https://docs.cloud.google.com/artifact-registry/docs/docker/pushing-and-pulling).
+
+### 5.5. Deploy the private GPU worker
+
+In **IAM & Admin → Service Accounts**, copy the email address of the worker runtime identity created in step 2. Enter that email below. The script checks the effective non-zonal L4 quota in Singapore, and **deploys the worker** only if it can verify the required quota of exactly three. It sets the named Firestore database, attaches the four Azure secrets, and keeps the worker private. Review [deploy-worker.sh](deploy-worker.sh) before running it.
+
+```sh
+printf 'Worker runtime service-account email: '
+read -r WORKER_ACCOUNT
+export WORKER_ACCOUNT
+export FIRESTORE_DATABASE=audioreconstruction-db
+packages/gcp/deploy-worker.sh
+```
+
+If the script cannot verify quota, stop and resolve the quota or permissions issue as described in section 3. Do not bypass the check. Once deployment succeeds, get the worker's stable URL:
+
+```sh
+export WORKER_URL="$(gcloud run services describe reconstruction-worker --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')"
+printf 'Worker URL: %s\n' "$WORKER_URL"
+```
+
+In **Cloud Run → reconstruction-worker → Permissions**, grant **Cloud Run Invoker** to the Cloud Tasks invoker service account, not to all users. The worker runtime identity needs access to its four Azure secrets and Firestore. Test the startup probe and logs before proceeding.
+
+### 5.6. Deploy the public CPU API
+
+In **Cloud Run → Create service**, select the `reconstruction-api` image you pushed. Choose Singapore, allow unauthenticated invocation, and select the CPU runtime service account. This allows browsers to reach the API; protected endpoints still require a guest or Clerk bearer token. In **Container(s) → Variables & Secrets**, set the following environment variables. Use the service-account email addresses from step 2 and the worker URL printed above:
+
+| Environment variable | Value |
+| --- | --- |
+| `FIRESTORE_DATABASE` | `audioreconstruction-db` |
+| `ALLOWED_ORIGINS` | `https://audioreconstruction.rohanprasenkedari.dev` |
+| `CLERK_ISSUER` | Your staging Clerk issuer URL, without `/.well-known/jwks.json` |
+| `TASK_QUEUE` | `projects/PROJECT_ID/locations/asia-southeast1/queues/reconstruction`, replacing `PROJECT_ID` with your actual project ID |
+| `WORKER_URL` | The printed worker URL, without a trailing endpoint path |
+| `TASK_INVOKER` | Cloud Tasks invoker service-account email |
+| `MAINTENANCE_INVOKER` | Scheduler invoker service-account email |
+| `MAINTENANCE_AUDIENCE` | An audience URI you choose for maintenance; use the identical value in Scheduler. For example, `https://audioreconstruction.rohanprasenkedari.dev/internal/maintenance` |
+
+Add these **secret references**, selecting the already-created Secret Manager secrets and a version. The script and sample command use `latest`; the CPU runtime identity must have access to each one:
+
+| Container variable | Secret name |
+| --- | --- |
+| `GUEST_SIGNING_KEY` | `guest-signing-key` |
+| `AZURE_STORAGE_ACCOUNT` | `azure-storage-account` |
+| `AZURE_STORAGE_KEY` | `azure-storage-key` |
+| `AZURE_UPLOAD_CONTAINER` | `azure-upload-container` |
+| `AZURE_OUTPUT_CONTAINER` | `azure-output-container` |
+
+Set minimum instances to 0, maximum instances to 2, one CPU, 512 MiB memory, concurrency 8 and request timeout 120 seconds. Create the service and copy its URL. Opening `CPU_API_URL/docs` displays Swagger. The `/health-check` only confirms the HTTP process is responding; it does not verify Firestore, Azure or the worker.
+
+### 5.7. Set up maintenance
+
+Open **Cloud Scheduler → Create job**. Select `asia-southeast1`, use frequency `* * * * *`, target HTTP, method POST and URL `CPU_API_URL/internal/maintenance`. Choose OIDC authentication and the Scheduler invoker service account; set the audience to exactly the `MAINTENANCE_AUDIENCE` configured on the CPU service. The maintenance job reconciles missed dispatches and cleans up uploads, results and expired network quota records. Verify a successful delivery before enabling admission.
+
+To retrieve the CPU service URL and check its public health route from the same terminal:
+
+```sh
+export API_URL="$(gcloud run services describe reconstruction-api --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')"
+printf 'CPU API URL: %s\nSwagger: %s/docs\n' "$API_URL" "$API_URL"
+curl --fail --show-error "$API_URL/health-check"
+```
+
+If you chose a different CPU service name in the Console, replace `reconstruction-api` in the first command. A successful health response alone does not prove the cloud dependencies or GPU worker work.
 
 In Azure Portal, open the storage account's **Resource sharing (CORS)** settings for Blob service and add the frontend origin, `PUT` and `GET`, and the `x-ms-blob-type` and `Content-Type` request headers. In Vercel, configure the Clerk publishable key for the intended environment when implementing the frontend, and use the CPU service URL as its backend URL. The backend uses the Clerk issuer URL, not the publishable or secret key.
 
