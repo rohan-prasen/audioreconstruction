@@ -236,9 +236,11 @@ def claim(transaction, job_id, token):
     system = read(system_ref, transaction)
     owner_ref = document("owners", job["owner"])
     owner = read(owner_ref, transaction)
-    if (job["status"] == "queued" and job["queueDeadline"] <= now) or job[
-        "attempt"
-    ] >= MAX_ATTEMPTS:
+    if (
+        (job["status"] == "queued" and job["queueDeadline"] <= now)
+        or job["attempt"] >= MAX_ATTEMPTS
+        or (job["status"] == "running" and job["recoveryDeadline"] <= now)
+    ):
         close_job(
             transaction, ref, job, owner_ref, owner, system_ref, system, now, "expired"
         )

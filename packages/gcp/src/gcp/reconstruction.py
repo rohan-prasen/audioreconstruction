@@ -14,7 +14,7 @@ import soundfile as sf
 from onnxruntime import InferenceSession
 
 from .audio_io import copy_metadata, load_audio_sf, write_flac
-from .batcher import InferenceBatcher
+from .batcher import MAX_BATCH_SIZE, InferenceBatcher
 from .model.config import ModelConfig
 
 MAX_DURATION_S = 360
@@ -70,8 +70,8 @@ class Reconstructor:
 
     async def _infer(self, segments):
         results = []
-        for start in range(0, len(segments), 4):
-            batch = segments[start : start + 4]
+        for start in range(0, len(segments), MAX_BATCH_SIZE):
+            batch = segments[start : start + MAX_BATCH_SIZE]
             results.extend(
                 await asyncio.gather(*(self._batcher.submit(seg) for seg, _ in batch))
             )
