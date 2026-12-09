@@ -25,9 +25,13 @@ load_dotenv()
 
 from . import blob_storage, dispatch, identity, job_audio, jobs
 
+env = os.environ.get("ENVIRONMENT", "dev").strip().lower()
+is_prod = env in {"prod", "production"}
+
 app = FastAPI(
     title="Audio Reconstruction",
     version="1.0.0",
+    openapi_url=None if is_prod else "/openai.json",
     description=(
         "Guests can create a guest session without signing in; signed-in users can use a Clerk token. "
         "Both use the same reconstruction worker. Guests receive 10 audio minutes per 24 hours; "
