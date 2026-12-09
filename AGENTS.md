@@ -154,6 +154,14 @@ Vite+ (`vp`) + pnpm workspace orchestrated from `apps/` via `apps/vite.config.ts
 - **Any new UI or style component must be added to `apps/ui/src/` first and then consumed via `import`.** Never declare or create components or shared styles separately inside an app package (including `shadcn add` output under an app's `components/ui/`). App packages hold only route/page composition.
 - `apps/www/` and `apps/app/` are Next.js apps (read `node_modules/next/dist/docs/` before coding); `apps/docs/` is Astro + Starlight. Product intent lives in `PRODUCT.md`.
 
+#### Frontend UI work Agent boundaries
+
+- Work from the monorepo root and keep each task scoped to its assigned app or package.
+- Treat `web/` as absent. It is a standalone legacy package; do not read, inspect, modify, or otherwise touch it.
+- Keep product app work in `app/`, public site work in `www/`, shared UI work in `ui/`, and documentation work in `docs/`.
+- `docs/` should follow the product’s design system and visual direction, but remains an independent documentation package. Don’t make docs work depend on changes to `ui/`.
+- Coordinate cross-package changes at the monorepo root.
+
 ### Audio similarity evaluation (`packages/benchmarks/`)
 
 Standalone CLI scripts (not a pytest suite) for comparing signal similarity between file pairs — `eval_flac.py`, `eval_mp3.py`, plus lower-level metric modules (`snr.py`, `pesq.py`, `lsd.py`, `mel_ssim.py`, `si_sdr.py`). Run via `python -m benchmarks.<script>`.
