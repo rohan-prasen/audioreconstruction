@@ -103,7 +103,7 @@ audioreconstructor enhance --folder ./songs                    # whole folder (r
 audioreconstructor doctor                                      # diagnose environment / cache
 ```
 
-![CLI demo showing an MP3 reconstructed as FLAC](/media/recordings/cli-demo-2.0.1.gif)
+![CLI demo showing an MP3 reconstructed as FLAC](/media/recordings/cli-demo-v2.gif)
 
 *Reconstructing an MP3 as FLAC from the terminal.*
 
