@@ -6,9 +6,11 @@ product
 
 ## Product purpose
 
-**Carry the MP3. Reconstruct a FLAC when you want to listen.**
+**Carry the MP3. Make the FLAC when you need it.**
 
-An MP3 makes it practical to carry a music collection on a phone. When a listener wants to revisit a recording, Audioreconstruction takes an MP3 they already have, uses a trained audio super-resolution model to estimate detail lost during compression, and gives them a reconstructed FLAC to keep. The hosted app does the processing for them. The same task is available locally through the `audioreconstructor` CLI.
+Our model estimates detail lost during compression and gives you a reconstructed FLAC to keep.
+
+An MP3 makes it practical to carry a music collection on a phone. When a listener wants to revisit a recording, the hosted app runs the audio super-resolution model on their MP3. They can also run it locally through the `audioreconstructor` CLI.
 
 Ownership is part of the appeal. The listener brings their own music and can play the downloaded file wherever they choose. Describe that benefit directly. The approved message makes no commitment about future pricing.
 
