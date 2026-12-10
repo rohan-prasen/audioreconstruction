@@ -715,7 +715,7 @@ const ElectricLogo = ({
     image.decoding = 'async';
     image.onload = () => {
       if (!alive) return;
-      let traced: Shape | null = null;
+      let traced: Shape | null;
       try {
         traced = traceShape(image);
       } catch {
