@@ -20,6 +20,7 @@ export interface GradientASCIIProps extends Omit<HTMLAttributes<HTMLDivElement>,
   scale?: number;
   flow?: number;
   speed?: number;
+  paused?: boolean;
   gradientOpacity?: number;
   grain?: number;
   variation?: number;
@@ -47,6 +48,7 @@ type Settings = {
   scale: number;
   flow: number;
   speed: number;
+  paused: boolean;
   gradientOpacity: number;
   grain: number;
   variation: number;
@@ -503,6 +505,7 @@ const GradientASCII = ({
   scale = 1,
   flow = 0.5,
   speed = 1,
+  paused = false,
   gradientOpacity = 0.9,
   grain = 0.08,
   variation = 0,
@@ -535,6 +538,7 @@ const GradientASCII = ({
     scale: clamp(scale, 0.4, 2.5),
     flow: clamp(flow, 0, 2),
     speed: Math.max(0, speed),
+    paused,
     gradientOpacity: clamp(gradientOpacity, 0, 1),
     grain: clamp(grain, 0, 0.4),
     variation: Math.max(0, variation),
@@ -824,6 +828,11 @@ const GradientASCII = ({
         ready = true;
       }
       const s = settingsRef.current;
+      if (s.paused) {
+        draw();
+        last = 0;
+        return;
+      }
       const dt = last ? clamp((now - last) / 1000, 0.001, 0.05) : 1 / 60;
       last = now;
       if (!reduce) {
@@ -860,7 +869,7 @@ const GradientASCII = ({
     const onPointerMove = (event: PointerEvent) => {
       locate(event);
       const s = settingsRef.current;
-      if (!pointer.inside || !s.mouseInteraction || reduce) return;
+      if (!pointer.inside || !s.mouseInteraction || reduce || s.paused) return;
       const head = trail[0];
       const gap = head ? Math.hypot(pointer.x - head.x, pointer.y - head.y) : Infinity;
       if (gap < TRAIL_STEP) return;
@@ -879,7 +888,7 @@ const GradientASCII = ({
     const onPointerDown = (event: PointerEvent) => {
       locate(event);
       const s = settingsRef.current;
-      if (!pointer.inside || !s.clickEffect || reduce) return;
+      if (!pointer.inside || !s.clickEffect || reduce || s.paused) return;
       clicks.unshift({ x: pointer.x, y: pointer.y, age: 0 });
       if (clicks.length > MAX_CLICKS) clicks.pop();
       wake();

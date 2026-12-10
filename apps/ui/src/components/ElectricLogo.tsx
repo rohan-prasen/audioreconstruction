@@ -31,6 +31,7 @@ export interface ElectricLogoProps {
   flicker?: number;
   fill?: number;
   speed?: number;
+  paused?: boolean;
   interactive?: boolean;
   cursorIntensity?: number;
   cursorRadius?: number;
@@ -668,6 +669,7 @@ const ElectricLogo = ({
   flicker = 0.6,
   fill = 0,
   speed = 2.5,
+  paused = false,
   interactive = true,
   cursorIntensity = 0.75,
   cursorRadius = 100,
@@ -696,6 +698,7 @@ const ElectricLogo = ({
       flicker,
       fill,
       speed,
+      paused,
       interactive,
       cursorIntensity,
       cursorRadius,
@@ -889,11 +892,13 @@ const ElectricLogo = ({
 
     const frame = (now: number) => {
       raf = 0;
+      const resized = resizePending;
       if (resizePending) {
         resizePending = false;
         applyResize();
       }
       const s = settingsRef.current;
+      if (s?.paused && settled && slots[target].shape && !resized) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
@@ -912,7 +917,7 @@ const ElectricLogo = ({
 
       const to = slots[target].shape;
       const from = morph < 1 ? slots[1 - target].shape : null;
-      if (to) progress = reducedMotion ? 1 : Math.min(1, progress + dt / 1.4);
+      if (to) progress = reducedMotion || s?.paused ? 1 : Math.min(1, progress + dt / 1.4);
       const presence = progress * progress * (3 - 2 * progress);
 
       if (to && s) {
@@ -1049,7 +1054,7 @@ const ElectricLogo = ({
         s.onRender?.(canvas);
       }
 
-      if (visible && tabVisible && !contextLost && (!reducedMotion || !to)) {
+      if (visible && tabVisible && !contextLost && ((!reducedMotion && !s?.paused) || !to)) {
         raf = requestAnimationFrame(frame);
       }
     };
