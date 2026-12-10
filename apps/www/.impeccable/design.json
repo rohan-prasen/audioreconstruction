@@ -1,0 +1,592 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T19:25:12Z",
+  "title": "Design System: Audioreconstruction",
+  "extensions": {
+    "colorMeta": {
+      "bone-ink": {
+        "role": "primary",
+        "displayName": "Bone Ink",
+        "canonical": "#f5f5f7",
+        "tonalRamp": [
+          "oklch(16% 0.004 265)",
+          "oklch(28% 0.005 265)",
+          "oklch(42% 0.005 265)",
+          "oklch(56% 0.005 265)",
+          "oklch(70% 0.004 265)",
+          "oklch(82% 0.004 265)",
+          "oklch(91% 0.003 265)",
+          "oklch(97% 0.003 265)"
+        ]
+      },
+      "signal-amber": {
+        "role": "primary",
+        "displayName": "Signal Amber",
+        "canonical": "#e5951a",
+        "tonalRamp": [
+          "oklch(22% 0.06 68)",
+          "oklch(34% 0.095 68)",
+          "oklch(46% 0.13 68)",
+          "oklch(58% 0.155 68)",
+          "oklch(70% 0.165 68)",
+          "oklch(79% 0.135 68)",
+          "oklch(88% 0.08 68)",
+          "oklch(95% 0.03 68)"
+        ]
+      },
+      "aurora-indigo": {
+        "role": "secondary",
+        "displayName": "Aurora Indigo",
+        "canonical": "#3a2166",
+        "tonalRamp": [
+          "oklch(18% 0.065 292)",
+          "oklch(27% 0.105 292)",
+          "oklch(36% 0.135 292)",
+          "oklch(48% 0.14 292)",
+          "oklch(60% 0.125 292)",
+          "oklch(73% 0.095 292)",
+          "oklch(85% 0.055 292)",
+          "oklch(95% 0.02 292)"
+        ]
+      },
+      "obsidian-ground": {
+        "role": "neutral",
+        "displayName": "Obsidian Ground",
+        "canonical": "#0b0c0e",
+        "tonalRamp": [
+          "oklch(15% 0.006 260)",
+          "oklch(24% 0.007 260)",
+          "oklch(36% 0.008 260)",
+          "oklch(49% 0.008 260)",
+          "oklch(62% 0.007 260)",
+          "oklch(75% 0.006 260)",
+          "oklch(86% 0.004 260)",
+          "oklch(95% 0.002 260)"
+        ]
+      },
+      "spectrogram-well": {
+        "role": "neutral",
+        "displayName": "Spectrogram Well",
+        "canonical": "#070709",
+        "tonalRamp": [
+          "oklch(13% 0.004 265)",
+          "oklch(23% 0.005 265)",
+          "oklch(35% 0.006 265)",
+          "oklch(48% 0.006 265)",
+          "oklch(61% 0.005 265)",
+          "oklch(74% 0.004 265)",
+          "oklch(86% 0.003 265)",
+          "oklch(95% 0.002 265)"
+        ]
+      },
+      "graphite-card": {
+        "role": "neutral",
+        "displayName": "Graphite Card",
+        "canonical": "#121418",
+        "tonalRamp": [
+          "oklch(17% 0.008 260)",
+          "oklch(26% 0.009 260)",
+          "oklch(38% 0.009 260)",
+          "oklch(50% 0.009 260)",
+          "oklch(63% 0.008 260)",
+          "oklch(76% 0.006 260)",
+          "oklch(87% 0.004 260)",
+          "oklch(95% 0.002 260)"
+        ]
+      },
+      "graphite-surface": {
+        "role": "neutral",
+        "displayName": "Graphite Surface",
+        "canonical": "#14161a",
+        "tonalRamp": [
+          "oklch(18% 0.008 260)",
+          "oklch(27% 0.009 260)",
+          "oklch(39% 0.009 260)",
+          "oklch(51% 0.009 260)",
+          "oklch(64% 0.008 260)",
+          "oklch(76% 0.006 260)",
+          "oklch(87% 0.004 260)",
+          "oklch(95% 0.002 260)"
+        ]
+      },
+      "slate-panel": {
+        "role": "neutral",
+        "displayName": "Slate Panel",
+        "canonical": "#181b20",
+        "tonalRamp": [
+          "oklch(20% 0.009 258)",
+          "oklch(29% 0.01 258)",
+          "oklch(41% 0.01 258)",
+          "oklch(53% 0.01 258)",
+          "oklch(65% 0.009 258)",
+          "oklch(77% 0.007 258)",
+          "oklch(88% 0.004 258)",
+          "oklch(95% 0.002 258)"
+        ]
+      },
+      "slate-hover": {
+        "role": "neutral",
+        "displayName": "Slate Hover",
+        "canonical": "#1b1e24",
+        "tonalRamp": [
+          "oklch(22% 0.01 258)",
+          "oklch(31% 0.011 258)",
+          "oklch(43% 0.011 258)",
+          "oklch(55% 0.011 258)",
+          "oklch(67% 0.009 258)",
+          "oklch(78% 0.007 258)",
+          "oklch(88% 0.004 258)",
+          "oklch(95% 0.002 258)"
+        ]
+      },
+      "muted-slate": {
+        "role": "neutral",
+        "displayName": "Muted Slate",
+        "canonical": "#9a9ea8",
+        "tonalRamp": [
+          "oklch(18% 0.009 264)",
+          "oklch(30% 0.011 264)",
+          "oklch(43% 0.013 264)",
+          "oklch(56% 0.014 264)",
+          "oklch(69% 0.014 264)",
+          "oklch(79% 0.011 264)",
+          "oklch(89% 0.006 264)",
+          "oklch(96% 0.003 264)"
+        ]
+      },
+      "hairline-border": {
+        "role": "neutral",
+        "displayName": "Hairline Border (Dark)",
+        "canonical": "rgba(255, 255, 255, 0.09)",
+        "tonalRamp": [
+          "oklch(18% 0.002 260)",
+          "oklch(29% 0.002 260)",
+          "oklch(41% 0.002 260)",
+          "oklch(53% 0.002 260)",
+          "oklch(66% 0.002 260)",
+          "oklch(78% 0.002 260)",
+          "oklch(88% 0.001 260)",
+          "oklch(96% 0.001 260)"
+        ]
+      },
+      "input-border": {
+        "role": "neutral",
+        "displayName": "Input Border (Dark)",
+        "canonical": "rgba(255, 255, 255, 0.14)",
+        "tonalRamp": [
+          "oklch(19% 0.002 260)",
+          "oklch(30% 0.002 260)",
+          "oklch(42% 0.002 260)",
+          "oklch(54% 0.002 260)",
+          "oklch(67% 0.002 260)",
+          "oklch(79% 0.002 260)",
+          "oklch(89% 0.001 260)",
+          "oklch(96% 0.001 260)"
+        ]
+      },
+      "destructive-red": {
+        "role": "semantic",
+        "displayName": "Destructive Red (Dark)",
+        "canonical": "#e05a47",
+        "tonalRamp": [
+          "oklch(22% 0.07 28)",
+          "oklch(34% 0.115 28)",
+          "oklch(46% 0.155 28)",
+          "oklch(58% 0.175 28)",
+          "oklch(66% 0.175 28)",
+          "oklch(77% 0.13 28)",
+          "oklch(87% 0.075 28)",
+          "oklch(95% 0.025 28)"
+        ]
+      },
+      "destructive-tint": {
+        "role": "semantic",
+        "displayName": "Destructive Tint (Dark)",
+        "canonical": "#f28b7d",
+        "tonalRamp": [
+          "oklch(24% 0.055 26)",
+          "oklch(36% 0.085 26)",
+          "oklch(48% 0.115 26)",
+          "oklch(60% 0.13 26)",
+          "oklch(73% 0.125 26)",
+          "oklch(82% 0.095 26)",
+          "oklch(90% 0.05 26)",
+          "oklch(96% 0.02 26)"
+        ]
+      },
+      "light-paper": {
+        "role": "neutral",
+        "displayName": "Light Paper",
+        "canonical": "#f7f6f3",
+        "tonalRamp": [
+          "oklch(20% 0.005 88)",
+          "oklch(32% 0.006 88)",
+          "oklch(44% 0.007 88)",
+          "oklch(57% 0.007 88)",
+          "oklch(70% 0.007 88)",
+          "oklch(82% 0.007 88)",
+          "oklch(91% 0.006 88)",
+          "oklch(97% 0.005 88)"
+        ]
+      },
+      "light-card": {
+        "role": "neutral",
+        "displayName": "Light Card",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(18% 0 0)",
+          "oklch(30% 0 0)",
+          "oklch(43% 0 0)",
+          "oklch(56% 0 0)",
+          "oklch(69% 0 0)",
+          "oklch(81% 0 0)",
+          "oklch(91% 0 0)",
+          "oklch(98% 0 0)"
+        ]
+      },
+      "light-secondary": {
+        "role": "neutral",
+        "displayName": "Light Secondary",
+        "canonical": "#eceae4",
+        "tonalRamp": [
+          "oklch(20% 0.007 85)",
+          "oklch(32% 0.008 85)",
+          "oklch(45% 0.009 85)",
+          "oklch(58% 0.009 85)",
+          "oklch(71% 0.009 85)",
+          "oklch(83% 0.009 85)",
+          "oklch(93% 0.008 85)",
+          "oklch(97% 0.005 85)"
+        ]
+      },
+      "light-muted": {
+        "role": "neutral",
+        "displayName": "Light Muted",
+        "canonical": "#eeece6",
+        "tonalRamp": [
+          "oklch(20% 0.007 85)",
+          "oklch(32% 0.008 85)",
+          "oklch(45% 0.009 85)",
+          "oklch(58% 0.009 85)",
+          "oklch(71% 0.009 85)",
+          "oklch(83% 0.009 85)",
+          "oklch(94% 0.008 85)",
+          "oklch(97% 0.005 85)"
+        ]
+      },
+      "light-accent": {
+        "role": "neutral",
+        "displayName": "Light Accent",
+        "canonical": "#e8e4dc",
+        "tonalRamp": [
+          "oklch(20% 0.009 82)",
+          "oklch(32% 0.01 82)",
+          "oklch(45% 0.011 82)",
+          "oklch(58% 0.011 82)",
+          "oklch(71% 0.011 82)",
+          "oklch(83% 0.011 82)",
+          "oklch(91% 0.01 82)",
+          "oklch(96% 0.006 82)"
+        ]
+      },
+      "light-ink": {
+        "role": "primary",
+        "displayName": "Light Ink",
+        "canonical": "#111318",
+        "tonalRamp": [
+          "oklch(17% 0.009 262)",
+          "oklch(27% 0.01 262)",
+          "oklch(39% 0.011 262)",
+          "oklch(52% 0.011 262)",
+          "oklch(65% 0.009 262)",
+          "oklch(77% 0.007 262)",
+          "oklch(88% 0.004 262)",
+          "oklch(95% 0.002 262)"
+        ]
+      },
+      "light-muted-ink": {
+        "role": "neutral",
+        "displayName": "Light Muted Ink",
+        "canonical": "#525763",
+        "tonalRamp": [
+          "oklch(19% 0.012 264)",
+          "oklch(31% 0.016 264)",
+          "oklch(44% 0.019 264)",
+          "oklch(56% 0.018 264)",
+          "oklch(68% 0.015 264)",
+          "oklch(80% 0.01 264)",
+          "oklch(89% 0.006 264)",
+          "oklch(96% 0.003 264)"
+        ]
+      },
+      "light-signal-amber": {
+        "role": "primary",
+        "displayName": "Light Signal Amber",
+        "canonical": "#b4690e",
+        "tonalRamp": [
+          "oklch(21% 0.06 64)",
+          "oklch(33% 0.095 64)",
+          "oklch(45% 0.125 64)",
+          "oklch(57% 0.14 64)",
+          "oklch(69% 0.145 64)",
+          "oklch(79% 0.115 64)",
+          "oklch(88% 0.068 64)",
+          "oklch(95% 0.025 64)"
+        ]
+      },
+      "light-destructive": {
+        "role": "semantic",
+        "displayName": "Light Destructive",
+        "canonical": "#c43d2b",
+        "tonalRamp": [
+          "oklch(21% 0.075 28)",
+          "oklch(33% 0.12 28)",
+          "oklch(45% 0.16 28)",
+          "oklch(54% 0.18 28)",
+          "oklch(66% 0.165 28)",
+          "oklch(77% 0.12 28)",
+          "oklch(87% 0.068 28)",
+          "oklch(95% 0.022 28)"
+        ]
+      },
+      "light-border": {
+        "role": "neutral",
+        "displayName": "Light Border",
+        "canonical": "rgba(17, 19, 24, 0.11)",
+        "tonalRamp": [
+          "oklch(18% 0.005 262)",
+          "oklch(30% 0.005 262)",
+          "oklch(42% 0.005 262)",
+          "oklch(55% 0.005 262)",
+          "oklch(68% 0.004 262)",
+          "oklch(80% 0.003 262)",
+          "oklch(89% 0.002 262)",
+          "oklch(96% 0.001 262)"
+        ]
+      },
+      "light-input-border": {
+        "role": "neutral",
+        "displayName": "Light Input Border",
+        "canonical": "rgba(17, 19, 24, 0.14)",
+        "tonalRamp": [
+          "oklch(18% 0.005 262)",
+          "oklch(30% 0.005 262)",
+          "oklch(42% 0.005 262)",
+          "oklch(55% 0.005 262)",
+          "oklch(68% 0.004 262)",
+          "oklch(80% 0.003 262)",
+          "oklch(89% 0.002 262)",
+          "oklch(96% 0.001 262)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display (Almarai 700)",
+        "purpose": "Hero <h1> headline only, served from self-hosted public/fonts/almarai-700-latin.woff2."
+      },
+      "headline": {
+        "displayName": "Headline (Almarai 700)",
+        "purpose": "Section <h2> headings across Story, Evidence, and Try sections."
+      },
+      "title": {
+        "displayName": "Title (Almarai 700)",
+        "purpose": "Listening scene <h3> headings, choice card headings, and download list heading."
+      },
+      "body": {
+        "displayName": "Body (Geist 400)",
+        "purpose": "Lead copy and editorial listening-room prose constrained to 50ch–62ch measures."
+      },
+      "label": {
+        "displayName": "Label (Geist Mono 400)",
+        "purpose": "Tabular-numeral telemetry: spec strip, scene indices, spectrogram axes, file sizes, and allowances."
+      },
+      "code": {
+        "displayName": "Code (Geist Mono 400)",
+        "purpose": "Multi-file shell commands in CodeBlock, inline code pills, and per-step CLI rows."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-raised-dark",
+        "value": "0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 24px -6px rgba(0, 0, 0, 0.65)",
+        "purpose": "Floating interactive controls over media in dark mode (--shadow-raised on CompareSlider handle)."
+      },
+      {
+        "name": "shadow-raised-light",
+        "value": "0 0 0 1px rgba(17, 19, 24, 0.08), 0 4px 16px -4px rgba(17, 19, 24, 0.12)",
+        "purpose": "Floating interactive controls over media in light mode (--shadow-raised on CompareSlider handle)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-tactile",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "CompareSlider click/keyboard glide (200ms) and CopyButton tooltip entrance/exit."
+      },
+      {
+        "name": "ease-sheet-merge",
+        "value": "cubic-bezier(0.77, 0, 0.175, 1)",
+        "purpose": "CopyButton front-sheet merge onto rear sheet (120ms) before checkmark draws."
+      },
+      {
+        "name": "ease-check-stroke",
+        "value": "cubic-bezier(0.65, 0, 0.35, 1)",
+        "purpose": "CopyButton SVG checkmark pathLength stroke draw (220ms)."
+      },
+      {
+        "name": "spring-tab-swap",
+        "value": "spring(duration: 0.3s, bounce: 0)",
+        "purpose": "CodeBlock active tab underline layoutId slide and copy icon swap (disabled when prefers-reduced-motion)."
+      },
+      {
+        "name": "image-hover-zoom",
+        "value": "transform 300ms ease-out (scale 1.04)",
+        "purpose": "Subtle photographic hover zoom inside hero listening context strips (disabled when prefers-reduced-motion)."
+      },
+      {
+        "name": "aurora-flow",
+        "value": "speed 0.30 hero / 0.26 footer (0.35x under prefers-reduced-motion)",
+        "purpose": "Slow ambient WebGL2 Perlin ribbon drift in HeroShader and FooterShader, paused off-screen and on hidden tabs."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button (CossButton)",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast monochrome primary action from @coss (@workspace/ui/components/coss-button) used for Give this a try? and hosted open app CTAs.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Give this a try?</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 20px; border-radius: var(--radius-lg, 12px); border: 1px solid var(--primary, #f5f5f7); background: var(--primary, #f5f5f7); color: var(--primary-foreground, #0b0c0e); font-family: var(--font-sans, system-ui, sans-serif); font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 150ms ease, transform 150ms ease; } .ds-btn-primary:hover { opacity: 0.9; } .ds-btn-primary:active { transform: scale(0.98); } .ds-btn-primary:focus-visible { outline: 2px solid var(--ring, #e5951a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Download Action Pair (MP3 / Reconstructed FLAC)",
+      "kind": "button",
+      "refersTo": "button-download-flac",
+      "description": "Side-by-side downloadable comparison links pairing a neutral MP3 pill with a subtle Signal Amber-tinted Reconstructed FLAC pill.",
+      "html": "<div class=\"ds-dl-group\"><a href=\"#\" class=\"ds-dl-mp3\"><svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/></svg><span>Input MP3</span><span class=\"ds-dl-size\">189 KB</span></a><a href=\"#\" class=\"ds-dl-flac\"><svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/></svg><span>Reconstructed FLAC</span><span class=\"ds-dl-size\">2.5 MB</span></a></div>",
+      "css": ".ds-dl-group { display: flex; flex-wrap: wrap; gap: 10px; } .ds-dl-mp3, .ds-dl-flac { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: var(--radius-lg, 12px); font-family: var(--font-sans, system-ui, sans-serif); font-size: 12px; font-weight: 500; text-decoration: none; color: var(--foreground, #f5f5f7); transition: background-color 150ms ease; } .ds-dl-mp3 { border: 1px solid var(--border, rgba(255,255,255,0.09)); background: var(--background, #0b0c0e); } .ds-dl-mp3 svg { color: var(--muted-foreground, #9a9ea8); } .ds-dl-mp3:hover { background: var(--accent, #1b1e24); } .ds-dl-flac { border: 1px solid color-mix(in srgb, var(--signal, #e5951a) 35%, transparent); background: color-mix(in srgb, var(--signal, #e5951a) 12%, transparent); } .ds-dl-flac svg { color: var(--signal, #e5951a); } .ds-dl-flac:hover { background: color-mix(in srgb, var(--signal, #e5951a) 20%, transparent); } .ds-dl-size { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; color: var(--muted-foreground, #9a9ea8); font-variant-numeric: tabular-nums; } .ds-dl-mp3:focus-visible, .ds-dl-flac:focus-visible { outline: 2px solid var(--ring, #e5951a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Top Navigation Bar",
+      "kind": "nav",
+      "refersTo": "button-primary-nav",
+      "description": "Sticky 56px translucent header carrying the 5-bar BrandMark, three section anchors, and the compact open app CossButton.",
+      "html": "<header class=\"ds-nav\"><div class=\"ds-nav-brand\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 18 18\" fill=\"none\" aria-hidden=\"true\"><rect x=\"1.5\" y=\"7\" width=\"1.8\" height=\"4\" rx=\"0.9\" fill=\"currentColor\" opacity=\"0.55\"/><rect x=\"4.8\" y=\"4.5\" width=\"1.8\" height=\"9\" rx=\"0.9\" fill=\"currentColor\" opacity=\"0.8\"/><rect x=\"8.1\" y=\"2\" width=\"1.8\" height=\"14\" rx=\"0.9\" fill=\"currentColor\"/><rect x=\"11.4\" y=\"4.5\" width=\"1.8\" height=\"9\" rx=\"0.9\" fill=\"var(--signal, #e5951a)\"/><rect x=\"14.7\" y=\"6.5\" width=\"1.8\" height=\"5\" rx=\"0.9\" fill=\"var(--signal, #e5951a)\" opacity=\"0.75\"/></svg><span>Audioreconstruction</span></div><nav class=\"ds-nav-links\" aria-label=\"Primary\"><a href=\"#story\">Story</a><a href=\"#evidence\">Spectrogram</a><a href=\"#try\">CLI</a></nav><a href=\"#try\" class=\"ds-nav-cta\">open app</a></header>",
+      "css": ".ds-nav { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 24px; border-bottom: 1px solid var(--border, rgba(255,255,255,0.09)); background: color-mix(in srgb, var(--background, #0b0c0e) 80%, transparent); backdrop-filter: blur(12px); color: var(--foreground, #f5f5f7); font-family: var(--font-sans, system-ui, sans-serif); } .ds-nav-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; letter-spacing: -0.02em; } .ds-nav-links { display: flex; align-items: center; gap: 28px; font-size: 14px; } .ds-nav-links a { color: var(--muted-foreground, #9a9ea8); text-decoration: none; transition: color 150ms ease; } .ds-nav-links a:hover { color: var(--foreground, #f5f5f7); } .ds-nav-links a:focus-visible, .ds-nav-cta:focus-visible { outline: 2px solid var(--ring, #e5951a); outline-offset: 2px; border-radius: 6px; } .ds-nav-cta { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 14px; border-radius: var(--radius-lg, 12px); background: var(--primary, #f5f5f7); color: var(--primary-foreground, #0b0c0e); font-size: 13px; font-weight: 600; text-decoration: none; transition: opacity 150ms ease; } .ds-nav-cta:hover { opacity: 0.9; }"
+    },
+    {
+      "name": "Segmented View Toggle",
+      "kind": "chip",
+      "refersTo": "segmented-toggle",
+      "description": "Compact two-option toggle in EvidenceSpectrogramExplorer switching between Drag compare and Side by side views.",
+      "html": "<div role=\"group\" aria-label=\"Spectrogram view mode\" class=\"ds-seg\"><button type=\"button\" aria-pressed=\"true\" class=\"ds-seg-btn ds-seg-active\">Drag compare</button><button type=\"button\" aria-pressed=\"false\" class=\"ds-seg-btn\">Side by side</button></div>",
+      "css": ".ds-seg { display: inline-flex; padding: 2px; border-radius: var(--radius-lg, 12px); border: 1px solid var(--border, rgba(255,255,255,0.09)); background: color-mix(in srgb, var(--secondary, #181b20) 70%, transparent); font-family: var(--font-sans, system-ui, sans-serif); } .ds-seg-btn { border: none; border-radius: var(--radius-md, 10px); padding: 6px 12px; font-size: 12px; font-weight: 500; background: transparent; color: var(--muted-foreground, #9a9ea8); cursor: pointer; transition: color 150ms ease, background-color 150ms ease; } .ds-seg-btn:hover { color: var(--foreground, #f5f5f7); } .ds-seg-active { background: var(--primary, #f5f5f7); color: var(--primary-foreground, #0b0c0e); } .ds-seg-active:hover { color: var(--primary-foreground, #0b0c0e); } .ds-seg-btn:focus-visible { outline: 2px solid var(--ring, #e5951a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Hairline Choice Card",
+      "kind": "card",
+      "refersTo": "surface-card",
+      "description": "Flat matte-graphite container with 1px hairline border, Almarai heading, and inset tabular-numeral allowance rows.",
+      "html": "<section class=\"ds-card\"><h3 class=\"ds-card-title\">New here and want to try before making a decision?</h3><p class=\"ds-card-body\">Upload an MP3 straight from your phone or desktop and download the reconstructed FLAC as soon as it finishes.</p><dl class=\"ds-card-list\"><div class=\"ds-card-row\"><dt>Continue as guest</dt><dd>10 min / 24h · up to 5 tracks</dd></div><div class=\"ds-card-row\"><dt>Signed in</dt><dd>100 min / 24h · up to 7 tracks</dd></div></dl></section>",
+      "css": ".ds-card { max-width: 420px; padding: 24px; border-radius: var(--radius-2xl, 21px); border: 1px solid var(--border, rgba(255,255,255,0.09)); background: var(--card, #121418); color: var(--card-foreground, #f5f5f7); font-family: var(--font-sans, system-ui, sans-serif); } .ds-card-title { margin: 0 0 12px; font-family: var(--font-heading, \"Almarai\", system-ui, sans-serif); font-size: 22px; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; } .ds-card-body { margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: var(--muted-foreground, #9a9ea8); } .ds-card-list { margin: 0; border-radius: var(--radius-xl, 16px); border: 1px solid var(--border, rgba(255,255,255,0.09)); background: color-mix(in srgb, var(--background, #0b0c0e) 60%, transparent); overflow: hidden; } .ds-card-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; font-size: 13px; } .ds-card-row + .ds-card-row { border-top: 1px solid var(--border, rgba(255,255,255,0.09)); } .ds-card-row dt { color: var(--muted-foreground, #9a9ea8); } .ds-card-row dd { margin: 0; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--foreground, #f5f5f7); }"
+    },
+    {
+      "name": "Spectrogram Compare Slider (@xevrion)",
+      "kind": "custom",
+      "refersTo": "compare-slider-handle",
+      "description": "Interactive matched-axis spectrogram comparison from @xevrion (@workspace/ui/components/compare-slider) with a 40px raised circular drag handle over a #070709 well.",
+      "html": "<div class=\"ds-compare-wrap\"><div class=\"ds-compare-meta\"><span>256 kbps MP3 (cutoff below 20 kHz)</span><span class=\"ds-compare-right\">Reconstructed FLAC (up to 22 kHz)</span></div><div class=\"ds-compare-frame\"><div class=\"ds-compare-before\"></div><div class=\"ds-compare-after\"></div><div class=\"ds-compare-divider\"><button type=\"button\" role=\"slider\" aria-label=\"Compare spectrogram\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"50\" class=\"ds-compare-handle\"><svg viewBox=\"0 0 16 16\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 5 3 8l3 3M10 5l3 3-3 3\"/></svg></button></div></div></div>",
+      "css": ".ds-compare-wrap { display: flex; flex-direction: column; gap: 10px; max-width: 520px; } .ds-compare-meta { display: flex; justify-content: space-between; gap: 8px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted-foreground, #9a9ea8); } .ds-compare-right { color: var(--foreground, #f5f5f7); } .ds-compare-frame { position: relative; aspect-ratio: 640 / 346; width: 100%; overflow: hidden; border-radius: var(--radius-xl, 16px); border: 1px solid var(--border, rgba(255,255,255,0.09)); background: #070709; cursor: ew-resize; } .ds-compare-before { position: absolute; inset: 0; background: linear-gradient(to top, #20124d 0%, #5b2266 36%, #e5951a 56%, #070709 72%); } .ds-compare-after { position: absolute; inset: 0; clip-path: inset(0 0 0 50%); background: linear-gradient(to top, #20124d 0%, #6b2478 44%, #e5951a 78%, #28143d 96%); } .ds-compare-divider { position: absolute; inset: 0; left: 50%; width: 1px; background: var(--foreground, #f5f5f7); } .ds-compare-handle { position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%); width: 40px; height: 40px; border: none; border-radius: 9999px; display: flex; align-items: center; justify-content: center; background: var(--background, #0b0c0e); color: var(--foreground, #f5f5f7); box-shadow: var(--shadow-raised, 0 0 0 1px rgba(255,255,255,0.1), 0 8px 24px -6px rgba(0,0,0,0.65)); cursor: ew-resize; transition: transform 150ms ease-out; } .ds-compare-handle:active { transform: translate(-50%, -50%) scale(0.96); } .ds-compare-handle:focus-visible { outline: 2px solid var(--foreground, #f5f5f7); outline-offset: 2px; }"
+    },
+    {
+      "name": "CLI Code Block & Step Copy (@xevrion)",
+      "kind": "custom",
+      "refersTo": "code-block",
+      "description": "Multi-file shell CodeBlock and copyable CLI step row from @xevrion (@workspace/ui/components/code-block & copy-button) used in Choice 1.",
+      "html": "<div class=\"ds-code\"><div class=\"ds-code-head\"><div class=\"ds-code-tabs\" role=\"tablist\"><button type=\"button\" role=\"tab\" aria-selected=\"true\" class=\"ds-code-tab ds-code-tab-active\">quickstart.sh</button><button type=\"button\" role=\"tab\" aria-selected=\"false\" class=\"ds-code-tab\">verify.sh</button></div><button type=\"button\" class=\"ds-code-copy\" aria-label=\"Copy code\"><svg viewBox=\"0 0 16 16\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5.25\" y=\"5.25\" width=\"8\" height=\"8\" rx=\"1.75\"/><path d=\"M10.75 5.25V4.5a1.75 1.75 0 0 0-1.75-1.75H4.5A1.75 1.75 0 0 0 2.75 4.5V9a1.75 1.75 0 0 0 1.75 1.75h.75\"/></svg><span>Copy</span></button></div><pre class=\"ds-code-body\"><code><span class=\"ds-code-line\"><span class=\"ds-code-num\">1</span><span><span class=\"ds-tok-kw\">pip install</span> audioreconstructor</span></span><span class=\"ds-code-line\"><span class=\"ds-code-num\">2</span><span><span class=\"ds-tok-kw\">audioreconstructor setup</span></span></span><span class=\"ds-code-line\"><span class=\"ds-code-num\">3</span><span><span class=\"ds-tok-kw\">audioreconstructor enhance</span> <span class=\"ds-tok-str\">--input</span> song.mp3 <span class=\"ds-tok-str\">--output</span> song.flac</span></span></code></pre></div>",
+      "css": ".ds-code { max-width: 560px; overflow: hidden; border-radius: var(--radius-xl, 16px); border: 1px solid var(--border, rgba(255,255,255,0.09)); background: color-mix(in srgb, var(--background, #0b0c0e) 80%, transparent); color: var(--foreground, #f5f5f7); } .ds-code-head { display: flex; align-items: stretch; justify-content: space-between; height: 44px; padding: 0 8px; border-bottom: 1px solid var(--border, rgba(255,255,255,0.09)); } .ds-code-tabs { display: flex; } .ds-code-tab { position: relative; border: none; background: transparent; padding: 0 12px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; color: var(--muted-foreground, #9a9ea8); cursor: pointer; transition: color 150ms ease; } .ds-code-tab:hover, .ds-code-tab-active { color: var(--foreground, #f5f5f7); } .ds-code-tab-active::after { content: \"\"; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 999px; background: var(--foreground, #f5f5f7); } .ds-code-copy { align-self: center; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: none; border-radius: var(--radius-lg, 12px); background: transparent; color: var(--muted-foreground, #9a9ea8); font-family: var(--font-sans, system-ui, sans-serif); font-size: 13px; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, transform 150ms ease; } .ds-code-copy:hover { background: var(--background, #0b0c0e); color: var(--foreground, #f5f5f7); } .ds-code-copy:active { transform: scale(0.96); } .ds-code-tab:focus-visible, .ds-code-copy:focus-visible { outline: 2px solid var(--ring, #e5951a); outline-offset: -2px; } .ds-code-body { margin: 0; padding: 12px 0; overflow-x: auto; font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 24px; } .ds-code-line { display: flex; padding-right: 20px; } .ds-code-num { width: 44px; flex-shrink: 0; padding-right: 16px; text-align: right; color: color-mix(in srgb, var(--muted-foreground, #9a9ea8) 60%, transparent); font-variant-numeric: tabular-nums; user-select: none; } .ds-tok-kw { color: oklch(0.78 0.11 285); } .ds-tok-str { color: oklch(0.8 0.1 155); }"
+    },
+    {
+      "name": "Theme Toggle",
+      "kind": "button",
+      "refersTo": "theme-toggle",
+      "description": "Footer theme switch toggling between dark matte obsidian and warm light paper, mirrored by the global D hotkey.",
+      "html": "<button type=\"button\" class=\"ds-theme-toggle\" aria-label=\"Switch to light theme\"><svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41\"/></svg><span>Light</span></button>",
+      "css": ".ds-theme-toggle { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: var(--radius-lg, 12px); border: 1px solid var(--border, rgba(255,255,255,0.09)); background: color-mix(in srgb, var(--secondary, #181b20) 60%, transparent); color: var(--muted-foreground, #9a9ea8); font-family: var(--font-sans, system-ui, sans-serif); font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; } .ds-theme-toggle:hover { background: var(--secondary, #181b20); color: var(--foreground, #f5f5f7); } .ds-theme-toggle:focus-visible { outline: 2px solid var(--ring, #e5951a); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Matte-Obsidian Listening Room",
+    "overview": "Audioreconstruction (apps/www) pairs ultra-crisp matte-obsidian hi-fi minimalism with warm, grounded listening-room photography. The interface treats music and acoustic evidence with the restraint of a reference amplifier faceplate: a dark default ground lit only at the hero and footer horizons by a slow amber-indigo WebGL aurora, hairline-ruled graphite panels, high-contrast bone-white actions, and a single warm amber signal reserved for focus, harmonic accents, and reconstructed FLAC cues.\n\nDensity stays calm and scannable so the listener reaches real proof immediately. Above the fold, the promise (\"Carry the MP3. Make the FLAC when you need it.\") sits directly over a live split showcase combining a matched 256 kbps MP3 vs. reconstructed FLAC spectrogram slider with three everyday listening scenes (dance floor, metro with pocket USB-C DAC, and home stereo). The system ships dark by default (defaultTheme=\"dark\" in apps/www/components/theme-provider.tsx) while preserving a full warm-paper light theme toggle (ThemeToggle and the D keyboard shortcut) that maintains WCAG 2.1 AA contrast across every surface and label.\n\nThis visual world explicitly refuses noisy AI-audio waveform gimmicks, decorative studio-rack knobs that imply specialist expertise is required, generic icon-card feature grids, and fabricated badges or testimonials.",
+    "keyCharacteristics": [
+      "Matte-obsidian dark default (#0b0c0e) paired with a warm-paper light counterpart (#f7f6f3), both governed by CSS custom properties in apps/www/app/globals.css.",
+      "Atmospheric WebGL2 SoftAurora (@react-bits/SoftAurora) restricted to masked hero and footer horizons with static radial-gradient fallbacks underneath.",
+      "Shared primitives sourced exclusively from @workspace/ui (@coss, @xevrion, and @react-bits registries configured in apps/www/components.json).",
+      "Honest, matched acoustic evidence (CompareSlider over identical-axis Spek spectrograms and downloadable MP3/FLAC clips) paired with warm photography of real listening setups.",
+      "Tactile, reduced-motion-safe interactions with visible amber focus outlines and tabular-numeral technical labels."
+    ],
+    "rules": [
+      {
+        "name": "The Signal Restraint Rule",
+        "body": "Signal Amber (#e5951a dark / #b4690e light) marks focus, harmonic cues, and reconstructed FLAC outputs only—never fill primary CTA buttons or large card surfaces with amber. Primary buttons stay monochrome Bone Ink on Obsidian Ground (or Light Ink on Light Paper).",
+        "section": "colors"
+      },
+      {
+        "name": "The Dual-Theme Parity Rule",
+        "body": "Every semantic surface, ink, border, focus ring, and shader stop must map through CSS custom properties (:root and .dark) or useTheme() so toggling themes preserves at least 4.5:1 contrast for body text and status labels in both modes.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Telemetry Rule",
+        "body": "Every numeric readout—bitrates, frequencies (0–22 kHz), timestamps (0:00–5:57), file sizes, allowances (10 min / 24h), and numbered scene or CLI steps—uses Geist Mono with tabular-nums so figures align cleanly and never jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Self-Hosted Display Rule",
+        "body": "Almarai is served locally from apps/www/public/fonts/ with font-display: swap rather than an external display stylesheet; never substitute a generic sans weight for .font-display headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The Evidence-First Rhythm Rule",
+        "body": "Place concrete proof (the interactive spectrogram slider and listening strips) inside the opening hero band, and maintain generous 80px–112px (py-20 sm:py-28) vertical breathing room separated by single 1px hairlines between major story sections.",
+        "section": "layout"
+      },
+      {
+        "name": "The Hairline Over Shadow Rule",
+        "body": "Panels, cards, and primary buttons sit flat inside 1px --border hairlines (shadow-none). Reserve --shadow-raised strictly for floating controls that must detach visually from photographic or spectrogram imagery underneath.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do author every new shared UI primitive or styled control in apps/ui/src/ (@workspace/ui) first and import it into apps/www rather than defining duplicate component code locally.",
+      "Do preserve dark matte obsidian (#0b0c0e) as the default theme and verify any new token or control against both .dark and :root light-paper (#f7f6f3) for at least 4.5:1 WCAG 2.1 AA contrast.",
+      "Do keep Signal Amber (#e5951a / #b4690e) scarce—use it for keyboard focus rings, caret/selection, BrandMark upper harmonics, numeric step markers, and subtle FLAC affordances only.",
+      "Do render every spectrogram comparison on identical time, frequency (0–22 kHz), and intensity (0 to −120 dB) axes inside a #070709 well with a text <figcaption> explaining what is visually encoded.",
+      "Do pair every numeric metric, timestamp, file size, and index with Geist Mono and tabular-nums.",
+      "Do honor prefers-reduced-motion: reduce across all transitions, image hover zooms, slider glides, code-block swaps, and WebGL shader pacing."
+    ],
+    "donts": [
+      "Don't add generic AI-audio waveform animations, glowing equalizer bars, studio-mixer knobs, or generic 3-up icon-card grids.",
+      "Don't apply SoftAurora or Aurora Indigo (#3a2166) behind dense body copy, cards, or interactive UI controls; keep the shader strictly to masked hero and footer horizons.",
+      "Don't add ambient drop shadows to cards or primary buttons (shadow-none is intentional; only floating media controls like the CompareSlider handle use --shadow-raised).",
+      "Don't fabricate testimonials, user counts, pricing tiers, or claims of exact lossless master recovery.",
+      "Don't reorder the #try choices—Local CLI (audioreconstructor) always precedes the hosted open app path per PRODUCT.md."
+    ]
+  }
+}
