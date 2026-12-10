@@ -4,8 +4,6 @@ import * as React from "react"
 import {
   ArrowDown,
   ArrowUpRight,
-  Check,
-  Copy,
   Download,
   Star,
   Terminal,
@@ -17,6 +15,7 @@ import { CopyButton } from "@workspace/ui/components/copy-button"
 import { useReducedMotion } from "@workspace/ui/hooks/use-reduced-motion"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { useAnimationPaused } from "@/components/landing-interactive"
 import { StoryFilm } from "@/components/story-film"
 import {
   APP_URL,
@@ -29,13 +28,12 @@ import {
 /*  Shared scroll-progress hook (rAF-throttled, respects reduced motion)       */
 /* -------------------------------------------------------------------------- */
 
-function useElementScrollProgress(ref: React.RefObject<HTMLElement | null>) {
-  const reducedMotion = useReducedMotion()
+function useElementScrollProgress(ref: React.RefObject<HTMLElement | null>, enabled: boolean) {
   const [progress, setProgress] = React.useState(0)
 
   React.useEffect(() => {
     const node = ref.current
-    if (!node || reducedMotion) return
+    if (!node || !enabled) return
 
     let raf = 0
     const update = () => {
@@ -62,9 +60,9 @@ function useElementScrollProgress(ref: React.RefObject<HTMLElement | null>) {
       window.removeEventListener("scroll", onScroll)
       window.removeEventListener("resize", onScroll)
     }
-  }, [ref, reducedMotion])
+  }, [ref, enabled])
 
-  return reducedMotion ? 1 : progress
+  return progress
 }
 
 /* -------------------------------------------------------------------------- */
@@ -102,14 +100,14 @@ export function SingleSpectrogramCard({
             aria-hidden="true"
             className="size-1.5 shrink-0 rounded-full bg-signal"
           />
-          <span>&ldquo;Thriller&rdquo; &middot; Michael Jackson</span>
+          <span>&ldquo;Cradles&rdquo; &middot; Sub Urban</span>
         </div>
 
         {showPresets && (
           <div
             role="group"
             aria-label="Spectrogram view presets"
-            className="inline-flex items-center gap-0.5 rounded-md border border-border bg-secondary/70 p-0.5 font-mono text-xs tabular-nums"
+            className="inline-flex items-center gap-0.5 rounded-[7px] border border-border bg-secondary/70 p-0.5 font-mono text-xs tabular-nums"
           >
             {SPECTROGRAM_PRESETS.map((preset) => {
               const isActive = Math.abs(splitPos - preset.val) < 0.03
@@ -144,10 +142,10 @@ export function SingleSpectrogramCard({
                 aria-hidden="true"
                 className="size-1.5 rounded-full bg-muted-foreground/65"
               />
-              256 kbps MP3 (&lt;20 kHz)
+              320 kbps MP3
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium text-signal">
-              Reconstructed FLAC (22 kHz)
+              Reconstructed FLAC
               <span
                 aria-hidden="true"
                 className="size-1.5 rounded-full bg-signal"
@@ -160,47 +158,42 @@ export function SingleSpectrogramCard({
               value={splitPos}
               onValueChange={setSplitPos}
               handleTop="42%"
-              beforeLabel="256 kbps MP3"
+              beforeLabel="320 kbps MP3"
               afterLabel="Reconstructed FLAC"
               showTags={false}
               describedBy="evidence-spectrogram-caption"
-              label="Compare 256 kbps MP3 spectrogram against reconstructed FLAC spectrogram"
-              className="aspect-[64/43] h-auto w-full rounded-lg border border-border bg-[#070709]"
+              label="Compare 320 kbps MP3 spectrogram against reconstructed FLAC spectrogram"
+              className="aspect-[1562/988] h-auto w-full rounded-lg border border-border bg-[#070709] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
               before={
                 <img
-                  src="/evidence/spectrograms/Thriller_256_plot.png"
-                  width={640}
-                  height={430}
-                  alt="256 kbps MP3 spectrogram of Thriller showing energy dropping off below 20 kHz"
+                  src="/evidence/spectrograms/cradles_input.png"
+                  width={1562}
+                  height={988}
+                  alt="Spectrogram of the 320 kbps MP3 input of Cradles by Sub Urban"
                   className="h-full w-full object-cover"
                   draggable={false}
                 />
               }
               after={
                 <img
-                  src="/evidence/spectrograms/Thriller_256_reconstructed_plot.png"
-                  width={640}
-                  height={430}
-                  alt="Reconstructed 44.1 kHz 16-bit FLAC spectrogram of Thriller showing estimated energy extending up to 22 kHz"
+                  src="/evidence/spectrograms/cradles_reconstructed.png"
+                  width={1562}
+                  height={988}
+                  alt="Spectrogram of the reconstructed FLAC for the same passage of Cradles by Sub Urban"
                   className="h-full w-full object-cover"
                   draggable={false}
                 />
               }
             />
 
-            {/* Subtle non-obstructive 18-22 kHz upper-band callout calibrated to the 640x430 plot */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-[10%] top-[2.3%] hidden h-[16%] items-start justify-end border-y border-dashed border-amber-400/35 sm:flex"
-            >
-              <span className="mt-1 mr-2 rounded bg-black/75 px-1.5 py-0.5 font-mono text-xs text-amber-300/95 backdrop-blur-xs">
-                18&ndash;22 kHz cutoff band
-              </span>
-            </div>
           </div>
         </div>
 
         {/* Semantic Caption + Clear In-Page Sample Anchor */}
+        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs">
+          <a href="/evidence/spectrograms/cradles_input.png" target="_blank" rel="noreferrer" className="underline underline-offset-4">Open full-size MP3 plot</a>
+          <a href="/evidence/spectrograms/cradles_reconstructed.png" target="_blank" rel="noreferrer" className="underline underline-offset-4">Open full-size FLAC plot</a>
+        </div>
         <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-border pt-4">
           <figcaption
             id="evidence-spectrogram-caption"
@@ -209,16 +202,16 @@ export function SingleSpectrogramCard({
             <strong className="font-medium text-foreground">
               What the plot shows:
             </strong>{" "}
-            The 256 kbps MP3 drops sharply below 20 kHz, while the reconstructed
-            FLAC estimates harmonic detail up to 22 kHz on identical axes. A
-            spectrogram shows added frequency energy, not exact master recovery.
-            Let your ears decide.
+            The MP3 has little visible energy above 20 kHz; the reconstructed
+            FLAC shows additional energy in that range. Both plots use the same
+            time, frequency and intensity scales. A spectrogram does not show
+            exact master recovery. Let your ears decide.
           </figcaption>
           <a
             href="#evidence-samples"
             className="inline-flex shrink-0 items-center gap-1.5 rounded-sm font-mono text-xs font-medium text-foreground underline decoration-signal/60 underline-offset-4 transition-colors hover:text-signal hover:decoration-signal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <span>Sample MP3 &amp; FLAC pairs below</span>
+            <span>Sample MP3 &amp; FLAC pair below</span>
             <ArrowDown className="size-3.5 text-signal" aria-hidden="true" />
           </a>
         </div>
@@ -262,21 +255,10 @@ export function CleanInstallTerminal({
 }) {
   const [activeTab, setActiveTab] =
     React.useState<(typeof INSTALL_TABS)[number]["id"]>("pip")
-  const [copiedKey, setCopiedKey] = React.useState<string | null>(null)
 
   const current =
     INSTALL_TABS.find((t) => t.id === activeTab) ?? INSTALL_TABS[0]
   const fullScript = `${current.install}\n${current.setup}\n${current.enhance}`
-
-  const copyLine = async (key: string, value: string) => {
-    try {
-      await navigator.clipboard.writeText(value)
-      setCopiedKey(key)
-      window.setTimeout(() => setCopiedKey(null), 1600)
-    } catch {
-      // clipboard unavailable
-    }
-  }
 
   if (layout === "deck") {
     return (
@@ -297,6 +279,7 @@ export function CleanInstallTerminal({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
+                  aria-pressed={activeTab === tab.id}
                   className={cn(
                     "rounded-[4px] px-2.5 py-1 transition-colors",
                     activeTab === tab.id
@@ -338,24 +321,13 @@ export function CleanInstallTerminal({
           ].map((step) => (
             <div
               key={step.num}
-              className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-card/70 p-3.5"
+              className="flex min-w-0 flex-col justify-between gap-2.5 rounded-lg border border-border bg-card/70 p-3.5"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono text-xs text-signal tabular-nums">
                   {step.num} &middot; {step.title}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => copyLine(step.num, step.cmd)}
-                  aria-label={`Copy ${step.cmd}`}
-                  className="inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                >
-                  {copiedKey === step.num ? (
-                    <Check className="size-3 text-signal" />
-                  ) : (
-                    <Copy className="size-3" />
-                  )}
-                </button>
+                <CopyButton value={step.cmd} label={`Copy ${step.cmd}`} />
               </div>
               <code className="overflow-x-auto font-mono text-xs whitespace-nowrap text-foreground">
                 $ {step.cmd}
@@ -366,6 +338,7 @@ export function CleanInstallTerminal({
             </div>
           ))}
         </div>
+        <p className="text-xs text-muted-foreground">If copying fails, select the command and copy it manually.</p>
       </div>
     )
   }
@@ -408,6 +381,7 @@ export function CleanInstallTerminal({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
+              aria-pressed={activeTab === tab.id}
               className={cn(
                 "rounded-md px-2.5 py-1 transition-colors",
                 activeTab === tab.id
@@ -435,18 +409,7 @@ export function CleanInstallTerminal({
               <span className="mr-2 text-muted-foreground select-none">$</span>
               <span className="text-foreground">{cmd}</span>
             </div>
-            <button
-              type="button"
-              onClick={() => copyLine(`${activeTab}-${idx}`, cmd)}
-              aria-label={`Copy ${cmd}`}
-              className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              {copiedKey === `${activeTab}-${idx}` ? (
-                <Check className="size-3.5 text-signal" />
-              ) : (
-                <Copy className="size-3.5" />
-              )}
-            </button>
+            <CopyButton value={cmd} label={`Copy ${cmd}`} className="shrink-0" />
           </div>
         ))}
       </div>
@@ -460,14 +423,16 @@ export function CleanInstallTerminal({
 
 export function PatchbayStory() {
   const bayRef = React.useRef<HTMLDivElement>(null)
-  const progress = useElementScrollProgress(bayRef)
+  const paused = useAnimationPaused()
+  const reducedMotion = useReducedMotion()
+  const progress = useElementScrollProgress(bayRef, paused && !reducedMotion)
 
   return (
     <div className="relative">
       {/* Poster Headline + Polished Wire Flow (untouched) */}
       <div
         ref={bayRef}
-        className="relative overflow-hidden border-b border-border px-5 pt-[4.5rem] pb-[3.25rem] sm:px-8"
+        className="relative overflow-hidden px-5 pt-[4.5rem] pb-[3.25rem] sm:px-8"
       >
         <h2 className="max-w-[16ch] font-display text-[clamp(2.15rem,4.4vw,3.55rem)] leading-[1.04] font-bold tracking-[-0.03em] text-balance text-foreground">
           The music stays the same. Only where you listen changes.
@@ -479,91 +444,92 @@ export function PatchbayStory() {
           on your commute and the home system waiting at night.
         </p>
 
-        {/* Braided stereo L/R acoustic wire with compositor-driven silk wipe */}
-        <div aria-hidden="true" className="mt-10 h-8 w-full">
-          <svg
-            viewBox="0 0 1100 32"
-            preserveAspectRatio="none"
-            className="h-full w-full overflow-visible"
-          >
-            <defs>
-              <linearGradient
-                id="stereo-wire-primary"
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="0%"
-              >
-                <stop offset="0%" stopColor="var(--signal)" stopOpacity="0.45" />
-                <stop offset="50%" stopColor="var(--signal)" stopOpacity="1" />
-                <stop
-                  offset="100%"
-                  stopColor="var(--signal)"
-                  stopOpacity="0.88"
-                />
-              </linearGradient>
-              <linearGradient
-                id="stereo-wire-secondary"
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="0%"
-              >
-                <stop
-                  offset="0%"
-                  stopColor="var(--foreground)"
-                  stopOpacity="0.18"
-                />
-                <stop
-                  offset="60%"
-                  stopColor="var(--signal)"
-                  stopOpacity="0.65"
-                />
-                <stop
-                  offset="100%"
-                  stopColor="var(--signal)"
-                  stopOpacity="0.35"
-                />
-              </linearGradient>
-            </defs>
-            {/* Resting braided tracks */}
-            <path
-              d="M 0 16 C 180 3, 370 29, 550 16 C 730 3, 920 29, 1100 16"
-              fill="none"
-              stroke="var(--border)"
-              strokeWidth="1.5"
-            />
-            <path
-              d="M 0 16 C 180 29, 370 3, 550 16 C 730 29, 920 3, 1100 16"
-              fill="none"
-              stroke="var(--border)"
-              strokeWidth="1.25"
-              strokeOpacity="0.7"
-            />
-            {/* Hardware-composited clip-path group */}
-            <g
-              className="patchbay-wire-wipe"
-              style={{
-                clipPath: `inset(-12px ${Math.max(0, (1 - progress * 1.15) * 100)}% -12px 0)`,
-              }}
+        {(paused || reducedMotion) && (
+          <div aria-hidden="true" className="mt-10 h-8 w-full">
+            <svg
+              viewBox="0 0 1100 32"
+              preserveAspectRatio="none"
+              className="h-full w-full overflow-visible"
             >
-              <path
-                d="M 0 16 C 180 29, 370 3, 550 16 C 730 29, 920 3, 1100 16"
-                fill="none"
-                stroke="url(#stereo-wire-secondary)"
-                strokeLinecap="round"
-                className="patchbay-wire-secondary"
-              />
+              <defs>
+                <linearGradient
+                  id="stereo-wire-primary"
+                  x1="0%"
+                  y1="0%"
+                  x2="100%"
+                  y2="0%"
+                >
+                  <stop offset="0%" stopColor="var(--signal)" stopOpacity="0.45" />
+                  <stop offset="50%" stopColor="var(--signal)" stopOpacity="1" />
+                  <stop
+                    offset="100%"
+                    stopColor="var(--signal)"
+                    stopOpacity="0.88"
+                  />
+                </linearGradient>
+                <linearGradient
+                  id="stereo-wire-secondary"
+                  x1="0%"
+                  y1="0%"
+                  x2="100%"
+                  y2="0%"
+                >
+                  <stop
+                    offset="0%"
+                    stopColor="var(--foreground)"
+                    stopOpacity="0.18"
+                  />
+                  <stop
+                    offset="60%"
+                    stopColor="var(--signal)"
+                    stopOpacity="0.65"
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor="var(--signal)"
+                    stopOpacity="0.35"
+                  />
+                </linearGradient>
+              </defs>
+              {/* Resting braided tracks */}
               <path
                 d="M 0 16 C 180 3, 370 29, 550 16 C 730 3, 920 29, 1100 16"
                 fill="none"
-                stroke="url(#stereo-wire-primary)"
-                strokeLinecap="round"
-                className="patchbay-wire-primary"
+                stroke="var(--border)"
+                strokeWidth="1.5"
               />
-            </g>
-          </svg>
-        </div>
+              <path
+                d="M 0 16 C 180 29, 370 3, 550 16 C 730 29, 920 3, 1100 16"
+                fill="none"
+                stroke="var(--border)"
+                strokeWidth="1.25"
+                strokeOpacity="0.7"
+              />
+              {/* Hardware-composited clip-path group */}
+              <g
+                className="patchbay-wire-wipe"
+                style={{
+                  clipPath: reducedMotion ? undefined : `inset(-12px ${Math.max(0, (1 - progress * 1.15) * 100)}% -12px 0)`,
+                }}
+              >
+                <path
+                  d="M 0 16 C 180 29, 370 3, 550 16 C 730 29, 920 3, 1100 16"
+                  fill="none"
+                  stroke="url(#stereo-wire-secondary)"
+                  strokeLinecap="round"
+                  className="patchbay-wire-secondary"
+                />
+                <path
+                  d="M 0 16 C 180 3, 370 29, 550 16 C 730 3, 920 29, 1100 16"
+                  fill="none"
+                  stroke="url(#stereo-wire-primary)"
+                  strokeLinecap="round"
+                  className="patchbay-wire-primary"
+                />
+              </g>
+            </svg>
+          </div>
+        )}
       </div>
 
       {/* Continuous Scroll-Driven Hand-Drawn Illustrated Film */}
@@ -578,8 +544,8 @@ export function PatchbayStory() {
 
 export function SamplePairsMatrix({ compact = false }: { compact?: boolean }) {
   return (
-    <div id="evidence-samples" className="scroll-mt-20 border-t border-border">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border bg-background/45 px-5 py-3.5 sm:px-8">
+    <div id="evidence-samples" className="scroll-mt-20">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 bg-background/45 px-5 py-3.5 sm:px-8">
         <h3 className="font-display text-base font-bold tracking-[-0.015em] text-foreground sm:text-lg">
           Download a matched pair for your own player
         </h3>
@@ -591,7 +557,7 @@ export function SamplePairsMatrix({ compact = false }: { compact?: boolean }) {
       <div
         className={cn(
           "divide-y divide-border",
-          compact &&
+          compact && SAMPLE_CLIPS.length > 1 &&
             "grid divide-y lg:grid-cols-3 lg:divide-x lg:divide-y-0",
         )}
       >
@@ -673,7 +639,7 @@ export function HostedAppLedgerCard({
           </p>
         </div>
 
-        <dl className="divide-y divide-border border-y border-border text-sm">
+        <dl className="divide-y divide-border text-sm">
           <div className="flex items-center justify-between gap-4 py-2.5">
             <dt className="text-muted-foreground">Continue as guest</dt>
             <dd className="font-mono text-xs text-foreground tabular-nums">

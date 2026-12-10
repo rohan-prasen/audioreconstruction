@@ -4,6 +4,8 @@ import { ArrowRight } from "lucide-react"
 import { Button as CossButton } from "@workspace/ui/components/coss-button"
 
 import {
+  AnimationProvider,
+  AnimationToggle,
   HeroAtmosphere,
   InteractiveAuroraFooter,
   SiteHeader,
@@ -17,29 +19,9 @@ import {
   SingleSpectrogramCard,
 } from "@/components/story-variants"
 
-function GridCrosshair({ position }: { position: "tl" | "tr" | "bl" | "br" }) {
-  const posClass = {
-    tl: "-top-[5px] -left-[5px]",
-    tr: "-top-[5px] -right-[5px]",
-    bl: "-bottom-[5px] -left-[5px]",
-    br: "-bottom-[5px] -right-[5px]",
-  }[position]
-
-  return (
-    <span
-      aria-hidden="true"
-      className={`pointer-events-none absolute z-20 hidden size-[9px] text-foreground/30 sm:block ${posClass}`}
-    >
-      <svg viewBox="0 0 9 9" className="size-full" fill="none">
-        <path d="M4.5 0V9M0 4.5H9" stroke="currentColor" strokeWidth="1" />
-      </svg>
-    </span>
-  )
-}
-
 export default function LandingPage() {
   return (
-    <div id="top" className="relative min-h-svh bg-background text-foreground">
+    <AnimationProvider><div id="top" className="relative min-h-svh bg-background text-foreground">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3.5 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
@@ -57,7 +39,7 @@ export default function LandingPage() {
           <div className="relative overflow-hidden">
             <HeroAtmosphere />
 
-            <div className="relative z-10 mx-auto flex min-h-[580px] max-w-[1160px] flex-col justify-end border-x border-border px-5 pt-44 pb-10 sm:min-h-[92svh] sm:px-8 sm:pt-52 sm:pb-14 lg:min-h-[100svh] lg:pt-56 lg:pb-16">
+            <div className="relative z-10 mx-auto flex min-h-[580px] max-w-[1160px] flex-col justify-end px-5 pt-44 pb-10 sm:min-h-[92svh] sm:px-8 sm:pt-52 sm:pb-14 lg:min-h-[100svh] lg:pt-56 lg:pb-16">
               <div className="grid gap-7 lg:grid-cols-12 lg:items-end lg:gap-8">
                 <div className="lg:col-span-8">
                   <h1
@@ -117,6 +99,7 @@ export default function LandingPage() {
                       <span>Or install audioreconstructor CLI</span>
                       <ArrowRight className="size-3.5" aria-hidden="true" />
                     </a>
+                    <AnimationToggle />
                   </div>
                 </div>
 
@@ -159,7 +142,7 @@ export default function LandingPage() {
           {/* Compact mobile jump strip anchored cleanly between upper hero and proof stage */}
           <nav
             aria-label="Section navigation"
-            className="mx-auto flex max-w-[1160px] items-center justify-between border-x border-t border-border bg-card/60 px-5 py-2 text-xs font-medium text-muted-foreground md:hidden"
+            className="mx-auto flex max-w-[1160px] items-center justify-between bg-card/60 px-5 py-2 text-xs font-medium text-muted-foreground md:hidden"
           >
             <a
               href="#story"
@@ -189,32 +172,24 @@ export default function LandingPage() {
         </section>
 
         {/* Main Continuous Architectural Column for Lower Sections */}
-        <div className="mx-auto max-w-[1160px] border-x border-border">
+        <div className="mx-auto max-w-[1160px]">
           {/* STORY (Variant 3 — Continuous Patchbay) */}
-          <section
-            id="story"
-            className="relative scroll-mt-20 border-t border-border"
-          >
-            <GridCrosshair position="tl" />
-            <GridCrosshair position="tr" />
+          <section id="story" className="relative scroll-mt-20">
             <PatchbayStory />
           </section>
 
           {/* SPECTROGRAM (Variant 2 — Calibration Single Card + Quick-Snap Presets) */}
           <section
             id="evidence"
-            className="relative scroll-mt-20 border-t border-border bg-card/45"
+            className="relative scroll-mt-20 bg-card/45"
           >
-            <GridCrosshair position="tl" />
-            <GridCrosshair position="tr" />
-            <div className="flex flex-col gap-3 border-b border-border px-5 py-12 sm:px-8 sm:py-14 lg:flex-row lg:items-end lg:justify-between">
+            <div className="flex flex-col gap-3 px-5 py-12 sm:px-8 sm:py-14 lg:flex-row lg:items-end lg:justify-between">
               <h2 className="font-display text-3xl leading-[1.06] font-bold tracking-[-0.025em] text-balance text-foreground sm:text-4xl">
                 Inspect the spectrum.
               </h2>
               <p className="max-w-[46ch] text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-                Drag across the upper band of Thriller (18 to 22 kHz) to see
-                where the 256 kbps MP3 cuts off and where the reconstructed FLAC
-                estimates high-frequency detail.
+                Compare the same passage of Cradles by Sub Urban in the input MP3
+                and reconstructed FLAC. Drag the divider to inspect both plots.
               </p>
             </div>
 
@@ -226,19 +201,14 @@ export default function LandingPage() {
           </section>
 
           {/* INSTALL (Variant 2 — Full-Width Command Deck + Compact Hosted App Dock) */}
-          <section
-            id="try"
-            className="relative scroll-mt-20 border-t border-border"
-          >
-            <GridCrosshair position="tl" />
-            <GridCrosshair position="tr" />
+          <section id="try" className="relative scroll-mt-20">
             <div
               id="try-cli"
-              className="scroll-mt-20 space-y-6 border-b border-border px-5 py-12 sm:px-8 sm:py-14"
+              className="scroll-mt-20 space-y-6 px-5 py-12 sm:px-8 sm:py-14"
             >
               <div className="flex flex-wrap items-end justify-between gap-4">
-                <div className="space-y-2">
-                  <h2 className="font-display text-3xl leading-[1.06] font-bold tracking-[-0.025em] text-foreground sm:text-4xl">
+                <div className="min-w-0 space-y-2">
+                  <h2 className="font-display text-3xl leading-[1.06] font-bold tracking-[-0.025em] wrap-anywhere text-foreground sm:text-4xl">
                     Install audioreconstructor
                   </h2>
                   <p className="max-w-[56ch] text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
@@ -260,6 +230,6 @@ export default function LandingPage() {
 
       {/* MONUMENTAL INTERACTIVE AURORA + EXTRACTED LOGO EMBLEM FOOTER */}
       <InteractiveAuroraFooter />
-    </div>
+    </div></AnimationProvider>
   )
 }

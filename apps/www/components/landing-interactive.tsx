@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArrowDown, ArrowUpRight, Moon, Star, Sun } from "lucide-react"
+import { ArrowDown, ArrowUpRight, Moon, Pause, Play, Star, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import Aurora from "@workspace/ui/components/Aurora"
@@ -11,6 +11,7 @@ import { GitHubIcon, PyPIIcon } from "@workspace/ui/components/brand-icons"
 import { CodeBlock, type CodeFile } from "@workspace/ui/components/code-block"
 import { CompareSlider } from "@workspace/ui/components/compare-slider"
 import { CopyButton } from "@workspace/ui/components/copy-button"
+import { useReducedMotion } from "@workspace/ui/hooks/use-reduced-motion"
 import { Button as CossButton } from "@workspace/ui/components/coss-button"
 import { DocsConstructionButton } from "@workspace/ui/components/docs-construction-button"
 import { triggerThemeReveal } from "@workspace/ui/lib/theme-transition"
@@ -27,6 +28,35 @@ import {
 } from "@/lib/site"
 
 const emptySubscribe = () => () => {}
+
+const AnimationContext = React.createContext({ paused: false, toggle: () => {} })
+
+export function AnimationProvider({ children }: { children: React.ReactNode }) {
+  const [paused, setPaused] = React.useState(false)
+  return (
+    <AnimationContext.Provider value={{ paused, toggle: () => setPaused((value) => !value) }}>
+      {children}
+    </AnimationContext.Provider>
+  )
+}
+
+export function useAnimationPaused() {
+  return React.useContext(AnimationContext).paused
+}
+
+export function AnimationToggle() {
+  const { paused, toggle } = React.useContext(AnimationContext)
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      className="inline-flex min-h-10 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:text-foreground"
+    >
+      {paused ? <Play className="size-4" aria-hidden="true" /> : <Pause className="size-4" aria-hidden="true" />}
+      {paused ? "Resume animations" : "Pause animations"}
+    </button>
+  )
+}
 
 function useIsMounted() {
   return React.useSyncExternalStore(
@@ -170,6 +200,8 @@ export function SiteHeader() {
  * both dark obsidian and warm light paper modes.
  */
 export function HeroAtmosphere() {
+  const paused = useAnimationPaused()
+  const reducedMotion = useReducedMotion()
   const { resolvedTheme } = useTheme()
   const mounted = useIsMounted()
   const isLight = mounted && resolvedTheme === "light"
@@ -182,17 +214,19 @@ export function HeroAtmosphere() {
         className="pointer-events-auto absolute inset-0"
       >
         <GradientASCII
+          key={String(reducedMotion)}
+          paused={paused}
           colors={
             isLight
-              ? ["#7c2d12", "#c2410c", "#d97706", "#f59e0b"]
-              : ["#a84b06", "#f5a623", "#fff0cf", "#e5951a"]
+              ? ["#a34424", "#b43c43", "#853858", "#6d28a6"]
+              : ["#c57430", "#d94e1f", "#a14469", "#7946c4"]
           }
           shape="horizon"
           characters=" =+xX0S8#@"
           cellSize={18}
           density={0.84}
           glyphOpacity={isLight ? 0.92 : 0.9}
-          glow={isLight ? 0.16 : 0.3}
+          glow={isLight ? 0.16 : 0.23}
           depthOfField={0}
           flicker={0.2}
           softness={0.5}
@@ -650,6 +684,7 @@ function FooterTypewriterTagline({ active }: { active: boolean }) {
  * entry, a synced typewriter credit line, and animated text+icon links.
  */
 export function InteractiveAuroraFooter() {
+  const paused = useAnimationPaused()
   const { resolvedTheme } = useTheme()
   const mounted = useIsMounted()
   const isLight = mounted && resolvedTheme === "light"
@@ -713,7 +748,7 @@ export function InteractiveAuroraFooter() {
   return (
     <footer
       ref={footerRef}
-      className="relative flex min-h-[68svh] flex-col overflow-hidden border-t border-border bg-background sm:min-h-[72svh] lg:min-h-[75svh]"
+      className="relative flex min-h-[68svh] flex-col overflow-hidden bg-background sm:min-h-[72svh] lg:min-h-[75svh]"
     >
       {/* Full-bleed Interactive React Bits Aurora background (unfurls on viewport entry, matched height in dark & light modes) */}
       <div
@@ -727,6 +762,7 @@ export function InteractiveAuroraFooter() {
         }}
       >
         <Aurora
+          paused={paused}
           colorStops={
             isLight
               ? ["#f59e0b", "#e11d48", "#6d28d9"]
@@ -783,6 +819,7 @@ export function InteractiveAuroraFooter() {
               }}
             >
               <ElectricLogo
+                paused={paused}
                 src="/assets/brand/logo-emblem-mask.png"
                 interactive={false}
                 scale={0.78}
