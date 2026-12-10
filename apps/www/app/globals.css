@@ -446,8 +446,10 @@ html.theme-reveal::view-transition-new(root) {
     border-radius: 999px;
   }
 
-  ::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
+  @media (hover: hover) {
+    ::-webkit-scrollbar-thumb:hover {
+      background: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
+    }
   }
 }
 
