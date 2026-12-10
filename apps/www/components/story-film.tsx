@@ -52,7 +52,7 @@ function OnTheGoPayoff({ progress }: { progress: MotionValue<number> }) {
     <div className="inline-flex flex-col items-center">
       <span className="sr-only">On the go</span>
       <div
-        className="flex items-baseline font-display text-3xl font-bold tracking-[-0.03em] sm:text-5xl"
+        className="font-display flex items-baseline text-3xl font-bold tracking-[-0.03em] sm:text-5xl"
         aria-hidden="true"
       >
         {ON_THE_GO_CHARS.map((char, idx) => (
@@ -94,7 +94,7 @@ function PayoffLetter({
   total: number
   progress: MotionValue<number>
 }) {
-  const step = 0.20 / total
+  const step = 0.2 / total
   const start = 4.55 + index * step
   const end = start + 0.16
   const opacity = useTransform(progress, [start, end], [0, 1])
@@ -179,11 +179,7 @@ function BraidedScrollSlider({
             >
               <stop offset="0%" stopColor="var(--signal)" stopOpacity="0.45" />
               <stop offset="50%" stopColor="var(--signal)" stopOpacity="1" />
-              <stop
-                offset="100%"
-                stopColor="var(--signal)"
-                stopOpacity="0.9"
-              />
+              <stop offset="100%" stopColor="var(--signal)" stopOpacity="0.9" />
             </linearGradient>
             <linearGradient
               id="film-wire-secondary"
@@ -197,16 +193,8 @@ function BraidedScrollSlider({
                 stopColor="var(--foreground)"
                 stopOpacity="0.2"
               />
-              <stop
-                offset="60%"
-                stopColor="var(--signal)"
-                stopOpacity="0.65"
-              />
-              <stop
-                offset="100%"
-                stopColor="var(--signal)"
-                stopOpacity="0.4"
-              />
+              <stop offset="60%" stopColor="var(--signal)" stopOpacity="0.65" />
+              <stop offset="100%" stopColor="var(--signal)" stopOpacity="0.4" />
             </linearGradient>
           </defs>
           {/* Resting braided stereo tracks */}
@@ -253,7 +241,7 @@ function BraidedScrollSlider({
  */
 function ReducedMotionStory() {
   return (
-    <div className="[--background:#050507] [--border:rgba(255,255,255,0.16)] [--card:#0d0e12] [--foreground:#fafafa] [--muted-foreground:rgba(255,255,255,0.82)] [--signal:#fbbf24] [--story-surface:#0b0c10] divide-y divide-border bg-[#050507] text-[#fafafa]">
+    <div className="divide-y divide-border bg-[#050507] text-[#fafafa] [--background:#050507] [--border:rgba(255,255,255,0.16)] [--card:#0d0e12] [--foreground:#fafafa] [--muted-foreground:rgba(255,255,255,0.82)] [--signal:#fbbf24] [--story-surface:#0b0c10]">
       {/* Beat 1: The record */}
       <article
         id="scene-dance-floor"
@@ -320,7 +308,7 @@ function ReducedMotionStory() {
         className="scroll-mt-24 px-5 py-14 sm:px-10 sm:py-16"
       >
         <div className="mx-auto flex max-w-[920px] flex-col items-center gap-8">
-          <p className="text-center font-display text-xl font-bold tracking-[-0.02em] sm:text-2xl">
+          <p className="font-display text-center text-xl font-bold tracking-[-0.02em] sm:text-2xl">
             I need a good audio source to sound my best.
           </p>
 
@@ -353,7 +341,11 @@ export function StoryFilm() {
   const reducedMotion = useReducedMotion()
   const paused = useAnimationPaused()
 
-  return reducedMotion || paused ? <ReducedMotionStory /> : <AnimatedStoryFilm />
+  return reducedMotion || paused ? (
+    <ReducedMotionStory />
+  ) : (
+    <AnimatedStoryFilm />
+  )
 }
 
 function AnimatedStoryFilm() {
@@ -374,9 +366,22 @@ function AnimatedStoryFilm() {
 
   const xInsetClosed = vw > 1160 ? (vw - 1160) / 2 + 20 : vw >= 640 ? 24 : 16
   const camera = [0, 0.92, 7.45, 7.95]
-  const frameInsetX = useTransform(s, camera, [xInsetClosed, 0, 0, xInsetClosed])
-  const frameInsetTop = useTransform(s, camera, isMobile ? [84, 0, 0, 84] : [88, 0, 0, 88])
-  const frameInsetBottom = useTransform(s, camera, isMobile ? [24, 0, 0, 24] : [36, 0, 0, 36])
+  const frameInsetX = useTransform(s, camera, [
+    xInsetClosed,
+    0,
+    0,
+    xInsetClosed,
+  ])
+  const frameInsetTop = useTransform(
+    s,
+    camera,
+    isMobile ? [84, 0, 0, 84] : [88, 0, 0, 88]
+  )
+  const frameInsetBottom = useTransform(
+    s,
+    camera,
+    isMobile ? [24, 0, 0, 24] : [36, 0, 0, 36]
+  )
   const frameRadius = useTransform(s, camera, [16, 0, 0, 16])
   const frameBorderOpacity = useTransform(s, camera, [1, 0, 0, 1])
   const stageScale = useTransform(s, camera, [0.92, 1, 1, 0.92])
@@ -387,21 +392,41 @@ function AnimatedStoryFilm() {
   const act1Opacity = useTransform(s, record, [0, 1, 1, 0])
   const act1Y = useTransform(s, record, [22, 0, 0, -14])
   const act1Scale = useTransform(s, [1.04, 1.4], [0.96, 1])
-  const act1PointerEvents = useTransform(s, v => v >= 1.04 && v < 2.35 ? "auto" : "none")
-  const recordPullX = useTransform(s, [1.18, 1.83], isMobile ? [0, 162] : [0, 424])
+  const act1PointerEvents = useTransform(s, (v) =>
+    v >= 1.04 && v < 2.35 ? "auto" : "none"
+  )
+  const recordPullX = useTransform(
+    s,
+    [1.18, 1.83],
+    isMobile ? [0, 162] : [0, 424]
+  )
   const recordRotate = useTransform(s, [1.18, 1.83], [0, 56])
   const recordCopyOpacity = useTransform(s, [1.32, 1.96], [0, 1])
   const recordCopyY = useTransform(s, [1.32, 1.96], [16, 0])
 
   // 3–5. Introduce the phone, bring in the DAC, then seat its connector.
   const act2Opacity = useTransform(s, [2.35, 2.82, 5.04, 5.35], [0, 1, 1, 0])
-  const act2PointerEvents = useTransform(s, v => v >= 2.35 && v < 5.35 ? "auto" : "none")
+  const act2PointerEvents = useTransform(s, (v) =>
+    v >= 2.35 && v < 5.35 ? "auto" : "none"
+  )
   const phoneIntroY = useTransform(s, [2.35, 2.9], [24, 0])
-  const phonePromptOpacity = useTransform(s, [2.4, 2.94, 4.2, 4.65], [0, 1, 1, 0.45])
+  const phonePromptOpacity = useTransform(
+    s,
+    [2.4, 2.94, 4.2, 4.65],
+    [0, 1, 1, 0.45]
+  )
   const dacEnterOpacity = useTransform(s, [3.1, 3.78], [0, 1])
-  const dacCalloutOpacity = useTransform(s, [3.2, 3.9, 4.2, 4.65], [0, 1, 1, 0.45])
+  const dacCalloutOpacity = useTransform(
+    s,
+    [3.2, 3.9, 4.2, 4.65],
+    [0, 1, 1, 0.45]
+  )
   const dacCalloutY = useTransform(s, [3.2, 3.9], [12, 0])
-  const dacSlideX = useTransform(s, [3.1, 3.85, 4.04, 4.54], [-210, -108, -108, 0])
+  const dacSlideX = useTransform(
+    s,
+    [3.1, 3.85, 4.04, 4.54],
+    [-210, -108, -108, 0]
+  )
   const phoneRotate = useTransform(s, [4.04, 4.54], [0, 90])
   const phoneShiftX = useTransform(s, [4.04, 4.54], [32, 0])
   const tableLineScaleX = useTransform(s, [4.1, 4.54], [0, 1])
@@ -414,7 +439,9 @@ function AnimatedStoryFilm() {
   const act3Opacity = useTransform(s, home, [0, 1, 1, 0])
   const act3Y = useTransform(s, home, [18, 0, 0, -16])
   const act3Scale = useTransform(s, [7.05, 7.43], [1, 0.96])
-  const act3PointerEvents = useTransform(s, v => v >= 5.35 && v < 7.43 ? "auto" : "none")
+  const act3PointerEvents = useTransform(s, (v) =>
+    v >= 5.35 && v < 7.43 ? "auto" : "none"
+  )
   const hifiEnterY = useTransform(s, [5.35, 5.88], [22, 0])
   const hifiPromptOpacity = useTransform(s, [5.45, 5.92], [0, 1])
   const cableOpacity = useTransform(s, [6.08, 6.3], [0, 1])
@@ -427,10 +454,7 @@ function AnimatedStoryFilm() {
   const chromeOpacity = useTransform(s, [1.04, 1.32, 7.05, 7.43], [0, 1, 1, 0])
 
   return (
-    <div
-      ref={runwayRef}
-      className="relative h-[900svh] w-full"
-    >
+    <div ref={runwayRef} className="relative h-[900svh] w-full">
       {/* Semantic in-page anchor targets at each Act's natural scroll offset */}
       <span
         id="scene-dance-floor"
@@ -453,10 +477,13 @@ function AnimatedStoryFilm() {
         {/* Camera Zoom Frame powered by React Bits Prism — always black stage + white ink */}
         <motion.div
           style={{ clipPath }}
-          className="[--background:#050507] [--border:rgba(255,255,255,0.16)] [--card:#0d0e12] [--foreground:#fafafa] [--muted-foreground:rgba(255,255,255,0.84)] [--signal:#fbbf24] [--story-surface:#0b0c10] relative h-full w-full bg-[#050507] text-[#fafafa]"
+          className="relative h-full w-full bg-[#050507] text-[#fafafa] [--background:#050507] [--border:rgba(255,255,255,0.16)] [--card:#0d0e12] [--foreground:#fafafa] [--muted-foreground:rgba(255,255,255,0.84)] [--signal:#fbbf24] [--story-surface:#0b0c10]"
         >
           {/* React Bits Prism Background (midground brand palette matching Hero GradientASCII + Footer Aurora) */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+          >
             <div className="h-full w-full opacity-90">
               <Prism
                 colors={PRISM_BRAND_COLORS}
@@ -581,7 +608,7 @@ function AnimatedStoryFilm() {
                     style={{ opacity: phonePromptOpacity }}
                     className="order-1 flex flex-col items-center text-center sm:order-2 sm:items-end sm:text-right"
                   >
-                    <p className="max-w-[24ch] font-display text-xl leading-tight font-bold tracking-[-0.02em] sm:text-2xl">
+                    <p className="font-display max-w-[24ch] text-xl leading-tight font-bold tracking-[-0.02em] sm:text-2xl">
                       You&rsquo;ve got MP3s. Take your music with you.
                     </p>
                     <PrecisionPointer
@@ -659,7 +686,7 @@ function AnimatedStoryFilm() {
                   style={{ opacity: hifiPromptOpacity }}
                   className="w-full max-w-[780px] text-center sm:text-left"
                 >
-                  <p className="inline-block max-w-[30ch] font-display text-xl leading-tight font-bold tracking-[-0.02em] sm:text-2xl">
+                  <p className="font-display inline-block max-w-[30ch] text-xl leading-tight font-bold tracking-[-0.02em] sm:text-2xl">
                     &ldquo;I need a good audio source to sound my best.&rdquo;
                   </p>
                 </motion.div>
