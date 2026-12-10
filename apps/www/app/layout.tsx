@@ -1,17 +1,33 @@
-import { Geist, Geist_Mono, Noto_Sans } from "next/font/google"
+import type { Metadata } from "next"
+import { Geist, Geist_Mono } from "next/font/google"
 
-import "./globals.css"
+import { SmoothScroll } from "@/components/smooth-scroll"
 import { ThemeProvider } from "@/components/theme-provider"
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/utils"
+import "lenis/dist/lenis.css"
+import "./globals.css"
 
-const geistHeading = Geist({subsets:['latin'],variable:'--font-heading'});
-
-const notoSans = Noto_Sans({subsets:['latin'],variable:'--font-sans'})
-
-const fontMono = Geist_Mono({
+const geistSans = Geist({
   subsets: ["latin"],
-  variable: "--font-mono",
+  variable: "--font-geist-sans",
 })
+
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  variable: "--font-geist-mono",
+})
+
+export const metadata: Metadata = {
+  title: "audioreconstruction: Carry the MP3. Make the FLAC when you need it.",
+  description:
+    "Our audio super-resolution model estimates detail lost during MP3 compression and gives you a reconstructed 44.1 kHz / 16-bit FLAC to keep, in the browser or locally via CLI.",
+  openGraph: {
+    title: "audioreconstruction: Carry the MP3. Make the FLAC when you need it.",
+    description:
+      "Estimate high-frequency detail lost during MP3 compression and keep the reconstructed FLAC for any player or listening setup.",
+    type: "website",
+  },
+}
 
 export default function RootLayout({
   children,
@@ -22,10 +38,13 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("antialiased", fontMono.variable, "font-sans", notoSans.variable, geistHeading.variable)}
+      className={cn(geistSans.variable, geistMono.variable)}
     >
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <SmoothScroll />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   )
