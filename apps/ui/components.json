@@ -19,10 +19,5 @@
   },
   "rtl": false,
   "menuColor": "default",
-  "menuAccent": "subtle",
-  "registries": {
-    "@react-bits": "https://reactbits.dev/r/{name}.json",
-    "@coss": "https://coss.com/ui/r/{name}.json",
-    "@xevrion": "https://lab.xevrion.dev/r/{name}.json"
-  }
+  "menuAccent": "subtle"
 }

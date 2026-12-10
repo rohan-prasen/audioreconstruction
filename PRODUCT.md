@@ -1,10 +1,8 @@
 # Audioreconstruction
 
-<!-- impeccable:product-schema 1 -->
+## Register
 
-## Platform
-
-web
+product
 
 ## Product purpose
 
@@ -17,14 +15,6 @@ An MP3 makes it practical to carry a music collection on a phone. When a listene
 Ownership is part of the appeal. The listener brings their own music and can play the downloaded file wherever they choose. Describe that benefit directly. The approved message makes no commitment about future pricing.
 
 FLAC stores the reconstructed signal losslessly. The model can estimate detail that the MP3 no longer contains, and the listener decides whether they prefer the result. Claims such as “near-lossless,” exact recovery of the master, or an audible improvement on every track would require evidence beyond the output format or a spectrogram.
-
-## Positioning
-
-Portability plus ownership without a streaming lock-in: carry compact MP3 files you already own, run audio super-resolution on demand in the browser or locally via the open-source `audioreconstructor` CLI, and keep the reconstructed 44.1 kHz / 16-bit FLAC to play on any player or setup.
-
-## Operating Context
-
-Listening happens across three everyday contexts — a communal live-music room (dance floor), a mobile commute with a phone, pocket USB-C DAC, and wired headphones (metro), and a dedicated amplifier and speakers (home system). Listeners evaluate audio by downloading the reconstructed FLAC and playing it in their own player on hardware they already trust. Phone file-picker uploads and returning to a queued job in the same browser are first-release requirements.
 
 ## Users and their three jobs
 
@@ -60,7 +50,7 @@ On **the public site**, use warm, social language. Lead with the music and intro
 
 Make the MP3-to-FLAC purpose and the invitation to try it visible from the beginning. Visitors who already have a track in mind can act immediately. Others can follow the story, inspect the evidence, and choose how to proceed.
 
-- **Toolbar:** `open app` goes directly to the hosted app (configured via `NEXT_PUBLIC_APP_URL`).
+- **Toolbar:** `open app` goes directly to the hosted app.
 - **Main in-page action:** `Give this a try?` takes the visitor to the choice section on the same page.
 
 Present the choices in this order:
@@ -75,13 +65,6 @@ audioreconstructor enhance --input song.mp3 --output song.flac
 ```
 
 **Evidence a listener can inspect.** Show a matched input/output spectrogram with the same time span and frequency and intensity scales. Label the track, input bitrate, and which panel is the reconstructed FLAC. Caption the observable difference in that example. Offer the corresponding MP3 and FLAC as downloads so visitors can compare the same passage in their own player. The supplied *Thriller* comparison guides the presentation. Choose a sample suitable for public distribution before publishing the downloads.
-
-## Evidence on Hand
-
-- Matched *Thriller* spectrograms (`media/screenshots/input_mp3_256.png`, `reconstructed_flac.png`, `original_flac.png`, copied into `apps/www/public/evidence/spectrograms/`): 256 kbps MP3 showing a high-frequency cutoff below 20 kHz vs reconstructed 44.1 kHz / 16-bit FLAC extending up to 22 kHz on identical time and dB axes.
-- Before/after MP3 and reconstructed FLAC audio clips (`media/samples/clips/sample{1,2,3}_{before.mp3,after.flac}`, copied into `apps/www/public/evidence/clips/`) for download comparison while a final public-distribution-safe track is selected.
-- Real CLI package (`audioreconstructor` on PyPI) and open-source repository (`https://github.com/rohan-prasen/audioreconstruction`).
-- Absences (do not fabricate): no testimonials, pricing tiers, user counts, or claims of exact lossless master recovery.
 
 ## Hosted app journey
 
@@ -105,13 +88,6 @@ The window starts when processing first begins. Accepted tracks reserve minutes,
 **Return and collect.** Recover the active or recent job after refresh in the same browser under the identity that submitted it. Guest jobs belong to the guest identity. Keep a route back to those downloads if the visitor considers signing in. Enable each track’s download as soon as it completes, even while others are queued. Use its recognizable output name, such as `song_reconstructed.flac`, and show when collection expires. Results are available for 24 hours after the job reaches a terminal state. The listener can keep a downloaded file beyond that window.
 
 Use the [frontend API handoff](apps/app/API_HANDOFF.md) for the current service contract, quota rules, and per-file outcomes.
-
-## Product Principles
-
-1. **Lead with listening, not ML jargon.** Talk about tracks, rooms, and sound first; explain the model only where it clarifies what changed.
-2. **Prove honestly, let ears decide.** Show matched scales and downloadable files; never claim exact master recovery or guaranteed audible improvement.
-3. **Welcome every setup equally.** Treat a phone with a pocket USB-C DAC on the metro with the same care as a dedicated home amplifier.
-4. **Respect ownership.** Listeners bring music they already have and keep every FLAC they generate, locally or via the hosted app.
 
 ## Accessibility and inclusion
 
