@@ -489,6 +489,10 @@ const Aurora = ({
       visible = entries.some(entry => entry.isIntersecting);
       if (visible) {
         last = 0;
+        if (settingsRef.current.paused && state.reveal === 0) {
+          state.reveal = 1;
+          render();
+        }
         wake();
       }
     });
@@ -505,6 +509,7 @@ const Aurora = ({
     let lastDpr = settingsRef.current.dpr;
     wakeRef.current = () => {
       const s = settingsRef.current;
+      if (s.paused && state.reveal === 0) state.reveal = 1;
       if (s.dpr !== lastDpr) {
         lastDpr = s.dpr;
         resize();

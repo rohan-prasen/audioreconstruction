@@ -23,6 +23,7 @@ import {
   PrecisionVinylSvg,
 } from "@/components/story-precision-art"
 import { LISTENING_SCENES } from "@/lib/site"
+import { useAnimationPaused } from "@/components/landing-interactive"
 
 const RECORD_SCENE = LISTENING_SCENES[0]
 const ON_THE_GO_CHARS = Array.from("On the go")
@@ -45,13 +46,14 @@ function useViewportWidth() {
  * Scroll-driven staggered letter reveal + Signal Amber underline for "On the go".
  */
 function OnTheGoPayoff({ progress }: { progress: MotionValue<number> }) {
-  const underlineLength = useTransform(progress, [0.585, 0.62], [0, 1])
+  const underlineLength = useTransform(progress, [4.65, 4.94], [0, 1])
 
   return (
     <div className="inline-flex flex-col items-center">
+      <span className="sr-only">On the go</span>
       <div
         className="flex items-baseline font-display text-3xl font-bold tracking-[-0.03em] sm:text-5xl"
-        aria-label="On the go"
+        aria-hidden="true"
       >
         {ON_THE_GO_CHARS.map((char, idx) => (
           <PayoffLetter
@@ -92,9 +94,9 @@ function PayoffLetter({
   total: number
   progress: MotionValue<number>
 }) {
-  const step = 0.032 / total
-  const start = 0.568 + index * step
-  const end = start + 0.015
+  const step = 0.20 / total
+  const start = 4.55 + index * step
+  const end = start + 0.16
   const opacity = useTransform(progress, [start, end], [0, 1])
   const y = useTransform(progress, [start, end], [14, 0])
 
@@ -152,7 +154,7 @@ function BraidedScrollSlider({
   progress: MotionValue<number>
   opacity: MotionValue<number>
 }) {
-  const rightInsetPct = useTransform(progress, [0.08, 0.92], [100, 0])
+  const rightInsetPct = useTransform(progress, [1, 7], [100, 0])
   const clipPath = useMotionTemplate`inset(-12px ${rightInsetPct}% -12px 0)`
 
   return (
@@ -259,12 +261,12 @@ function ReducedMotionStory() {
       >
         <div className="mx-auto grid max-w-[960px] items-center gap-10 md:grid-cols-12">
           <div className="flex items-center justify-center md:col-span-6">
-            <div className="relative flex items-center">
-              <div className="relative z-10 w-52 sm:w-60">
+            <div className="relative flex w-full max-w-[360px] items-center">
+              <div className="relative z-10 w-[58%]">
                 <PrecisionSleeveBackSvg className="absolute inset-0 h-full w-full" />
                 <PrecisionSleeveFrontSvg className="relative h-full w-full" />
               </div>
-              <div className="-ml-10 w-48 sm:-ml-8 sm:w-56">
+              <div className="-ml-[11%] w-[53%]">
                 <PrecisionVinylSvg className="h-full w-full" />
               </div>
             </div>
@@ -291,22 +293,20 @@ function ReducedMotionStory() {
       >
         <div className="mx-auto flex max-w-[900px] flex-col items-center gap-8 text-center">
           <p className="font-display text-xl font-bold tracking-[-0.02em] sm:text-2xl">
-            You&rsquo;ve got MP3s. Want a little more punch?
+            You&rsquo;ve got MP3s. Take your music with you.
           </p>
 
-          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:justify-center sm:gap-0">
-            <div className="flex flex-col items-center sm:items-end">
-              <p className="mb-2 max-w-[26ch] text-xs leading-snug text-muted-foreground sm:text-right sm:text-sm">
-                Play a reconstructed FLAC through me for a little more punch.
-              </p>
-              <PrecisionDacSvg className="w-48 sm:w-56" />
-            </div>
-            <div className="-mt-2 flex items-center justify-center sm:mt-6 sm:-ml-2">
-              <div className="rotate-90">
-                <PrecisionPhoneSvg className="w-32 sm:w-36" />
+          <figure className="flex w-full max-w-[430px] flex-col items-center gap-4">
+            <div className="flex w-full items-center justify-center">
+              <PrecisionDacSvg className="relative z-10 -mr-[4%] w-[46%]" />
+              <div className="relative aspect-[258/150] w-[54%]">
+                <PrecisionPhoneSvg className="absolute top-1/2 left-1/2 w-[58.14%] -translate-x-1/2 -translate-y-1/2 rotate-90" />
               </div>
             </div>
-          </div>
+            <figcaption className="text-sm text-muted-foreground">
+              Play your reconstructed FLAC through me.
+            </figcaption>
+          </figure>
 
           <p className="font-display text-3xl font-bold tracking-[-0.03em] sm:text-4xl">
             On the go
@@ -351,7 +351,12 @@ function ReducedMotionStory() {
 
 export function StoryFilm() {
   const reducedMotion = useReducedMotion()
+  const paused = useAnimationPaused()
 
+  return reducedMotion || paused ? <ReducedMotionStory /> : <AnimatedStoryFilm />
+}
+
+function AnimatedStoryFilm() {
   const vw = useViewportWidth()
   const isMobile = vw < 768
 
@@ -361,138 +366,86 @@ export function StoryFilm() {
     offset: ["start start", "end end"],
   })
 
-  const s = useSpring(scrollYProgress, {
-    stiffness: 190,
-    damping: 32,
-    mass: 0.35,
-  })
+  // Each whole number is a resting frame, one viewport of travel apart.
+  // Continuous scroll (via the page's Lenis instance) drives this directly —
+  // no discrete wheel/touch/keyboard stop-snapping.
+  const beat = useTransform(scrollYProgress, [0, 1], [0, 8])
+  const s = useSpring(beat, { stiffness: 145, damping: 27, mass: 1 })
 
-  /* ------------------------------------------------------------------------ */
-  /*  Camera Zoom Entrance (0.00 -> 0.10) & Mirror Pullback Exit (0.91 -> 1.0)*/
-  /* ------------------------------------------------------------------------ */
-  const xInsetClosed =
-    vw > 1160 ? (vw - 1160) / 2 + 20 : vw >= 640 ? 24 : 16
-  const topInsetClosed = isMobile ? 84 : 88
-  const bottomInsetClosed = isMobile ? 24 : 36
-
-  const frameInsetX = useTransform(
-    s,
-    [0, 0.1, 0.91, 1],
-    [xInsetClosed, 0, 0, xInsetClosed],
-  )
-  const frameInsetTop = useTransform(
-    s,
-    [0, 0.1, 0.91, 1],
-    [topInsetClosed, 0, 0, topInsetClosed],
-  )
-  const frameInsetBottom = useTransform(
-    s,
-    [0, 0.1, 0.91, 1],
-    [bottomInsetClosed, 0, 0, bottomInsetClosed],
-  )
-  const frameRadius = useTransform(s, [0, 0.1, 0.91, 1], [16, 0, 0, 16])
-  const frameBorderOpacity = useTransform(s, [0, 0.08, 0.93, 1], [1, 0, 0, 1])
-  const stageScale = useTransform(s, [0, 0.1, 0.91, 1], [0.92, 1, 1, 0.92])
+  const xInsetClosed = vw > 1160 ? (vw - 1160) / 2 + 20 : vw >= 640 ? 24 : 16
+  const camera = [0, 0.92, 7.45, 7.95]
+  const frameInsetX = useTransform(s, camera, [xInsetClosed, 0, 0, xInsetClosed])
+  const frameInsetTop = useTransform(s, camera, isMobile ? [84, 0, 0, 84] : [88, 0, 0, 88])
+  const frameInsetBottom = useTransform(s, camera, isMobile ? [24, 0, 0, 24] : [36, 0, 0, 36])
+  const frameRadius = useTransform(s, camera, [16, 0, 0, 16])
+  const frameBorderOpacity = useTransform(s, camera, [1, 0, 0, 1])
+  const stageScale = useTransform(s, camera, [0.92, 1, 1, 0.92])
   const clipPath = useMotionTemplate`inset(${frameInsetTop}px ${frameInsetX}px ${frameInsetBottom}px ${frameInsetX}px round ${frameRadius}px)`
 
-  /* ------------------------------------------------------------------------ */
-  /*  ACT 1: The Record (0.095 -> 0.375) — Enters only AFTER full Prism zoom  */
-  /* ------------------------------------------------------------------------ */
-  const act1Opacity = useTransform(s, [0.095, 0.145, 0.34, 0.375], [0, 1, 1, 0])
-  const act1Y = useTransform(s, [0.095, 0.145, 0.34, 0.375], [22, 0, 0, -14])
-  const act1Scale = useTransform(s, [0.095, 0.145], [0.96, 1])
-  const act1PointerEvents = useTransform(s, (v) =>
-    v >= 0.095 && v < 0.375 ? "auto" : "none",
-  )
+  // 2. The disc slides out while the listening-room copy fades in.
+  const record = [1.04, 1.32, 2.04, 2.35]
+  const act1Opacity = useTransform(s, record, [0, 1, 1, 0])
+  const act1Y = useTransform(s, record, [22, 0, 0, -14])
+  const act1Scale = useTransform(s, [1.04, 1.4], [0.96, 1])
+  const act1PointerEvents = useTransform(s, v => v >= 1.04 && v < 2.35 ? "auto" : "none")
+  const recordPullX = useTransform(s, [1.18, 1.83], isMobile ? [0, 162] : [0, 424])
+  const recordRotate = useTransform(s, [1.18, 1.83], [0, 56])
+  const recordCopyOpacity = useTransform(s, [1.32, 1.96], [0, 1])
+  const recordCopyY = useTransform(s, [1.32, 1.96], [16, 0])
 
-  const recordPullX = useTransform(
-    s,
-    [0.155, 0.255],
-    isMobile ? [48, 162] : [76, 424],
-  )
-  const recordRotate = useTransform(s, [0.155, 0.255], [0, 56])
-  const recordCopyOpacity = useTransform(s, [0.26, 0.305], [0, 1])
-  const recordCopyY = useTransform(s, [0.26, 0.305], [16, 0])
+  // 3–5. Introduce the phone, bring in the DAC, then seat its connector.
+  const act2Opacity = useTransform(s, [2.35, 2.82, 5.04, 5.35], [0, 1, 1, 0])
+  const act2PointerEvents = useTransform(s, v => v >= 2.35 && v < 5.35 ? "auto" : "none")
+  const phoneIntroY = useTransform(s, [2.35, 2.9], [24, 0])
+  const phonePromptOpacity = useTransform(s, [2.4, 2.94, 4.2, 4.65], [0, 1, 1, 0.45])
+  const dacEnterOpacity = useTransform(s, [3.1, 3.78], [0, 1])
+  const dacCalloutOpacity = useTransform(s, [3.2, 3.9, 4.2, 4.65], [0, 1, 1, 0.45])
+  const dacCalloutY = useTransform(s, [3.2, 3.9], [12, 0])
+  const dacSlideX = useTransform(s, [3.1, 3.85, 4.04, 4.54], [-210, -108, -108, 0])
+  const phoneRotate = useTransform(s, [4.04, 4.54], [0, 90])
+  const phoneShiftX = useTransform(s, [4.04, 4.54], [32, 0])
+  const tableLineScaleX = useTransform(s, [4.1, 4.54], [0, 1])
+  const usbSparkOpacity = useTransform(s, [4.51, 4.58, 4.78], [0, 1, 0])
+  const usbSparkScale = useTransform(s, [4.51, 4.72], [0.6, 1.15])
+  const payoffOpacity = useTransform(s, [4.54, 4.74], [0, 1])
 
-  /* ------------------------------------------------------------------------ */
-  /*  ACT 2: On the Go (0.38 -> 0.665)                                        */
-  /* ------------------------------------------------------------------------ */
-  const act2Opacity = useTransform(s, [0.38, 0.415, 0.635, 0.665], [0, 1, 1, 0])
-  const act2PointerEvents = useTransform(s, (v) =>
-    v >= 0.38 && v <= 0.665 ? "auto" : "none",
-  )
-
-  const phoneIntroY = useTransform(s, [0.38, 0.425], [24, 0])
-  const phonePromptOpacity = useTransform(
-    s,
-    [0.39, 0.435, 0.54, 0.57],
-    [0, 1, 1, 0.45],
-  )
-
-  const dacEnterOpacity = useTransform(s, [0.44, 0.48], [0, 1])
-  const dacCalloutOpacity = useTransform(
-    s,
-    [0.45, 0.49, 0.54, 0.57],
-    [0, 1, 1, 0.45],
-  )
-  const dacCalloutY = useTransform(s, [0.45, 0.49], [12, 0])
-
-  const dacSlideX = useTransform(s, [0.44, 0.485, 0.5, 0.56], [-210, -108, -108, 0])
-  const phoneRotate = useTransform(s, [0.5, 0.56], [0, 90])
-  const phoneShiftX = useTransform(s, [0.5, 0.56], [32, 0])
-  const tableLineScaleX = useTransform(s, [0.51, 0.56], [0, 1])
-  const usbSparkOpacity = useTransform(s, [0.555, 0.568, 0.598], [0, 1, 0])
-  const usbSparkScale = useTransform(s, [0.555, 0.58], [0.6, 1.15])
-  const payoffOpacity = useTransform(s, [0.565, 0.585], [0, 1])
-
-  /* ------------------------------------------------------------------------ */
-  /*  ACT 3: Back Home (0.67 -> 0.905) — Fades out cleanly BEFORE pullback    */
-  /* ------------------------------------------------------------------------ */
-  const act3Opacity = useTransform(s, [0.67, 0.71, 0.855, 0.905], [0, 1, 1, 0])
-  const act3Y = useTransform(s, [0.67, 0.71, 0.855, 0.905], [18, 0, 0, -16])
-  const act3Scale = useTransform(s, [0.855, 0.905], [1, 0.96])
-  const act3PointerEvents = useTransform(s, (v) =>
-    v >= 0.67 && v <= 0.905 ? "auto" : "none",
-  )
-  const hifiEnterY = useTransform(s, [0.67, 0.715], [22, 0])
-  const hifiPromptOpacity = useTransform(s, [0.68, 0.72], [0, 1])
-
-  const cableOpacity = useTransform(s, [0.725, 0.74], [0, 1])
-  const cablePathLength = useTransform(s, [0.73, 0.775], [0.18, 1])
-  const cablePlugX = useTransform(s, [0.73, 0.778], [116, 0])
-  const hifiSparkOpacity = useTransform(s, [0.774, 0.786, 0.815], [0, 1, 0])
-  const hifiSoundOpacity = useTransform(s, [0.776, 0.805], [0, 1])
-
-  const takeawayOpacity = useTransform(s, [0.785, 0.825], [0, 1])
-  const takeawayY = useTransform(s, [0.785, 0.825], [16, 0])
-
-  const chromeOpacity = useTransform(s, [0.095, 0.14, 0.855, 0.9], [0, 1, 1, 0])
-
-  if (reducedMotion) {
-    return <ReducedMotionStory />
-  }
+  // 6–8. Establish the hi-fi, connect the jack, then leave just the Prism.
+  const home = [5.35, 5.88, 7.05, 7.43]
+  const act3Opacity = useTransform(s, home, [0, 1, 1, 0])
+  const act3Y = useTransform(s, home, [18, 0, 0, -16])
+  const act3Scale = useTransform(s, [7.05, 7.43], [1, 0.96])
+  const act3PointerEvents = useTransform(s, v => v >= 5.35 && v < 7.43 ? "auto" : "none")
+  const hifiEnterY = useTransform(s, [5.35, 5.88], [22, 0])
+  const hifiPromptOpacity = useTransform(s, [5.45, 5.92], [0, 1])
+  const cableOpacity = useTransform(s, [6.08, 6.3], [0, 1])
+  const cablePathLength = useTransform(s, [6.15, 6.57], [0.18, 1])
+  const cablePlugX = useTransform(s, [6.15, 6.57], [116, 0])
+  const hifiSparkOpacity = useTransform(s, [6.54, 6.61, 6.78], [0, 1, 0])
+  const hifiSoundOpacity = useTransform(s, [6.57, 6.82], [0, 1])
+  const takeawayOpacity = useTransform(s, [6.57, 6.94], [0, 1])
+  const takeawayY = useTransform(s, [6.57, 6.94], [16, 0])
+  const chromeOpacity = useTransform(s, [1.04, 1.32, 7.05, 7.43], [0, 1, 1, 0])
 
   return (
     <div
       ref={runwayRef}
-      className="relative h-[680svh] w-full"
-      aria-label="Illustrated audio listening story"
+      className="relative h-[900svh] w-full"
     >
       {/* Semantic in-page anchor targets at each Act's natural scroll offset */}
       <span
         id="scene-dance-floor"
         aria-hidden="true"
-        className="pointer-events-none absolute top-[18%] left-0 h-px w-px scroll-mt-4"
+        className="pointer-events-none absolute top-[200svh] left-0 h-px w-px scroll-mt-4"
       />
       <span
         id="scene-metro"
         aria-hidden="true"
-        className="pointer-events-none absolute top-[54%] left-0 h-px w-px scroll-mt-4"
+        className="pointer-events-none absolute top-[500svh] left-0 h-px w-px scroll-mt-4"
       />
       <span
         id="scene-home"
         aria-hidden="true"
-        className="pointer-events-none absolute top-[82%] left-0 h-px w-px scroll-mt-4"
+        className="pointer-events-none absolute top-[700svh] left-0 h-px w-px scroll-mt-4"
       />
 
       {/* Sticky full-viewport stage breaking out of the 1160px container, strictly under SiteHeader (z-50) */}
@@ -584,7 +537,7 @@ export function StoryFilm() {
                   </div>
                 </div>
 
-                {/* Existing Record Copy — revealed strictly AFTER the record pulls out */}
+                {/* Listening-room copy appears as the record opens */}
                 <motion.div
                   style={{ opacity: recordCopyOpacity, y: recordCopyY }}
                   className="mx-auto max-w-[60ch] space-y-2.5 text-center [text-shadow:0_2px_18px_rgba(5,5,7,0.88)] sm:space-y-3"
@@ -616,8 +569,7 @@ export function StoryFilm() {
                     className="order-2 flex flex-col items-center text-center sm:order-1 sm:items-start sm:text-left"
                   >
                     <p className="max-w-[28ch] text-sm leading-snug font-medium text-muted-foreground sm:text-base">
-                      &ldquo;Play a reconstructed FLAC through me for a little
-                      more punch.&rdquo;
+                      &ldquo;Play your reconstructed FLAC through me.&rdquo;
                     </p>
                     <PrecisionPointer
                       direction="down-right"
@@ -630,7 +582,7 @@ export function StoryFilm() {
                     className="order-1 flex flex-col items-center text-center sm:order-2 sm:items-end sm:text-right"
                   >
                     <p className="max-w-[24ch] font-display text-xl leading-tight font-bold tracking-[-0.02em] sm:text-2xl">
-                      You&rsquo;ve got MP3s. Want a little more punch?
+                      You&rsquo;ve got MP3s. Take your music with you.
                     </p>
                     <PrecisionPointer
                       direction="down-left"

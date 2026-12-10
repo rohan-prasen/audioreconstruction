@@ -155,71 +155,20 @@ export function PrecisionSleeveFrontSvg({
         fill="url(#prism-sleeve-glow)"
       />
 
-      {/* Subtle acoustic calibration hairline crosshairs inside artwork */}
-      <line
-        x1="54"
-        y1="112"
-        x2="222"
-        y2="112"
-        stroke="#fbbf24"
-        strokeWidth="0.6"
-        strokeOpacity="0.16"
-        strokeDasharray="2 4"
-      />
-      <line
-        x1="120"
-        y1="44"
-        x2="120"
-        y2="180"
-        stroke="#fbbf24"
-        strokeWidth="0.6"
-        strokeOpacity="0.16"
-        strokeDasharray="2 4"
-      />
-
-      {/* Concentric acoustic wave rings & harmonic resonance arcs */}
-      <circle
-        cx="120"
-        cy="112"
-        r="50"
-        stroke="#fbbf24"
-        strokeWidth="0.9"
-        strokeOpacity="0.4"
-      />
-      <circle
-        cx="120"
-        cy="112"
-        r="34"
-        stroke="#fbbf24"
-        strokeWidth="1.05"
-        strokeOpacity="0.68"
-      />
-      <circle
-        cx="120"
-        cy="112"
-        r="19"
-        stroke="#fde68a"
-        strokeWidth="1.2"
-        strokeOpacity="0.92"
-      />
-      <circle cx="120" cy="112" r="5" fill="#fbbf24" />
-      <circle cx="120" cy="112" r="2" fill="#fffbeb" />
-
-      {/* Stereo dispersion arcs */}
-      <path
-        d="M 142 84 C 178 93, 198 103, 211 112 C 198 121, 178 131, 142 140"
-        stroke="#fde68a"
-        strokeWidth="1.1"
-        strokeOpacity="0.72"
-        strokeLinecap="round"
-      />
-      <path
-        d="M 150 96 C 174 102, 188 107, 196 112 C 188 117, 174 122, 150 128"
-        stroke="#f59e0b"
-        strokeWidth="0.85"
-        strokeOpacity="0.55"
-        strokeLinecap="round"
-      />
+      {/* Two offset inks give the horn the weight of a sleeve print. */}
+      <circle cx="139" cy="111" r="62" fill="#331d49" />
+      <path d="M64 151 190 50 M73 163 200 61 M85 173 211 72" stroke="#93577b" strokeWidth="4" />
+      <g transform="rotate(14 138 115)">
+        <path d="M101 71 H117 Q128 71 128 84 V135 Q128 156 144 156 Q159 156 159 137 V116"
+          stroke="#b04338" strokeWidth="19" strokeLinejoin="round" />
+        <path d="M98 66 H114 Q125 66 125 79 V130 Q125 151 141 151 Q156 151 156 132 V111"
+          stroke="#f0a024" strokeWidth="16" strokeLinejoin="round" />
+        <path d="M145 115 Q151 98 141 91 L179 76 Q171 94 166 117 Z" fill="#ffbb54" />
+        <ellipse cx="160" cy="84" rx="22" ry="5" transform="rotate(-22 160 84)" fill="#ffe1a1" />
+        <path d="M118 86 V126" stroke="#763347" strokeWidth="3" />
+        {[92, 103, 114].map((y) => <circle key={y} cx="119" cy={y} r="3.4" fill="#fff0c0" />)}
+        <path d="M88 68 99 61 104 70 90 75 Z" fill="#ffe1a1" />
+      </g>
 
       {/* Micro corner registration marks on artwork plate */}
       <path d="M 52 45 V 41 H 56" stroke="#fbbf24" strokeWidth="0.8" strokeOpacity="0.5" />
@@ -268,9 +217,9 @@ export function PrecisionVinylSvg({ className }: { className?: string }) {
     >
       <defs>
         <radialGradient id="prism-vinyl-base" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#1b1d24" />
+          <stop offset="0%" stopColor="#403443" />
           <stop offset="52%" stopColor="#0f1015" />
-          <stop offset="86%" stopColor="#181920" />
+          <stop offset="86%" stopColor="#342534" />
           <stop offset="100%" stopColor="#0a0b0f" />
         </radialGradient>
         <linearGradient id="prism-vinyl-sheen" x1="15%" y1="10%" x2="85%" y2="90%">
@@ -418,6 +367,11 @@ export function PrecisionPhoneSvg({ className }: { className?: string }) {
           <stop offset="45%" stopColor="#ffffff" stopOpacity="0.26" />
           <stop offset="100%" stopColor="#ffffff" stopOpacity="0.55" />
         </linearGradient>
+        <linearGradient id="prism-spectrum-ink" x1="34" y1="82" x2="114" y2="152" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#ffd88d" />
+          <stop offset="0.5" stopColor="#eb815c" />
+          <stop offset="1" stopColor="#b98af0" />
+        </linearGradient>
         <linearGradient id="prism-phone-glass" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#ffffff" stopOpacity="0.12" />
           <stop offset="38%" stopColor="#ffffff" stopOpacity="0" />
@@ -492,85 +446,13 @@ export function PrecisionPhoneSvg({ className }: { className?: string }) {
         256 KBPS
       </text>
 
-      {/* Active Track 1 Row (Amber highlighted with mini EQ bars) */}
-      <rect
-        x="28"
-        y="71"
-        width="94"
-        height="27"
-        rx="6"
-        fill="#f59e0b"
-        fillOpacity="0.14"
-        stroke="#fbbf24"
-        strokeWidth="1"
-        strokeOpacity="0.72"
-      />
-      <circle cx="40" cy="84.5" r="3" fill="#fbbf24" />
-      <text
-        x="48"
-        y="84"
-        fill="#fafafa"
-        fontSize="7.3"
-        fontWeight="600"
-        fontFamily="var(--font-geist-mono), monospace"
-      >
-        01_track.mp3
-      </text>
-      {/* Mini animated-style waveform bars */}
-      <line x1="49" y1="91" x2="88" y2="91" stroke="#fbbf24" strokeWidth="1.2" strokeOpacity="0.55" strokeLinecap="round" />
-      <rect x="105" y="81" width="2" height="7" rx="1" fill="#fbbf24" />
-      <rect x="109" y="78" width="2" height="10" rx="1" fill="#fde68a" />
-      <rect x="113" y="82.5" width="2" height="5.5" rx="1" fill="#f59e0b" />
-
-      {/* Track 2 Row */}
-      <rect
-        x="28"
-        y="105"
-        width="94"
-        height="24"
-        rx="5.5"
-        fill="#ffffff"
-        fillOpacity="0.03"
-        stroke="#ffffff"
-        strokeWidth="0.75"
-        strokeOpacity="0.18"
-      />
-      <circle cx="40" cy="117" r="2.6" stroke="#ffffff" strokeWidth="0.9" strokeOpacity="0.48" />
-      <text
-        x="49"
-        y="119.5"
-        fill="#ffffff"
-        fillOpacity="0.62"
-        fontSize="7.2"
-        fontFamily="var(--font-geist-mono), monospace"
-      >
-        02_salsa.mp3
-      </text>
-
-      {/* Track 3 Row */}
-      <rect
-        x="28"
-        y="136"
-        width="94"
-        height="24"
-        rx="5.5"
-        fill="#ffffff"
-        fillOpacity="0.03"
-        stroke="#ffffff"
-        strokeWidth="0.75"
-        strokeOpacity="0.14"
-      />
-      <circle cx="40" cy="148" r="2.6" stroke="#ffffff" strokeWidth="0.9" strokeOpacity="0.38" />
-      <text
-        x="49"
-        y="150.5"
-        fill="#ffffff"
-        fillOpacity="0.48"
-        fontSize="7.2"
-        fontFamily="var(--font-geist-mono), monospace"
-      >
-        03_night.mp3
-      </text>
+      {/* A printed spectrum reads in either orientation as the phone turns. */}
+      <rect x="28" y="68" width="94" height="97" rx="5" fill="#281730" />
+      <g fill="url(#prism-spectrum-ink)">
+        {[19, 32, 25, 47, 64, 40, 30, 55, 72, 51, 34, 42, 24, 14].map((height, i) => (
+          <rect key={i} x={34 + i * 6} y={117 - height / 2} width="4.5" height={height} rx="2" />
+        ))}
+      </g>
 
       {/* Scrubber & Play Transport */}
       <line
@@ -630,7 +512,7 @@ export function PrecisionDacSvg({ className }: { className?: string }) {
     >
       <defs>
         <linearGradient id="prism-dac-body" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#1b1e28" stopOpacity="0.96" />
+          <stop offset="0%" stopColor="#614651" stopOpacity="0.96" />
           <stop offset="100%" stopColor="#0a0c11" stopOpacity="0.98" />
         </linearGradient>
         <linearGradient id="prism-dac-rim" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -828,6 +710,15 @@ export function PrecisionHiFiSvg({
       aria-hidden="true"
     >
       <defs>
+        <pattern id="prism-speaker-cloth" width="4" height="4" patternUnits="userSpaceOnUse">
+          <rect width="4" height="4" fill="#312331" />
+          <path d="M0 1 H4 M1 0 V4" stroke="#aa8376" strokeOpacity=".35" strokeWidth=".85" />
+        </pattern>
+        <linearGradient id="prism-walnut" x2="100%" y2="70%">
+          <stop stopColor="#976044" />
+          <stop offset=".4" stopColor="#573444" />
+          <stop offset="1" stopColor="#302335" />
+        </linearGradient>
         <linearGradient id="prism-hifi-chassis" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#171a23" stopOpacity="0.94" />
           <stop offset="100%" stopColor="#090a0f" stopOpacity="0.98" />
@@ -843,8 +734,8 @@ export function PrecisionHiFiSvg({
           <stop offset="100%" stopColor="#78350f" stopOpacity="0.24" />
         </linearGradient>
         <radialGradient id="prism-woofer" cx="44%" cy="40%" r="58%">
-          <stop offset="0%" stopColor="#262936" />
-          <stop offset="62%" stopColor="#12141c" />
+          <stop offset="0%" stopColor="#946a70" />
+          <stop offset="62%" stopColor="#312935" />
           <stop offset="100%" stopColor="#08090d" />
         </radialGradient>
       </defs>
@@ -887,7 +778,7 @@ export function PrecisionHiFiSvg({
           width="356"
           height="52"
           rx="6"
-          fill="url(#prism-hifi-chassis)"
+          fill="url(#prism-walnut)"
           stroke="url(#prism-hifi-rim)"
           strokeWidth="1.4"
         />
@@ -898,7 +789,7 @@ export function PrecisionHiFiSvg({
         <line x1="312" y1="212" x2="336" y2="212" stroke="#fbbf24" strokeWidth="1.8" strokeLinecap="round" />
 
         {/* Vinyl record spines stacked in center shelf */}
-        <g strokeWidth="1.4" strokeLinecap="round">
+        <g strokeWidth="3.5" strokeLinecap="round">
           <line x1="158" y1="194" x2="158" y2="231" stroke="#ffffff" strokeOpacity="0.52" />
           <line x1="167" y1="194" x2="167" y2="231" stroke="#fbbf24" strokeOpacity="0.88" />
           <line x1="176" y1="194" x2="176" y2="231" stroke="#ffffff" strokeOpacity="0.4" />
@@ -923,9 +814,9 @@ export function PrecisionHiFiSvg({
           width="72"
           height="128"
           rx="9"
-          fill="url(#prism-hifi-chassis)"
+          fill="url(#prism-walnut)"
           stroke="url(#prism-hifi-rim)"
-          strokeWidth="1.45"
+          strokeWidth="2.2"
         />
         <rect
           x="49"
@@ -933,8 +824,7 @@ export function PrecisionHiFiSvg({
           width="62"
           height="118"
           rx="6"
-          fill="#ffffff"
-          fillOpacity="0.02"
+          fill="url(#prism-speaker-cloth)"
           stroke="#ffffff"
           strokeWidth="0.65"
           strokeOpacity="0.14"
@@ -944,7 +834,7 @@ export function PrecisionHiFiSvg({
         <circle cx="80" cy="86" r="5" fill="#f59e0b" />
         <circle cx="80" cy="86" r="2" fill="#fef3c7" />
         {/* Woven mid-bass woofer */}
-        <circle cx="80" cy="138" r="24" fill="url(#prism-woofer)" stroke="#ffffff" strokeWidth="1.35" strokeOpacity="0.72" />
+        <circle cx="80" cy="138" r="24" fill="url(#prism-woofer)" stroke="#ffffff" strokeWidth="2.2" strokeOpacity="0.72" />
         <circle cx="80" cy="138" r="15.5" stroke="#fbbf24" strokeWidth="0.95" strokeOpacity="0.48" />
         <circle cx="80" cy="138" r="7.2" fill="#fafafa" fillOpacity="0.92" />
       </g>
@@ -957,9 +847,9 @@ export function PrecisionHiFiSvg({
           width="72"
           height="128"
           rx="9"
-          fill="url(#prism-hifi-chassis)"
+          fill="url(#prism-walnut)"
           stroke="url(#prism-hifi-rim)"
-          strokeWidth="1.45"
+          strokeWidth="2.2"
         />
         <rect
           x="297"
@@ -967,8 +857,7 @@ export function PrecisionHiFiSvg({
           width="62"
           height="118"
           rx="6"
-          fill="#ffffff"
-          fillOpacity="0.02"
+          fill="url(#prism-speaker-cloth)"
           stroke="#ffffff"
           strokeWidth="0.65"
           strokeOpacity="0.14"
@@ -978,7 +867,7 @@ export function PrecisionHiFiSvg({
         <circle cx="328" cy="86" r="5" fill="#f59e0b" />
         <circle cx="328" cy="86" r="2" fill="#fef3c7" />
         {/* Woven mid-bass woofer */}
-        <circle cx="328" cy="138" r="24" fill="url(#prism-woofer)" stroke="#ffffff" strokeWidth="1.35" strokeOpacity="0.72" />
+        <circle cx="328" cy="138" r="24" fill="url(#prism-woofer)" stroke="#ffffff" strokeWidth="2.2" strokeOpacity="0.72" />
         <circle cx="328" cy="138" r="15.5" stroke="#fbbf24" strokeWidth="0.95" strokeOpacity="0.48" />
         <circle cx="328" cy="138" r="7.2" fill="#fafafa" fillOpacity="0.92" />
       </g>
