@@ -18,6 +18,7 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
+  icons: { icon: { url: "/assets/brand/dark-design.svg", type: "image/svg+xml" } },
   title: "audioreconstruction: Carry the MP3. Make the FLAC when you need it.",
   description:
     "Our audio super-resolution model estimates detail lost during MP3 compression and gives you a reconstructed 44.1 kHz / 16-bit FLAC to keep, in the browser or locally via CLI.",
