@@ -1,5 +1,12 @@
 import { useRef, useSyncExternalStore, type ReactNode } from "react";
-import { motion, useMotionTemplate, useScroll, useTransform, type MotionValue } from "motion/react";
+import {
+  motion,
+  useMotionTemplate,
+  useScroll,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from "motion/react";
 
 export type ScrollImage = {
   src: string;
@@ -17,9 +24,34 @@ type ScrollImageStoryProps = {
   chapters: Chapter[];
   images: ScrollImage[];
   background: ReactNode;
-  closingImage: string;
   staticMotion: boolean;
 };
+
+const SPIRAL_TURNS = 10;
+
+/**
+ * Multi-loop logarithmic (golden-style) spiral, inner pole first so it draws
+ * outward from the center dot. Growth is derived from the loop count so all
+ * SPIRAL_TURNS stay visible and gently widening inside the viewBox.
+ */
+function goldenSpiralPath(): string {
+  const innerRadius = 3.5;
+  const outerRadius = 90;
+  const thetaEnd = SPIRAL_TURNS * 2 * Math.PI;
+  const growth = Math.log(outerRadius / innerRadius) / thetaEnd;
+  const steps = SPIRAL_TURNS * 160;
+  let path = "";
+  for (let i = 0; i <= steps; i += 1) {
+    const theta = (i / steps) * thetaEnd;
+    const radius = innerRadius * Math.exp(growth * theta);
+    const x = (radius * Math.cos(theta)).toFixed(2);
+    const y = (radius * Math.sin(theta)).toFixed(2);
+    path += `${i === 0 ? "M" : "L"}${x} ${y} `;
+  }
+  return path.trim();
+}
+
+const SPIRAL_PATH = goldenSpiralPath();
 
 function FloatingImage({ image, progress }: { image: ScrollImage; progress: MotionValue<number> }) {
   const stops = image.frames.map((_, index) => index / (image.frames.length - 1));
@@ -53,6 +85,45 @@ function FloatingImage({ image, progress }: { image: ScrollImage; progress: Moti
       className="pointer-events-none absolute top-1/2 left-1/2 h-auto w-[max(50vw,36svh)] max-w-none select-none"
       style={{ translate: "-50% -50%", x, y, scale, opacity }}
     />
+  );
+}
+
+/**
+ * Closing beat: a golden-ratio Fibonacci spiral seeded from a center dot, drawn
+ * outward across the scroll, then zoomed into its pole so the Prism is left clean.
+ */
+function GoldenSpiralClosing({ progress }: { progress: MotionValue<number> }) {
+  // Draw begins at 40% scroll and stretches across the story for a slow, smooth reveal;
+  // the pole only zooms out into clean Prism in the final stretch.
+  const opacity = useTransform(progress, [0.4, 0.46, 0.945, 0.99], [0, 1, 1, 0]);
+  const scale = useTransform(progress, [0.945, 1], [1, 3.6]);
+  const rotate = useTransform(progress, [0.4, 0.92], [12, 0]);
+  const pathLength = useTransform(progress, [0.4, 0.92], [0, 1]);
+
+  return (
+    <motion.div
+      aria-hidden="true"
+      data-story-closing-mark
+      className="pointer-events-none absolute top-1/2 left-1/2 aspect-square w-[min(78vmin,44rem)]"
+      style={{ x: "-50%", y: "-50%", opacity, scale }}
+    >
+      <motion.svg
+        viewBox="-100 -100 200 200"
+        className="h-full w-full overflow-visible text-[#faf1e5] [filter:drop-shadow(0_0_7px_rgba(250,241,229,0.16))]"
+        style={{ rotate }}
+      >
+        <motion.path
+          d={SPIRAL_PATH}
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity={0.32}
+          strokeWidth={1.1}
+          strokeLinecap="round"
+          style={{ pathLength }}
+        />
+        <circle cx="0" cy="0" r="2.6" fill="currentColor" fillOpacity={0.5} />
+      </motion.svg>
+    </motion.div>
   );
 }
 
@@ -108,25 +179,26 @@ function AnimatedImageStory({
   chapters,
   images,
   background,
-  closingImage,
 }: Omit<ScrollImageStoryProps, "staticMotion">) {
   const runway = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: runway,
     offset: ["start start", "end end"],
   });
-  const frameInset = useTransform(scrollYProgress, [0, 0.115, 0.93125, 0.99375], [1, 0, 0, 1]);
+  // Spring-smooth the scroll offset so every scroll-linked value glides like the
+  // Framer-built reference instead of snapping 1:1 to raw wheel deltas.
+  const progress = useSpring(scrollYProgress, {
+    stiffness: 100,
+    damping: 30,
+    mass: 0.5,
+    restDelta: 0.0005,
+  });
+  const frameInset = useTransform(progress, [0, 0.115, 0.955, 0.99375], [1, 0, 0, 1]);
   const frameRadius = useTransform(frameInset, [0, 1], [0, 16]);
   const sideInset = useMotionTemplate`calc(max(clamp(16px, 3vw, 24px), 50% - 560px) * ${frameInset})`;
   const bottomInset = useMotionTemplate`calc(clamp(24px, 4vw, 36px) * ${frameInset})`;
   const clipPath = useMotionTemplate`inset(calc(88px * ${frameInset}) ${sideInset} ${bottomInset} ${sideInset} round ${frameRadius}px)`;
-  const imageOpacity = useTransform(
-    scrollYProgress,
-    [0.83, 0.87, 0.895, 0.93125],
-    [0, 0.88, 0.88, 0],
-  );
-  const imageScale = useTransform(scrollYProgress, [0.83, 0.93125], [0.84, 1]);
-  const foregroundOpacity = useTransform(scrollYProgress, [0.84, 0.89], [1, 0]);
+  const foregroundOpacity = useTransform(progress, [0.84, 0.89], [1, 0]);
 
   return (
     <div ref={runway} className="relative h-[500svh]" data-story-runway>
@@ -147,21 +219,14 @@ function AnimatedImageStory({
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           {background}
         </div>
-        <motion.img
-          src={closingImage}
-          alt=""
-          decoding="async"
-          data-story-closing-image
-          className="pointer-events-none absolute top-1/2 left-1/2 max-h-[55svh] w-[min(82%,42rem)] -translate-x-1/2 -translate-y-1/2 object-contain invert"
-          style={{ opacity: imageOpacity, scale: imageScale }}
-        />
+        <GoldenSpiralClosing progress={progress} />
         <motion.div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{ opacity: foregroundOpacity }}
         >
           {images.map((image) => (
-            <FloatingImage key={image.src} image={image} progress={scrollYProgress} />
+            <FloatingImage key={image.src} image={image} progress={progress} />
           ))}
         </motion.div>
 
@@ -174,14 +239,14 @@ function AnimatedImageStory({
             <span aria-hidden="true">
               {headline.split(" ").map((word, index) => (
                 <span key={index}>
-                  <HeadlineWord word={word} index={index} progress={scrollYProgress} />{" "}
+                  <HeadlineWord word={word} index={index} progress={progress} />{" "}
                 </span>
               ))}
             </span>
           </h2>
           <div className="absolute inset-x-0 top-full mx-auto mt-6 grid max-w-[48ch] px-4 text-sm leading-relaxed text-[#f5e4d1] sm:text-base">
             {chapters.map((chapter) => (
-              <ChapterCaption key={chapter.id} chapter={chapter} progress={scrollYProgress} />
+              <ChapterCaption key={chapter.id} chapter={chapter} progress={progress} />
             ))}
           </div>
         </motion.div>
@@ -195,7 +260,6 @@ export function ScrollImageStory({
   chapters,
   images,
   background,
-  closingImage,
   staticMotion,
 }: ScrollImageStoryProps) {
   const hydrated = useSyncExternalStore(
@@ -210,7 +274,6 @@ export function ScrollImageStory({
         chapters={chapters}
         images={images}
         background={background}
-        closingImage={closingImage}
       />
     );
   }
