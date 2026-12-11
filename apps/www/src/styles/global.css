@@ -137,13 +137,11 @@
 }
 
 .hero-blur-in {
-  animation: hero-blur-in var(--dur, 720ms) cubic-bezier(0.16, 1, 0.3, 1)
-    var(--delay, 520ms) both;
+  animation: hero-blur-in var(--dur, 720ms) cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 520ms) both;
 }
 
 .hero-box-in {
-  animation: hero-box-in var(--dur, 640ms) cubic-bezier(0.16, 1, 0.3, 1)
-    var(--delay, 960ms) both;
+  animation: hero-box-in var(--dur, 640ms) cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 960ms) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -179,14 +177,14 @@
   border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  background-color: rgba(246, 244, 239, 0.93);
-  backdrop-filter: blur(32px) saturate(190%);
-  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  background-color: rgba(246, 244, 239, 0.6);
+  backdrop-filter: blur(36px) saturate(200%);
+  -webkit-backdrop-filter: blur(36px) saturate(200%);
   transition: opacity 950ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark .site-header-bar::before {
-  background-color: rgba(10, 11, 15, 0.91);
+  background-color: rgba(10, 11, 15, 0.46);
 }
 
 .site-header-bar[data-glass="true"] {
@@ -367,37 +365,6 @@ html.theme-reveal::view-transition-new(root) {
     mask-image: none;
     animation: none;
   }
-}
-
-/* Continuous Patchbay storytelling section */
-.patchbay-display-title {
-  font-size: clamp(2.35rem, 5.2vw, 4.1rem);
-}
-
-.patchbay-wire-primary {
-  stroke-width: 2.75;
-  filter: drop-shadow(
-    0 0 8px color-mix(in srgb, var(--signal) 65%, transparent)
-  );
-}
-
-.patchbay-wire-secondary {
-  stroke-width: 1.79;
-}
-
-.patchbay-wire-wipe {
-  transition: clip-path 580ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: clip-path;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .patchbay-wire-wipe {
-    transition: none;
-  }
-}
-
-.patchbay-band-alt {
-  background-color: color-mix(in srgb, var(--card) 58%, transparent);
 }
 
 @layer base {

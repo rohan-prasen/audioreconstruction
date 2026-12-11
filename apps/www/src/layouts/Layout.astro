@@ -4,11 +4,25 @@ import "../styles/global.css"
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark" style="color-scheme: dark">
   <head>
     <meta charset="utf-8" />
+    <script is:inline>
+      // Match next-themes' storage key and apply the choice before the first paint.
+      try {
+        const storedTheme = localStorage.getItem("theme")
+        if (storedTheme === "light") {
+          document.documentElement.classList.replace("dark", "light")
+          document.documentElement.style.colorScheme = "light"
+        } else if (storedTheme !== null && storedTheme !== "dark") {
+          localStorage.removeItem("theme")
+        }
+      } catch {
+        // Keep the document's dark default if browser storage is unavailable.
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="/assets/brand/dark-design.svg" type="image/svg+xml" />
+    <link rel="icon" href="/assets/brand/logo-design.svg" type="image/svg+xml" />
     <title
       >audioreconstruction: Carry the MP3. Make the FLAC when you need it.</title
     >

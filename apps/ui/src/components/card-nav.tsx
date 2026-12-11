@@ -83,7 +83,7 @@ export function CardNav({ items, className }: { items: CardNavItem[]; className?
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration }}
-            className="absolute top-[calc(100%+0.5rem)] right-0 z-50 w-[min(20rem,calc(100vw-1.5rem))] space-y-2 rounded-xl border border-border bg-popover/95 p-2 shadow-raised backdrop-blur-md"
+            className="absolute top-[calc(100%+0.5rem)] right-0 z-50 w-[min(20rem,calc(100vw-1.5rem))] space-y-2 rounded-xl border border-border bg-popover/60 p-2 shadow-raised backdrop-blur-xl backdrop-saturate-150"
           >
             {items.map((item, idx) => {
               const content = (
@@ -104,7 +104,7 @@ export function CardNav({ items, className }: { items: CardNavItem[]; className?
               );
 
               const cardClass = cn(
-                "group/card block rounded-lg border border-border bg-card/70 px-3.5 py-3 text-left transition-colors hover:bg-accent/60",
+                "group/card block rounded-lg border border-border bg-card/55 px-3.5 py-3 text-left transition-colors hover:bg-accent/60",
                 item.muted && "opacity-90",
               );
 

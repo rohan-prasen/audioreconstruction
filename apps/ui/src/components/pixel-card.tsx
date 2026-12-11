@@ -108,6 +108,7 @@ function effectiveSpeed(value: number, reducedMotion: boolean) {
 export function PixelCard({
   children,
   className,
+  fieldClassName,
   gap = 5,
   speed = 35,
   colors = "#3a3d44,#2b2e35,#4a4e57",
@@ -116,6 +117,8 @@ export function PixelCard({
 }: {
   children?: React.ReactNode;
   className?: string;
+  /** Extra classes on the pixel-field canvas, e.g. to nudge its alignment. */
+  fieldClassName?: string;
   /** Pixel grid spacing in px. */
   gap?: number;
   /** Shimmer speed (0–100). */
@@ -262,7 +265,11 @@ export function PixelCard({
           bleeds outside the card. Pointer-transparent so content stays
           clickable and child tooltips can overflow the card edge. */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
-        <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 z-0" />
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className={cn("absolute inset-0 z-0", fieldClassName)}
+        />
         <div
           ref={glowRef}
           aria-hidden="true"
