@@ -17,6 +17,7 @@ type ScrollImageStoryProps = {
   chapters: Chapter[];
   images: ScrollImage[];
   background: ReactNode;
+  closingImage: string;
   staticMotion: boolean;
 };
 
@@ -65,10 +66,10 @@ function HeadlineWord({
   progress: MotionValue<number>;
 }) {
   const start = 0.02 + index * 0.012;
-  const end = 0.89 + index * 0.006;
+  const end = 0.775 + index * 0.006;
   const y = useTransform(
     progress,
-    [start, start + 0.055, end, end + 0.07],
+    [start, start + 0.055, end, end + 0.06],
     ["110%", "0%", "0%", "-110%"],
   );
 
@@ -107,6 +108,7 @@ function AnimatedImageStory({
   chapters,
   images,
   background,
+  closingImage,
 }: Omit<ScrollImageStoryProps, "staticMotion">) {
   const runway = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
@@ -118,8 +120,13 @@ function AnimatedImageStory({
   const sideInset = useMotionTemplate`calc(max(clamp(16px, 3vw, 24px), 50% - 560px) * ${frameInset})`;
   const bottomInset = useMotionTemplate`calc(clamp(24px, 4vw, 36px) * ${frameInset})`;
   const clipPath = useMotionTemplate`inset(calc(88px * ${frameInset}) ${sideInset} ${bottomInset} ${sideInset} round ${frameRadius}px)`;
-  const groovesOpacity = useTransform(scrollYProgress, [0.32, 0.58, 0.82, 0.96], [0, 0.75, 1, 0]);
-  const groovesScale = useTransform(scrollYProgress, [0.32, 0.96], [0.45, 1.9]);
+  const imageOpacity = useTransform(
+    scrollYProgress,
+    [0.83, 0.87, 0.895, 0.93125],
+    [0, 0.88, 0.88, 0],
+  );
+  const imageScale = useTransform(scrollYProgress, [0.83, 0.93125], [0.84, 1]);
+  const foregroundOpacity = useTransform(scrollYProgress, [0.84, 0.89], [1, 0]);
 
   return (
     <div ref={runway} className="relative h-[500svh]" data-story-runway>
@@ -140,18 +147,28 @@ function AnimatedImageStory({
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           {background}
         </div>
+        <motion.img
+          src={closingImage}
+          alt=""
+          decoding="async"
+          data-story-closing-image
+          className="pointer-events-none absolute top-1/2 left-1/2 max-h-[55svh] w-[min(82%,42rem)] -translate-x-1/2 -translate-y-1/2 object-contain invert"
+          style={{ opacity: imageOpacity, scale: imageScale }}
+        />
         <motion.div
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-1/2 size-[min(110vw,105svh)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[repeating-radial-gradient(circle,transparent_0_17px,rgba(213,153,108,0.11)_18px,transparent_19px_24px)] [mask-image:radial-gradient(circle,#000_12%,#000_44%,transparent_70%)]"
-          style={{ opacity: groovesOpacity, scale: groovesScale }}
-        />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          className="pointer-events-none absolute inset-0"
+          style={{ opacity: foregroundOpacity }}
+        >
           {images.map((image) => (
             <FloatingImage key={image.src} image={image} progress={scrollYProgress} />
           ))}
-        </div>
+        </motion.div>
 
-        <div className="relative z-10 w-full text-center [text-shadow:0_1px_12px_#100d13,0_2px_32px_#100d13]">
+        <motion.div
+          className="relative z-10 w-full text-center [text-shadow:0_1px_12px_#100d13,0_2px_32px_#100d13]"
+          style={{ opacity: foregroundOpacity }}
+        >
           <h2 className={headlineClass}>
             <span className="sr-only">{headline}</span>
             <span aria-hidden="true">
@@ -167,7 +184,7 @@ function AnimatedImageStory({
               <ChapterCaption key={chapter.id} chapter={chapter} progress={scrollYProgress} />
             ))}
           </div>
-        </div>
+        </motion.div>
       </motion.div>
     </div>
   );
@@ -178,6 +195,7 @@ export function ScrollImageStory({
   chapters,
   images,
   background,
+  closingImage,
   staticMotion,
 }: ScrollImageStoryProps) {
   const hydrated = useSyncExternalStore(
@@ -192,6 +210,7 @@ export function ScrollImageStory({
         chapters={chapters}
         images={images}
         background={background}
+        closingImage={closingImage}
       />
     );
   }

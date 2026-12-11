@@ -217,6 +217,7 @@ export function StoryFilm() {
       headline="The music stays the same."
       chapters={chapters}
       images={images}
+      closingImage="/assets/hi-fi/logo-design.svg"
       background={
         <>
           <div className="h-full w-full opacity-90">
@@ -231,10 +232,8 @@ export function StoryFilm() {
               noise={0}
               glow={0.78}
               saturation={1.2}
-              hoverStrength={2}
-              inertia={0.05}
               resolution={0.5}
-              interactive
+              interactive={false}
               intro
               lightMode={false}
             />
