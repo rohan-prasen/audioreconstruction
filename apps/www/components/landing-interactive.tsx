@@ -1,10 +1,20 @@
 "use client"
 
 import * as React from "react"
-import { ArrowDown, ArrowUpRight, Moon, Pause, Play, Star, Sun } from "lucide-react"
+import {
+  ArrowDown,
+  ArrowUpRight,
+  Moon,
+  Pause,
+  Play,
+  Star,
+  Sun,
+} from "lucide-react"
 import { useTheme } from "next-themes"
+import { toast } from "sonner"
 
 import Aurora from "@workspace/ui/components/Aurora"
+import { CardNav } from "@workspace/ui/components/card-nav"
 import ElectricLogo from "@workspace/ui/components/ElectricLogo"
 import GradientASCII from "@workspace/ui/components/GradientASCII"
 import { GitHubIcon, PyPIIcon } from "@workspace/ui/components/brand-icons"
@@ -29,12 +39,17 @@ import {
 
 const emptySubscribe = () => () => {}
 
-const AnimationContext = React.createContext({ paused: false, toggle: () => {} })
+const AnimationContext = React.createContext({
+  paused: false,
+  toggle: () => {},
+})
 
 export function AnimationProvider({ children }: { children: React.ReactNode }) {
   const [paused, setPaused] = React.useState(false)
   return (
-    <AnimationContext.Provider value={{ paused, toggle: () => setPaused((value) => !value) }}>
+    <AnimationContext.Provider
+      value={{ paused, toggle: () => setPaused((value) => !value) }}
+    >
       {children}
     </AnimationContext.Provider>
   )
@@ -46,13 +61,21 @@ export function useAnimationPaused() {
 
 export function AnimationToggle() {
   const { paused, toggle } = React.useContext(AnimationContext)
+  const handleToggle = () => {
+    toggle()
+    toast(paused ? "Animations resumed" : "Animations paused")
+  }
   return (
     <button
       type="button"
-      onClick={toggle}
+      onClick={handleToggle}
       className="inline-flex min-h-10 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:text-foreground"
     >
-      {paused ? <Play className="size-4" aria-hidden="true" /> : <Pause className="size-4" aria-hidden="true" />}
+      {paused ? (
+        <Play className="size-4" aria-hidden="true" />
+      ) : (
+        <Pause className="size-4" aria-hidden="true" />
+      )}
       {paused ? "Resume animations" : "Pause animations"}
     </button>
   )
@@ -62,7 +85,7 @@ function useIsMounted() {
   return React.useSyncExternalStore(
     emptySubscribe,
     () => true,
-    () => false,
+    () => false
   )
 }
 
@@ -77,9 +100,9 @@ export function GitHubStarButton({
       target="_blank"
       rel="noreferrer"
       aria-label="Star audioreconstruction on GitHub"
-      className="group relative inline-flex size-8 items-center justify-center rounded-md border border-border bg-secondary/65 text-muted-foreground transition-all duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 pointer-coarse:after:absolute pointer-coarse:after:-inset-1 pointer-coarse:after:content-[''] motion-reduce:transition-none"
+      className="group relative inline-flex size-8 items-center justify-center rounded-md border border-border bg-secondary/65 text-muted-foreground transition-all duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:-inset-1 pointer-coarse:after:content-['']"
     >
-      <GitHubIcon className="size-4 transition-transform duration-300 ease-out group-hover:-rotate-6 group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:transform-none" />
+      <GitHubIcon className="size-4 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6 motion-reduce:transition-none motion-reduce:group-hover:transform-none" />
       <span
         aria-hidden="true"
         className="star-glint pointer-events-none absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-background text-signal shadow-xs ring-1 ring-border transition-transform duration-300 ease-out group-hover:scale-125 group-hover:rotate-[24deg] motion-reduce:transition-none motion-reduce:group-hover:transform-none"
@@ -89,10 +112,10 @@ export function GitHubStarButton({
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-2.5 py-1 text-xs font-medium text-popover-foreground opacity-0 shadow-md transition-all duration-200 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none",
+          "pointer-events-none absolute left-1/2 z-50 -translate-x-1/2 rounded-md border border-border bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground opacity-0 shadow-md transition-all duration-200 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none",
           tooltipSide === "bottom"
             ? "top-full mt-2 translate-y-1 group-hover:translate-y-0 group-focus-visible:translate-y-0"
-            : "bottom-full mb-2 -translate-y-1 group-hover:translate-y-0 group-focus-visible:translate-y-0",
+            : "bottom-full mb-2 -translate-y-1 group-hover:translate-y-0 group-focus-visible:translate-y-0"
         )}
       >
         Star on GitHub
@@ -117,13 +140,13 @@ export function SiteHeader() {
       () => {
         setGlassReady(true)
       },
-      reduce ? 0 : 460,
+      reduce ? 0 : 460
     )
     const docsTimer = window.setTimeout(
       () => {
         setDocsWrapped(true)
       },
-      reduce ? 0 : 760,
+      reduce ? 0 : 760
     )
     return () => {
       window.clearTimeout(glassTimer)
@@ -140,7 +163,7 @@ export function SiteHeader() {
         <a
           href="#top"
           aria-label="audioreconstruction home"
-          className="-mx-2 inline-flex min-w-0 shrink items-center rounded-lg px-2 py-2.5 transition-transform duration-200 ease-out hover:scale-[1.015] active:scale-[0.99] sm:-mx-2.5 sm:shrink-0 sm:px-2.5 motion-reduce:transition-none"
+          className="-mx-2 inline-flex min-w-0 shrink items-center rounded-lg px-2 py-2.5 transition-transform duration-200 ease-out hover:scale-[1.015] active:scale-[0.99] motion-reduce:transition-none sm:-mx-2.5 sm:shrink-0 sm:px-2.5"
         >
           <img
             src="/assets/brand/dark-logo.svg"
@@ -172,7 +195,11 @@ export function SiteHeader() {
           <a href="#try" className="transition-colors hover:text-foreground">
             Install
           </a>
-          <DocsConstructionButton variant="header" wrapped={docsWrapped} />
+          <DocsConstructionButton
+            variant="header"
+            wrapped={docsWrapped}
+            onActivate={() => toast("Docs will be available soon")}
+          />
         </nav>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
@@ -182,11 +209,38 @@ export function SiteHeader() {
             variant="outline"
             size="sm"
             render={<a href={APP_URL} />}
-            className="relative h-8 rounded-md px-2.5 text-xs font-medium shadow-none sm:px-3 sm:text-[13px] pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:inset-x-0 pointer-coarse:after:content-['']"
+            className="relative h-8 rounded-md px-2.5 text-xs font-medium shadow-none sm:px-3 sm:text-[13px] pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
           >
             <span>open app</span>
             <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </CossButton>
+
+          <CardNav
+            className="md:hidden"
+            items={[
+              {
+                label: "Story",
+                href: "#story",
+                description: "The listening journey",
+              },
+              {
+                label: "Spectrogram",
+                href: "#evidence",
+                description: "See the reconstruction",
+              },
+              {
+                label: "Install",
+                href: "#try",
+                description: "Run it locally or hosted",
+              },
+              {
+                label: "Docs",
+                description: "Coming soon",
+                muted: true,
+                onSelect: () => toast("Docs will be available soon"),
+              },
+            ]}
+          />
         </div>
       </div>
     </header>
@@ -209,37 +263,37 @@ export function HeroAtmosphere() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
       {/* Stage 0: Big interactive GradientASCII horizon (0ms intro bloom) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-auto absolute inset-0"
-      >
+      <div aria-hidden="true" className="pointer-events-auto absolute inset-0">
+        {/* Dark scheme in dark mode. Light mode swaps the muddy warm stop for
+            a bright on-brand gold (docs-tape yellow) and boosts intensity so
+            the horizon pops against warm paper instead of washing out. */}
         <GradientASCII
           key={String(reducedMotion)}
           paused={paused}
           colors={
             isLight
-              ? ["#a34424", "#b43c43", "#853858", "#6d28a6"]
+              ? ["#c8820c", "#d9531a", "#8f3a63", "#5f2fae"]
               : ["#c57430", "#d94e1f", "#a14469", "#7946c4"]
           }
           shape="horizon"
           characters=" =+xX0S8#@"
           cellSize={18}
-          density={0.84}
-          glyphOpacity={isLight ? 0.92 : 0.9}
-          glow={isLight ? 0.16 : 0.23}
+          density={isLight ? 0.9 : 0.84}
+          glyphOpacity={isLight ? 1 : 0.9}
+          glow={isLight ? 0.46 : 0.23}
           depthOfField={0}
           flicker={0.2}
-          softness={0.5}
+          softness={isLight ? 0.38 : 0.5}
           scale={1.06}
           flow={0.55}
           speed={0.9}
-          gradientOpacity={isLight ? 0.92 : 0.92}
+          gradientOpacity={isLight ? 1 : 0.92}
           grain={0.07}
           mouseInteraction={true}
           scrambleRadius={0.14}
           clickEffect="wave"
           intro={true}
-          lightMode={isLight}
+          lightMode={false}
           className="h-full w-full"
         />
       </div>
@@ -359,7 +413,7 @@ export function EvidenceSpectrogramExplorer() {
               "rounded-[5px] px-3 py-1.5 font-medium transition-colors",
               mode === "slider"
                 ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground",
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
             Drag compare
@@ -372,7 +426,7 @@ export function EvidenceSpectrogramExplorer() {
               "rounded-[5px] px-3 py-1.5 font-medium transition-colors",
               mode === "side-by-side"
                 ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground",
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
             Side by side
@@ -385,11 +439,15 @@ export function EvidenceSpectrogramExplorer() {
           <div className="grid grid-cols-2 items-baseline gap-2 font-mono text-xs tracking-tight tabular-nums">
             <span className="text-left whitespace-nowrap text-muted-foreground">
               <span className="sm:hidden">MP3 256k (&lt;20 kHz)</span>
-              <span className="hidden sm:inline">256 kbps MP3 (&lt;20 kHz)</span>
+              <span className="hidden sm:inline">
+                256 kbps MP3 (&lt;20 kHz)
+              </span>
             </span>
             <span className="text-right whitespace-nowrap text-foreground">
               <span className="sm:hidden">FLAC (up to 22 kHz)</span>
-              <span className="hidden sm:inline">Reconstructed FLAC (22 kHz)</span>
+              <span className="hidden sm:inline">
+                Reconstructed FLAC (22 kHz)
+              </span>
             </span>
           </div>
           <CompareSlider
@@ -423,7 +481,9 @@ export function EvidenceSpectrogramExplorer() {
           <div className="space-y-2 border border-border bg-background/60 p-3">
             <div className="flex items-center justify-between font-mono text-xs tabular-nums">
               <span className="font-medium text-foreground">Input MP3</span>
-              <span className="text-muted-foreground">256 kbps &middot; 44.1 kHz</span>
+              <span className="text-muted-foreground">
+                256 kbps &middot; 44.1 kHz
+              </span>
             </div>
             <img
               src="/evidence/spectrograms/Thriller_256.png"
@@ -528,22 +588,22 @@ export function ThemeToggle({
         data-theme-toggle-anchor={anchor}
         onClick={handleToggle}
         aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
-        className="group relative inline-flex size-8 items-center justify-center rounded-md border border-border bg-secondary/65 text-muted-foreground transition-all duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 pointer-coarse:after:absolute pointer-coarse:after:-inset-1 pointer-coarse:after:content-[''] motion-reduce:transition-none"
+        className="group relative inline-flex size-8 items-center justify-center rounded-md border border-border bg-secondary/65 text-muted-foreground transition-all duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:-inset-1 pointer-coarse:after:content-['']"
       >
         {isDark ? (
           <Sun
-            className="size-3.5 transition-transform duration-300 ease-out group-hover:rotate-45 group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
+            className="size-3.5 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:rotate-45 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
             aria-hidden="true"
           />
         ) : (
           <Moon
-            className="size-3.5 transition-transform duration-300 ease-out group-hover:-rotate-12 group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
+            className="size-3.5 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-12 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
             aria-hidden="true"
           />
         )}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-full left-1/2 z-50 mt-2 -translate-x-1/2 translate-y-1 whitespace-nowrap rounded-md border border-border bg-popover px-2.5 py-1 text-xs font-medium text-popover-foreground opacity-0 shadow-md transition-all duration-200 ease-out group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:transition-none"
+          className="pointer-events-none absolute top-full left-1/2 z-50 mt-2 -translate-x-1/2 translate-y-1 rounded-md border border-border bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground opacity-0 shadow-md transition-all duration-200 ease-out group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:transition-none"
         >
           {isDark ? "Light theme" : "Dark theme"}
         </span>
@@ -563,7 +623,7 @@ export function ThemeToggle({
       {isDark ? (
         <>
           <Sun
-            className="size-3.5 transition-transform duration-300 ease-out group-hover:rotate-45 group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
+            className="size-3.5 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:rotate-45 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
             aria-hidden="true"
           />
           <span>Light</span>
@@ -571,7 +631,7 @@ export function ThemeToggle({
       ) : (
         <>
           <Moon
-            className="size-3.5 transition-transform duration-300 ease-out group-hover:-rotate-12 group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
+            className="size-3.5 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-12 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
             aria-hidden="true"
           />
           <span>Dark</span>
@@ -581,78 +641,73 @@ export function ThemeToggle({
   )
 }
 
-const INITIAL_TAGLINE = "Carry the MP3. Make the FLAC when you need it."
 const CREDIT_PREFIX = "made with ❤️ & thought by "
 const CREDIT_HANDLE = "@RohanPrasen"
 const CREDIT_FULL = CREDIT_PREFIX + CREDIT_HANDLE
 
+// Line caret (|) that keeps blinking, including after typing finishes.
+function BlockCaret() {
+  return (
+    <span
+      aria-hidden="true"
+      className="typewriter-caret ml-0.5 inline-block h-[1.05em] w-[1.5px] translate-y-[0.12em] bg-signal align-baseline"
+    />
+  )
+}
+
+// Types the credit line once (after the Aurora has finished, driven by
+// `active`), from empty — no initial tagline. The block caret persists and
+// keeps blinking once typing is done.
 function FooterTypewriterTagline({ active }: { active: boolean }) {
-  const [phase, setPhase] = React.useState<"idle" | "deleting" | "typing" | "done">("idle")
-  const [text, setText] = React.useState(INITIAL_TAGLINE)
+  const [phase, setPhase] = React.useState<"idle" | "typing" | "done">("idle")
+  const [text, setText] = React.useState("")
 
   React.useEffect(() => {
     if (!active || phase !== "idle") return
 
     const reduce =
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
-
-    const startTimer = window.setTimeout(() => {
-      if (reduce) {
-        setText(CREDIT_FULL)
-        setPhase("done")
-        return
-      }
-      setPhase("deleting")
-    }, 0)
-
-    return () => window.clearTimeout(startTimer)
+    if (reduce) {
+      setText(CREDIT_FULL)
+      setPhase("done")
+      return
+    }
+    setPhase("typing")
   }, [active, phase])
 
   React.useEffect(() => {
-    if (phase === "deleting") {
-      if (text.length === 0) {
-        const pause = window.setTimeout(() => setPhase("typing"), 180)
-        return () => window.clearTimeout(pause)
-      }
-      const timer = window.setTimeout(() => {
-        setText((prev) => prev.slice(0, -1))
-      }, 20)
-      return () => window.clearTimeout(timer)
-    }
+    if (phase !== "typing") return
 
-    if (phase === "typing") {
-      const targetChars = Array.from(CREDIT_FULL)
-      const currentChars = Array.from(text)
-      if (currentChars.length >= targetChars.length) {
-        const finish = window.setTimeout(() => setPhase("done"), 0)
-        return () => window.clearTimeout(finish)
-      }
-      const timer = window.setTimeout(() => {
-        setText(targetChars.slice(0, currentChars.length + 1).join(""))
-      }, 36)
-      return () => window.clearTimeout(timer)
+    const targetChars = Array.from(CREDIT_FULL)
+    const currentChars = Array.from(text)
+    if (currentChars.length >= targetChars.length) {
+      setPhase("done")
+      return
     }
+    const timer = window.setTimeout(() => {
+      setText(targetChars.slice(0, currentChars.length + 1).join(""))
+    }, 42)
+    return () => window.clearTimeout(timer)
   }, [phase, text])
 
-  const isTypingOrDone = phase === "typing" || phase === "done"
   const prefixChars = Array.from(CREDIT_PREFIX)
   const currentChars = Array.from(text)
-  const typedPrefix = isTypingOrDone
-    ? currentChars.slice(0, Math.min(currentChars.length, prefixChars.length)).join("")
-    : text
+  const typedPrefix = currentChars
+    .slice(0, Math.min(currentChars.length, prefixChars.length))
+    .join("")
   const typedHandle =
-    isTypingOrDone && currentChars.length > prefixChars.length
+    currentChars.length > prefixChars.length
       ? currentChars.slice(prefixChars.length).join("")
       : ""
 
   return (
     <span className="inline-grid align-baseline text-xs text-muted-foreground">
-      {/* Invisible sizer holds full tagline dimensions so deletion/retyping causes zero CLS */}
+      {/* Invisible sizer holds the final line's dimensions so typing causes zero CLS */}
       <span
         aria-hidden="true"
-        className="invisible pointer-events-none col-start-1 row-start-1 select-none"
+        className="pointer-events-none invisible col-start-1 row-start-1 select-none"
       >
-        {INITIAL_TAGLINE}
+        {CREDIT_FULL}
       </span>
       <span className="col-start-1 row-start-1">
         {typedPrefix}
@@ -667,12 +722,7 @@ function FooterTypewriterTagline({ active }: { active: boolean }) {
             {typedHandle}
           </a>
         ) : null}
-        {(phase === "deleting" || phase === "typing") && (
-          <span
-            aria-hidden="true"
-            className="typewriter-caret ml-0.5 inline-block h-3.5 w-[1.5px] align-middle bg-signal"
-          />
-        )}
+        {(phase === "typing" || phase === "done") && <BlockCaret />}
       </span>
     </span>
   )
@@ -706,17 +756,17 @@ export function InteractiveAuroraFooter() {
           observer.disconnect()
         }
       },
-      { threshold: 0.2 },
+      { threshold: 0.2 }
     )
 
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
 
-  // Strict 3-beat serial choreography aligned to Aurora's cubic ease-out curve:
+  // Choreography aligned to Aurora's cubic ease-out curve:
   // 1. Aurora unfurls (1 - (1 - t/2400)^3 hits 70% visually at ~790ms) while bar stays boxy
-  // 2. At 70% Aurora (790ms), footer bar slowly glides boxy -> squircle (1450ms, landing right as Aurora finishes at ~2.24s)
-  // 3. Right as squircle finishes settling (2300ms), typewriter replaces the tagline
+  // 2. At 70% Aurora (790ms), the footer bar glides boxy -> squircle AND the
+  //    typewriter starts, in sync (both begin on the same beat).
   React.useEffect(() => {
     if (!footerInView) return
 
@@ -731,18 +781,12 @@ export function InteractiveAuroraFooter() {
       return () => window.clearTimeout(immediate)
     }
 
-    const squircleTimer = window.setTimeout(() => {
+    const startTimer = window.setTimeout(() => {
       setSquircleReady(true)
+      setTypewriterReady(true)
     }, 790)
 
-    const typewriterTimer = window.setTimeout(() => {
-      setTypewriterReady(true)
-    }, 2300)
-
-    return () => {
-      window.clearTimeout(squircleTimer)
-      window.clearTimeout(typewriterTimer)
-    }
+    return () => window.clearTimeout(startTimer)
   }, [footerInView])
 
   return (
@@ -798,7 +842,7 @@ export function InteractiveAuroraFooter() {
             {/* Subtle ambient hover halo behind the electric emblem */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -inset-6 rounded-full opacity-0 scale-95 blur-2xl transition-all duration-700 ease-out group-hover:scale-102 group-hover:opacity-100 motion-reduce:transition-none"
+              className="pointer-events-none absolute -inset-6 scale-95 rounded-full opacity-0 blur-2xl transition-all duration-700 ease-out group-hover:scale-102 group-hover:opacity-100 motion-reduce:transition-none"
               style={{
                 background: isLight
                   ? "radial-gradient(ellipse 56% 52% at 50% 50%, color-mix(in srgb, var(--signal) 15%, transparent) 0%, color-mix(in srgb, var(--signal) 6%, transparent) 48%, transparent 74%)"
@@ -898,16 +942,20 @@ export function InteractiveAuroraFooter() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <DocsConstructionButton variant="footer" wrapped={squircleReady} />
+            <DocsConstructionButton
+              variant="footer"
+              wrapped={squircleReady}
+              onActivate={() => toast("Docs will be available soon")}
+            />
 
             <a
               href={PYPI_URL}
               target="_blank"
               rel="noreferrer"
               aria-label="audioreconstructor package on PyPI"
-              className="group relative inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition-all duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:inset-x-0 pointer-coarse:after:content-[''] motion-reduce:transition-none"
+              className="group relative inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition-all duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
             >
-              <PyPIIcon className="size-3.5 transition-transform duration-300 ease-out group-hover:-translate-y-0.5 group-hover:rotate-6 group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:transform-none" />
+              <PyPIIcon className="size-3.5 transition-transform duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-6 motion-reduce:transition-none motion-reduce:group-hover:transform-none" />
               <span>PyPI</span>
             </a>
 
@@ -916,7 +964,7 @@ export function InteractiveAuroraFooter() {
               target="_blank"
               rel="noreferrer"
               aria-label="Visit Rohan Prasen portfolio"
-              className="group relative inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition-all duration-200 ease-out hover:border-signal/40 hover:bg-secondary hover:text-foreground active:scale-95 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:inset-x-0 pointer-coarse:after:content-[''] motion-reduce:transition-none"
+              className="group relative inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition-all duration-200 ease-out hover:border-signal/40 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
             >
               <span>Portfolio</span>
               <ArrowUpRight

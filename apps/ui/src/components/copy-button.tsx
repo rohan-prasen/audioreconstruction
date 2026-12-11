@@ -17,12 +17,16 @@ export function CopyButton({
   resetAfter = 1600,
   onCopy,
   className,
+  silent = false,
 }: {
   value: string;
   label?: string;
   resetAfter?: number;
   onCopy?: (value: string) => void;
   className?: string;
+  /** Suppress the built-in "Copied" tooltip + announcement (e.g. when the
+   *  caller shows its own toast). The icon check animation is kept. */
+  silent?: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   const [status, setStatus] = useState<Status>("idle");
@@ -79,23 +83,28 @@ export function CopyButton({
       </button>
 
       {/* Out of flow, so appearing never nudges the row. Enters in 150ms,
-          leaves in 100ms: the exit should never hold the eye. */}
-      <span
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 origin-bottom rounded-full bg-foreground px-2 py-1 text-xs font-medium whitespace-nowrap text-background",
-          "transition-[opacity,translate,scale] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-[opacity]",
-          visible
-            ? "translate-y-0 scale-100 opacity-100 duration-150"
-            : "translate-y-1 scale-[0.97] opacity-0 duration-100 motion-reduce:translate-y-0 motion-reduce:scale-100",
-        )}
-      >
-        {message}
-      </span>
+          leaves in 100ms: the exit should never hold the eye. Suppressed when
+          `silent` (the caller shows its own toast instead). */}
+      {!silent && (
+        <>
+          <span
+            aria-hidden
+            className={cn(
+              "pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 origin-bottom rounded-full bg-foreground px-2 py-1 text-xs font-medium whitespace-nowrap text-background",
+              "transition-[opacity,translate,scale] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-[opacity]",
+              visible
+                ? "translate-y-0 scale-100 opacity-100 duration-150"
+                : "translate-y-1 scale-[0.97] opacity-0 duration-100 motion-reduce:translate-y-0 motion-reduce:scale-100",
+            )}
+          >
+            {message}
+          </span>
 
-      <span className="sr-only" aria-live="polite">
-        {visible ? message : ""}
-      </span>
+          <span className="sr-only" aria-live="polite">
+            {visible ? message : ""}
+          </span>
+        </>
+      )}
     </span>
   );
 }
@@ -118,13 +127,7 @@ const MERGE = { duration: 0.12, ease: [0.77, 0, 0.175, 1] } as const;
 // The copy icon acts the copy out: the front sheet slides onto the back one
 // until the two pages are one, and only then does that page give way to a
 // check that draws itself in. Returning, the page splits back into two.
-function CopyGlyph({
-  copied,
-  reduceMotion,
-}: {
-  copied: boolean;
-  reduceMotion: boolean | null;
-}) {
+function CopyGlyph({ copied, reduceMotion }: { copied: boolean; reduceMotion: boolean | null }) {
   const shown = { scale: 1, opacity: 1, filter: "blur(0px)" };
   return (
     <motion.svg
@@ -163,13 +166,7 @@ function CopyGlyph({
   );
 }
 
-function CheckGlyph({
-  copied,
-  reduceMotion,
-}: {
-  copied: boolean;
-  reduceMotion: boolean | null;
-}) {
+function CheckGlyph({ copied, reduceMotion }: { copied: boolean; reduceMotion: boolean | null }) {
   return (
     <motion.svg
       {...GLYPH}

@@ -11,13 +11,24 @@ function ThemeKeyboardShortcut() {
   React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key.toLowerCase() !== "d") return
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return
       if (
-        event.target instanceof Element &&
-        event.target.closest("button, a, input, textarea, select, [contenteditable=true]")
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.defaultPrevented
       )
         return
-      triggerThemeReveal(() => setTheme(resolvedTheme === "dark" ? "light" : "dark"))
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          "button, a, input, textarea, select, [contenteditable=true]"
+        )
+      )
+        return
+      triggerThemeReveal(() =>
+        setTheme(resolvedTheme === "dark" ? "light" : "dark")
+      )
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
