@@ -132,7 +132,7 @@ export function PixelCard({
   const glowRef = React.useRef<HTMLDivElement>(null);
   const pixelsRef = React.useRef<Pixel[]>([]);
   const frameRef = React.useRef<number>(0);
-  const prevTimeRef = React.useRef<number>(performance.now());
+  const prevTimeRef = React.useRef<number>(0);
 
   React.useEffect(() => {
     const container = containerRef.current;
