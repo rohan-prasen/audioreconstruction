@@ -360,6 +360,9 @@ importers:
       shadcn:
         specifier: ^4.24.1
         version: 4.24.1(babel-plugin-macros@3.1.0)
+      sonner:
+        specifier: 2.0.8
+        version: 2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0

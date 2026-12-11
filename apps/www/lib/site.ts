@@ -1,28 +1,26 @@
-export const APP_URL =
-  process.env.NEXT_PUBLIC_APP_URL ?? "https://app.audioreconstruction.org"
+export const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.audioreconstruction.dev";
 
-export const GITHUB_URL =
-  "https://github.com/rohan-prasen/audioreconstruction"
+export const GITHUB_URL = "https://github.com/rohan-prasen/audioreconstruction";
 
-export const PYPI_URL = "https://pypi.org/project/audioreconstructor/"
+export const PYPI_URL = "https://pypi.org/project/audioreconstructor/";
 
-export const TWITTER_URL = "https://x.com/@RohanPrasen"
+export const TWITTER_URL = "https://x.com/@RohanPrasen";
 
 export const PORTFOLIO_URL =
-  process.env.NEXT_PUBLIC_PORTFOLIO_URL ?? "https://rohanprasen.dev"
+  process.env.NEXT_PUBLIC_PORTFOLIO_URL ?? "https://www.rohanprasenkedari.dev";
 
 export interface ListeningScene {
-  number: string
-  id: string
-  title: string
-  shortTitle: string
-  stripCaption: string
-  heading: string
-  body: string
-  detail: string
-  image: string
-  imageAlt: string
-  objectPosition?: string
+  number: string;
+  id: string;
+  title: string;
+  shortTitle: string;
+  stripCaption: string;
+  heading: string;
+  body: string;
+  detail: string;
+  image: string;
+  imageAlt: string;
+  objectPosition?: string;
 }
 
 export const LISTENING_SCENES: ListeningScene[] = [
@@ -68,18 +66,18 @@ export const LISTENING_SCENES: ListeningScene[] = [
       "Mid-century walnut credenza holding a brushed silver stereo amplifier, turntable, vinyl shelves, and twin walnut bookshelf speakers in warm evening light.",
     objectPosition: "center 55%",
   },
-]
+];
 
 export interface SampleClip {
-  id: string
-  label: string
-  description: string
-  mp3Href: string
-  mp3Filename: string
-  mp3Size: string
-  flacHref: string
-  flacFilename: string
-  flacSize: string
+  id: string;
+  label: string;
+  description: string;
+  mp3Href: string;
+  mp3Filename: string;
+  mp3Size: string;
+  flacHref: string;
+  flacFilename: string;
+  flacSize: string;
 }
 
 export const SAMPLE_CLIPS: SampleClip[] = [
@@ -94,7 +92,7 @@ export const SAMPLE_CLIPS: SampleClip[] = [
     flacFilename: "cradles_reconstructed.flac",
     flacSize: "2.5 MiB",
   },
-]
+];
 
 export const CLI_STEPS = [
   {
@@ -112,6 +110,6 @@ export const CLI_STEPS = [
     label: "Reconstruct a track (swap song.mp3 for your file)",
     command: "audioreconstructor enhance --input song.mp3 --output song.flac",
   },
-] as const
+] as const;
 
-export const CLI_FULL_SCRIPT = CLI_STEPS.map((s) => s.command).join("\n")
+export const CLI_FULL_SCRIPT = CLI_STEPS.map((s) => s.command).join("\n");

@@ -1,34 +1,34 @@
 "use client"
 
 import * as React from "react"
-import {
-  ArrowDown,
-  ArrowUpRight,
-  Download,
-  Star,
-  Terminal,
-} from "lucide-react"
+import { ArrowDown, ArrowUpRight, Download, Star, Terminal } from "lucide-react"
 
 import { CompareSlider } from "@workspace/ui/components/compare-slider"
 import { Button as CossButton } from "@workspace/ui/components/coss-button"
 import { CopyButton } from "@workspace/ui/components/copy-button"
+import { PixelCard } from "@workspace/ui/components/pixel-card"
 import { useReducedMotion } from "@workspace/ui/hooks/use-reduced-motion"
 import { cn } from "@workspace/ui/lib/utils"
+import { useTheme } from "next-themes"
+import { toast } from "sonner"
+
+// Graphite pixels on the dark card; soft warm-grey pixels on the light-paper
+// card so the dark command text stays readable in light theme.
+const PIXEL_COLORS_DARK = "#3a3d44,#2b2e35,#4a4e57"
+const PIXEL_COLORS_LIGHT = "#cfc9bd,#d9d4c9,#c2bbac"
 
 import { useAnimationPaused } from "@/components/landing-interactive"
 import { StoryFilm } from "@/components/story-film"
-import {
-  APP_URL,
-  CLI_STEPS,
-  GITHUB_URL,
-  SAMPLE_CLIPS,
-} from "@/lib/site"
+import { APP_URL, CLI_STEPS, GITHUB_URL, SAMPLE_CLIPS } from "@/lib/site"
 
 /* -------------------------------------------------------------------------- */
 /*  Shared scroll-progress hook (rAF-throttled, respects reduced motion)       */
 /* -------------------------------------------------------------------------- */
 
-function useElementScrollProgress(ref: React.RefObject<HTMLElement | null>, enabled: boolean) {
+function useElementScrollProgress(
+  ref: React.RefObject<HTMLElement | null>,
+  enabled: boolean
+) {
   const [progress, setProgress] = React.useState(0)
 
   React.useEffect(() => {
@@ -90,7 +90,7 @@ export function SingleSpectrogramCard({
         "overflow-hidden rounded-xl border border-border bg-card",
         variant === "instrument" && "bg-card/95",
         variant === "calibration" && "bg-background/90",
-        variant === "reference" && "bg-card/80",
+        variant === "reference" && "bg-card/80"
       )}
     >
       {/* Top Instrument Header */}
@@ -118,10 +118,10 @@ export function SingleSpectrogramCard({
                   aria-pressed={isActive}
                   onClick={() => setSplitPos(preset.val)}
                   className={cn(
-                    "relative min-h-8 rounded-[4px] px-3 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:inset-x-0 pointer-coarse:after:content-['']",
+                    "relative min-h-8 rounded-[4px] px-3 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']",
                     isActive
                       ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground",
+                      : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   {preset.label}
@@ -185,14 +185,27 @@ export function SingleSpectrogramCard({
                 />
               }
             />
-
           </div>
         </div>
 
         {/* Semantic Caption + Clear In-Page Sample Anchor */}
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs">
-          <a href="/evidence/spectrograms/cradles_input.png" target="_blank" rel="noreferrer" className="underline underline-offset-4">Open full-size MP3 plot</a>
-          <a href="/evidence/spectrograms/cradles_reconstructed.png" target="_blank" rel="noreferrer" className="underline underline-offset-4">Open full-size FLAC plot</a>
+          <a
+            href="/evidence/spectrograms/cradles_input.png"
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            Open full-size MP3 plot
+          </a>
+          <a
+            href="/evidence/spectrograms/cradles_reconstructed.png"
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            Open full-size FLAC plot
+          </a>
         </div>
         <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-border pt-4">
           <figcaption
@@ -255,6 +268,9 @@ export function CleanInstallTerminal({
 }) {
   const [activeTab, setActiveTab] =
     React.useState<(typeof INSTALL_TABS)[number]["id"]>("pip")
+  const { resolvedTheme } = useTheme()
+  const pixelColors =
+    resolvedTheme === "light" ? PIXEL_COLORS_LIGHT : PIXEL_COLORS_DARK
 
   const current =
     INSTALL_TABS.find((t) => t.id === activeTab) ?? INSTALL_TABS[0]
@@ -284,7 +300,7 @@ export function CleanInstallTerminal({
                     "rounded-[4px] px-2.5 py-1 transition-colors",
                     activeTab === tab.id
                       ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground",
+                      : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   {tab.label}
@@ -294,6 +310,8 @@ export function CleanInstallTerminal({
             <CopyButton
               value={current.install}
               label={`Copy ${current.install}`}
+              silent
+              onCopy={() => toast("Copied to clipboard")}
             />
           </div>
         </div>
@@ -318,27 +336,38 @@ export function CleanInstallTerminal({
               cmd: current.enhance,
               note: "Writes a 44.1 kHz / 16-bit FLAC to keep.",
             },
-          ].map((step) => (
-            <div
+          ].map((step, idx) => (
+            <PixelCard
               key={step.num}
-              className="flex min-w-0 flex-col justify-between gap-2.5 rounded-lg border border-border bg-card/70 p-3.5"
+              active={idx === 0}
+              colors={pixelColors}
+              className="min-h-[150px] rounded-lg border border-border bg-card/70"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-xs text-signal tabular-nums">
-                  {step.num} &middot; {step.title}
-                </span>
-                <CopyButton value={step.cmd} label={`Copy ${step.cmd}`} />
+              <div className="flex h-full min-w-0 flex-col justify-between gap-2.5 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs text-signal tabular-nums">
+                    {step.num} &middot; {step.title}
+                  </span>
+                  <CopyButton
+                    value={step.cmd}
+                    label={`Copy ${step.cmd}`}
+                    silent
+                    onCopy={() => toast("Copied to clipboard")}
+                  />
+                </div>
+                <code className="overflow-x-auto font-mono text-xs whitespace-nowrap text-foreground">
+                  $ {step.cmd}
+                </code>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  {step.note}
+                </p>
               </div>
-              <code className="overflow-x-auto font-mono text-xs whitespace-nowrap text-foreground">
-                $ {step.cmd}
-              </code>
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
-                {step.note}
-              </p>
-            </div>
+            </PixelCard>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">If copying fails, select the command and copy it manually.</p>
+        <p className="text-xs text-muted-foreground">
+          If copying fails, select the command and copy it manually.
+        </p>
       </div>
     )
   }
@@ -357,7 +386,9 @@ export function CleanInstallTerminal({
                 <span className="text-muted-foreground">{item.label}</span>
               </div>
               <code className="block overflow-x-auto font-mono text-xs whitespace-nowrap text-foreground sm:text-[13px]">
-                <span className="mr-2 text-muted-foreground select-none">$</span>
+                <span className="mr-2 text-muted-foreground select-none">
+                  $
+                </span>
                 {item.command}
               </code>
             </div>
@@ -386,7 +417,7 @@ export function CleanInstallTerminal({
                 "rounded-md px-2.5 py-1 transition-colors",
                 activeTab === tab.id
                   ? "bg-secondary font-medium text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               {tab.label}
@@ -409,7 +440,11 @@ export function CleanInstallTerminal({
               <span className="mr-2 text-muted-foreground select-none">$</span>
               <span className="text-foreground">{cmd}</span>
             </div>
-            <CopyButton value={cmd} label={`Copy ${cmd}`} className="shrink-0" />
+            <CopyButton
+              value={cmd}
+              label={`Copy ${cmd}`}
+              className="shrink-0"
+            />
           </div>
         ))}
       </div>
@@ -429,23 +464,23 @@ export function PatchbayStory() {
 
   return (
     <div className="relative">
-      {/* Poster Headline + Polished Wire Flow (untouched) */}
+      {/* Poster headline left, subhead right — normal flow */}
       <div
         ref={bayRef}
-        className="relative overflow-hidden px-5 pt-[4.5rem] pb-[3.25rem] sm:px-8"
+        className="relative grid gap-x-10 gap-y-5 overflow-hidden px-5 pt-[4.5rem] pb-[3.25rem] sm:px-8 lg:grid-cols-12 lg:items-end"
       >
-        <h2 className="max-w-[16ch] font-display text-[clamp(2.15rem,4.4vw,3.55rem)] leading-[1.04] font-bold tracking-[-0.03em] text-balance text-foreground">
+        <h2 className="font-display max-w-[16ch] text-[clamp(2.15rem,4.4vw,3.55rem)] leading-[1.04] font-bold tracking-[-0.03em] text-balance text-foreground lg:col-span-7">
           The music stays the same. Only where you listen changes.
         </h2>
 
-        <p className="mt-4 max-w-[54ch] text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+        <p className="max-w-[48ch] text-sm leading-relaxed text-muted-foreground sm:text-[15px] lg:col-span-5 lg:pb-2 lg:text-base">
           Use music you already have. Keep the file you make. Follow the cable
           from the room where you fell in love with the track to the pocket DAC
           on your commute and the home system waiting at night.
         </p>
 
         {(paused || reducedMotion) && (
-          <div aria-hidden="true" className="mt-10 h-8 w-full">
+          <div aria-hidden="true" className="mt-10 h-8 w-full lg:col-span-12">
             <svg
               viewBox="0 0 1100 32"
               preserveAspectRatio="none"
@@ -459,8 +494,16 @@ export function PatchbayStory() {
                   x2="100%"
                   y2="0%"
                 >
-                  <stop offset="0%" stopColor="var(--signal)" stopOpacity="0.45" />
-                  <stop offset="50%" stopColor="var(--signal)" stopOpacity="1" />
+                  <stop
+                    offset="0%"
+                    stopColor="var(--signal)"
+                    stopOpacity="0.45"
+                  />
+                  <stop
+                    offset="50%"
+                    stopColor="var(--signal)"
+                    stopOpacity="1"
+                  />
                   <stop
                     offset="100%"
                     stopColor="var(--signal)"
@@ -509,7 +552,9 @@ export function PatchbayStory() {
               <g
                 className="patchbay-wire-wipe"
                 style={{
-                  clipPath: reducedMotion ? undefined : `inset(-12px ${Math.max(0, (1 - progress * 1.15) * 100)}% -12px 0)`,
+                  clipPath: reducedMotion
+                    ? undefined
+                    : `inset(-12px ${Math.max(0, (1 - progress * 1.15) * 100)}% -12px 0)`,
                 }}
               >
                 <path
@@ -557,8 +602,9 @@ export function SamplePairsMatrix({ compact = false }: { compact?: boolean }) {
       <div
         className={cn(
           "divide-y divide-border",
-          compact && SAMPLE_CLIPS.length > 1 &&
-            "grid divide-y lg:grid-cols-3 lg:divide-x lg:divide-y-0",
+          compact &&
+            SAMPLE_CLIPS.length > 1 &&
+            "grid divide-y lg:grid-cols-3 lg:divide-x lg:divide-y-0"
         )}
       >
         {SAMPLE_CLIPS.map((clip) => (
@@ -566,7 +612,7 @@ export function SamplePairsMatrix({ compact = false }: { compact?: boolean }) {
             key={clip.id}
             className={cn(
               "flex flex-col gap-3.5 px-5 py-4 transition-colors hover:bg-accent/30 sm:px-8",
-              !compact && "sm:flex-row sm:items-center sm:justify-between",
+              !compact && "sm:flex-row sm:items-center sm:justify-between"
             )}
           >
             <div className="min-w-0 space-y-0.5">
@@ -599,10 +645,7 @@ export function SamplePairsMatrix({ compact = false }: { compact?: boolean }) {
                 download={clip.flacFilename}
                 className="inline-flex h-8 items-center gap-1.5 rounded-md border border-signal/35 bg-signal/12 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-signal/20"
               >
-                <Download
-                  className="size-3 text-signal"
-                  aria-hidden="true"
-                />
+                <Download className="size-3 text-signal" aria-hidden="true" />
                 <span>FLAC</span>
                 <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                   {clip.flacSize}
@@ -616,19 +659,11 @@ export function SamplePairsMatrix({ compact = false }: { compact?: boolean }) {
   )
 }
 
-export function HostedAppLedgerCard({
-  compact = false,
-}: {
-  compact?: boolean
-}) {
+export function HostedAppLedgerCard() {
   return (
-    <div
-      className={cn(
-        "flex min-w-0 flex-col justify-between gap-6",
-        compact && "lg:flex-row lg:items-center lg:gap-8",
-      )}
-    >
-      <div className={cn("space-y-4", compact && "flex-1")}>
+    <div className="flex min-w-0 flex-col gap-6">
+      {/* Top band: heading on the left, the open-app CTA on the right */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
         <div className="space-y-1.5">
           <h3 className="font-display text-xl font-bold tracking-[-0.02em] text-foreground sm:text-2xl">
             Or run it in your browser first
@@ -639,41 +674,42 @@ export function HostedAppLedgerCard({
           </p>
         </div>
 
-        <dl className="divide-y divide-border text-sm">
-          <div className="flex items-center justify-between gap-4 py-2.5">
-            <dt className="text-muted-foreground">Continue as guest</dt>
-            <dd className="font-mono text-xs text-foreground tabular-nums">
-              10 min / 24h &middot; up to 5 tracks
-            </dd>
-          </div>
-          <div className="flex items-center justify-between gap-4 py-2.5">
-            <dt className="text-muted-foreground">Signed in</dt>
-            <dd className="font-mono text-xs text-foreground tabular-nums">
-              100 min / 24h &middot; up to 7 tracks
-            </dd>
-          </div>
-          <div className="flex items-center justify-between gap-4 py-2.5">
-            <dt className="text-muted-foreground">File limit</dt>
-            <dd className="font-mono text-xs text-foreground tabular-nums">
-              25 MB per MP3 &middot; same model
-            </dd>
-          </div>
-        </dl>
+        <div className="space-y-2.5 sm:w-[240px] sm:shrink-0">
+          <CossButton
+            size="lg"
+            render={<a href={APP_URL} />}
+            className="h-11 w-full rounded-md text-sm font-semibold shadow-none"
+          >
+            open app
+            <ArrowUpRight className="size-4" aria-hidden="true" />
+          </CossButton>
+          <p className="text-center text-xs text-muted-foreground">
+            Choose sign-in or one-click guest access on entry.
+          </p>
+        </div>
       </div>
 
-      <div className={cn("space-y-2.5", compact && "lg:w-[240px] lg:shrink-0")}>
-        <CossButton
-          size="lg"
-          render={<a href={APP_URL} />}
-          className="h-11 w-full rounded-md text-sm font-semibold shadow-none"
-        >
-          open app
-          <ArrowUpRight className="size-4" aria-hidden="true" />
-        </CossButton>
-        <p className="text-center text-xs text-muted-foreground">
-          Choose sign-in or one-click guest access on entry.
-        </p>
-      </div>
+      {/* Bottom band: allowance ledger spanning the full width */}
+      <dl className="divide-y divide-border border-t border-border text-sm">
+        <div className="flex items-center justify-between gap-4 py-2.5">
+          <dt className="text-muted-foreground">Continue as guest</dt>
+          <dd className="font-mono text-xs text-foreground tabular-nums">
+            10 min / 24h &middot; up to 5 tracks
+          </dd>
+        </div>
+        <div className="flex items-center justify-between gap-4 py-2.5">
+          <dt className="text-muted-foreground">Signed in</dt>
+          <dd className="font-mono text-xs text-foreground tabular-nums">
+            100 min / 24h &middot; up to 7 tracks
+          </dd>
+        </div>
+        <div className="flex items-center justify-between gap-4 py-2.5">
+          <dt className="text-muted-foreground">File limit</dt>
+          <dd className="font-mono text-xs text-foreground tabular-nums">
+            25 MB per MP3 &middot; same model
+          </dd>
+        </div>
+      </dl>
     </div>
   )
 }
@@ -683,7 +719,9 @@ export function InstallMetaRow() {
     <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
       <p className="inline-flex items-center gap-2 font-mono text-xs text-muted-foreground">
         <Terminal className="size-3.5 text-signal" aria-hidden="true" />
-        <span>Runs offline via ONNX Runtime &middot; macOS, Linux, Windows</span>
+        <span>
+          Runs offline via ONNX Runtime &middot; macOS, Linux, Windows
+        </span>
       </p>
       <a
         href={GITHUB_URL}

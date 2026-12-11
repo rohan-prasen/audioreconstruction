@@ -18,6 +18,8 @@ export interface DocsConstructionButtonProps {
    */
   wrapped?: boolean;
   className?: string;
+  /** Fired on click / Enter / Space (Docs stays "coming soon" — use for a toast). */
+  onActivate?: () => void;
 }
 
 /**
@@ -28,6 +30,7 @@ export function DocsConstructionButton({
   variant = "header",
   wrapped = true,
   className,
+  onActivate,
 }: DocsConstructionButtonProps) {
   const isFooter = variant === "footer";
 
@@ -37,10 +40,14 @@ export function DocsConstructionButton({
       tabIndex={0}
       aria-disabled="true"
       aria-label="Docs, coming soon"
-      onClick={(event) => event.preventDefault()}
+      onClick={(event) => {
+        event.preventDefault();
+        onActivate?.();
+      }}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
+          onActivate?.();
         }
       }}
       className={cn(
