@@ -195,6 +195,12 @@ data/
 - Upload limit on both inference servers: 25 MB / 6 minutes duration
 - Every module, crate, or package MUST have separate `src/` and `tests/` folders: keep all tests under `tests/` (in Rust crates, place unit tests in `tests/unit/<module>.rs` linked via `#[cfg(test)] #[path = "../tests/unit/<module>.rs"] mod tests;`) and never leave inline test blocks inside `src/` files.
 
+## Git Workflow
+
+- Never commit directly to `main` in this repository. Create a temporary branch before the first commit for each task and make all task commits there.
+- Keep commits small and logically scoped. Use Conventional Commits for every commit (`<type>[optional scope]: <description>`) and follow the allowed commit types in the global engineering workflow.
+- Keep the branch local until the task is complete and the user asks you to push the code and open a pull request. Then rename the temporary branch to a meaningful name that follows the branch naming conventions, push that branch, and open the pull request from it.
+
 ## Agent skills
 
 ### Issue tracker
