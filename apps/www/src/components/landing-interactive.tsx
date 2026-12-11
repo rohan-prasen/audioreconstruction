@@ -163,20 +163,19 @@ export function SiteHeader() {
         <a
           href="#top"
           aria-label="audioreconstruction home"
-          className="-mx-2 inline-flex min-w-0 shrink items-center rounded-lg px-2 py-2.5 transition-transform duration-200 ease-out hover:scale-[1.015] active:scale-[0.99] motion-reduce:transition-none sm:-mx-2.5 sm:shrink-0 sm:px-2.5"
+          className="-mx-2 inline-flex min-w-0 shrink items-center gap-1.5 rounded-lg px-2 py-2.5 transition-transform duration-200 ease-out hover:scale-[1.015] active:scale-[0.99] motion-reduce:transition-none sm:-mx-2.5 sm:shrink-0 sm:gap-2 sm:px-2.5"
         >
           <img
-            src="/assets/brand/dark-logo.svg"
+            src="/assets/brand/logo-design.svg"
             alt=""
-            className="hidden h-[10.5px] w-auto select-none min-[400px]:h-[12.5px] sm:h-[16px] dark:block"
+            width={1739}
+            height={798}
+            className="h-[18px] w-auto shrink-0 select-none sm:h-5 dark:invert"
             draggable={false}
           />
-          <img
-            src="/assets/brand/light-logo.svg"
-            alt=""
-            className="block h-[10.5px] w-auto select-none min-[400px]:h-[12.5px] sm:h-[16px] dark:hidden"
-            draggable={false}
-          />
+          <span className="font-display hidden truncate text-[11px] leading-none font-semibold tracking-[-0.04em] text-foreground min-[420px]:block min-[480px]:text-sm sm:text-xl">
+            audioreconstruction
+          </span>
         </a>
 
         <nav
@@ -738,7 +737,6 @@ export function InteractiveAuroraFooter() {
   const [footerInView, setFooterInView] = React.useState(false)
   const [squircleReady, setSquircleReady] = React.useState(false)
   const [typewriterReady, setTypewriterReady] = React.useState(false)
-  const [logoHovered, setLogoHovered] = React.useState(false)
 
   React.useEffect(() => {
     const node = footerRef.current
@@ -830,14 +828,12 @@ export function InteractiveAuroraFooter() {
           <div
             role="img"
             aria-label="audioreconstruction electric emblem showing discrete digital blocks weaving into continuous acoustic waves"
-            onPointerEnter={() => setLogoHovered(true)}
-            onPointerLeave={() => setLogoHovered(false)}
             className="group relative mx-auto h-[270px] w-full max-w-[1060px] select-none sm:h-[380px] lg:h-[470px]"
           >
             {/* Subtle ambient hover halo behind the electric emblem */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -inset-6 scale-95 rounded-full opacity-0 blur-2xl transition-all duration-700 ease-out group-hover:scale-102 group-hover:opacity-100 motion-reduce:transition-none"
+              className="pointer-events-none absolute -inset-6 scale-102 rounded-full opacity-100 blur-2xl"
               style={{
                 background: isLight
                   ? "radial-gradient(ellipse 56% 52% at 50% 50%, color-mix(in srgb, var(--signal) 15%, transparent) 0%, color-mix(in srgb, var(--signal) 6%, transparent) 48%, transparent 74%)"
@@ -869,51 +865,11 @@ export function InteractiveAuroraFooter() {
                 arcs={0.9}
                 strands={4}
                 flicker={0.45}
-                intensity={
-                  isLight
-                    ? logoHovered
-                      ? 1.24
-                      : 1.06
-                    : logoHovered
-                      ? 0.88
-                      : 0.74
-                }
-                glow={
-                  isLight
-                    ? logoHovered
-                      ? 0.64
-                      : 0.34
-                    : logoHovered
-                      ? 0.62
-                      : 0.28
-                }
-                fill={
-                  isLight
-                    ? logoHovered
-                      ? 1.7
-                      : 1.45
-                    : logoHovered
-                      ? 0.56
-                      : 0.42
-                }
-                color={
-                  isLight
-                    ? logoHovered
-                      ? "#fff7e2"
-                      : "#ffefc7"
-                    : logoHovered
-                      ? "#e8b874"
-                      : "#c99654"
-                }
-                glowColor={
-                  isLight
-                    ? logoHovered
-                      ? "#b85c14"
-                      : "#9a4a12"
-                    : logoHovered
-                      ? "#c98018"
-                      : "#8a5a22"
-                }
+                intensity={isLight ? 1.24 : 0.88}
+                glow={isLight ? 0.64 : 0.62}
+                fill={isLight ? 1.7 : 0.56}
+                color={isLight ? "#fff7e2" : "#e8b874"}
+                glowColor={isLight ? "#b85c14" : "#c98018"}
                 theme="dark"
                 className="h-full w-full"
               />
@@ -924,7 +880,7 @@ export function InteractiveAuroraFooter() {
         {/* Footer utility bar: stays boxy until Aurora hits 70%, glides to squircle, then starts typewriter */}
         <div
           data-squircle={squircleReady ? "true" : "false"}
-          className="footer-bar-squircle mx-3 flex flex-col justify-between gap-5 border-x border-t border-border bg-background/85 px-5 py-5 backdrop-blur-md sm:mx-0 sm:flex-row sm:items-center sm:gap-4 sm:px-8"
+          className="footer-bar-squircle mx-3 flex flex-col justify-between gap-5 border-x border-t border-border bg-background/48 px-5 py-5 backdrop-blur-2xl backdrop-saturate-200 sm:mx-0 sm:flex-row sm:items-center sm:gap-4 sm:px-8"
         >
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <a

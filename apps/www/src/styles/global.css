@@ -177,14 +177,14 @@
   border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  background-color: rgba(246, 244, 239, 0.93);
-  backdrop-filter: blur(32px) saturate(190%);
-  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  background-color: rgba(246, 244, 239, 0.6);
+  backdrop-filter: blur(36px) saturate(200%);
+  -webkit-backdrop-filter: blur(36px) saturate(200%);
   transition: opacity 950ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark .site-header-bar::before {
-  background-color: rgba(10, 11, 15, 0.91);
+  background-color: rgba(10, 11, 15, 0.46);
 }
 
 .site-header-bar[data-glass="true"] {
