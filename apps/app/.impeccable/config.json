@@ -1,0 +1,20 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-12-11T13:08:27.995Z",
+        "reason": "pre-existing font choice carried over unchanged from the original Next.js layout.tsx during the Vite migration; migration scope didn't include a typography redesign"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "createdAt": "2026-12-11T13:08:28.011Z",
+        "reason": "pre-existing font choice carried over unchanged from the original Next.js layout.tsx during the Vite migration; migration scope didn't include a typography redesign"
+      }
+    ]
+  }
+}

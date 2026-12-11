@@ -14,3 +14,7 @@ catalog:
   vite-plus: 1.9.0
 overrides:
   vite@*: "catalog:"
+minimumReleaseAgeExclude:
+  - "@clerk/mosaic@0.19.0"
+  - "@clerk/react@6.21.0"
+  - "@clerk/shared@4.53.1"

@@ -1,6 +1,6 @@
-# Next.js template
+# Vite template
 
-This is a Next.js template with shadcn/ui.
+This is a Vite + React template with shadcn/ui.
 
 ## Adding components
 
