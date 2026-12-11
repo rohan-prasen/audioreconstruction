@@ -1,0 +1,58 @@
+import { StrictMode } from "react"
+import { createRoot } from "react-dom/client"
+import { BrowserRouter, Route, Routes, useNavigate } from "react-router"
+import { ClerkProvider } from "@clerk/react"
+import { shadcn } from "@clerk/ui/themes"
+
+import "./index.css"
+import { ThemeProvider } from "@/components/theme-provider"
+import { AuthEntry } from "@/components/auth-entry"
+import HomePage from "@/pages/home"
+import SignInPage from "@/pages/sign-in"
+import SignUpPage from "@/pages/sign-up"
+
+const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
+
+if (!PUBLISHABLE_KEY) {
+  throw new Error("Add your Clerk Publishable Key to the .env file")
+}
+
+function RootLayout() {
+  const navigate = useNavigate()
+
+  return (
+    <ClerkProvider
+      publishableKey={PUBLISHABLE_KEY}
+      appearance={{ theme: shadcn }}
+      routerPush={(to) => navigate(to)}
+      routerReplace={(to) => navigate(to, { replace: true })}
+      signInUrl={import.meta.env.VITE_CLERK_SIGN_IN_URL ?? "/sign-in"}
+      signUpUrl={import.meta.env.VITE_CLERK_SIGN_UP_URL ?? "/sign-up"}
+      signInFallbackRedirectUrl={
+        import.meta.env.VITE_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL ?? "/"
+      }
+      signUpFallbackRedirectUrl={
+        import.meta.env.VITE_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL ?? "/"
+      }
+    >
+      <ThemeProvider>
+        <AuthEntry>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            {/* Splat routes: Clerk needs nested paths for verification steps */}
+            <Route path="/sign-in/*" element={<SignInPage />} />
+            <Route path="/sign-up/*" element={<SignUpPage />} />
+          </Routes>
+        </AuthEntry>
+      </ThemeProvider>
+    </ClerkProvider>
+  )
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <RootLayout />
+    </BrowserRouter>
+  </StrictMode>,
+)
