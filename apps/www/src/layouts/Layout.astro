@@ -1,0 +1,52 @@
+---
+import "lenis/dist/lenis.css"
+import "../styles/global.css"
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/assets/brand/dark-design.svg" type="image/svg+xml" />
+    <title
+      >audioreconstruction: Carry the MP3. Make the FLAC when you need it.</title
+    >
+    <meta
+      name="description"
+      content="Our audio super-resolution model estimates detail lost during MP3 compression and gives you a reconstructed 44.1 kHz / 16-bit FLAC to keep, in the browser or locally via CLI."
+    />
+    <meta
+      property="og:title"
+      content="audioreconstruction: Carry the MP3. Make the FLAC when you need it."
+    />
+    <meta
+      property="og:description"
+      content="Estimate high-frequency detail lost during MP3 compression and keep the reconstructed FLAC for any player or listening setup."
+    />
+    <meta property="og:type" content="website" />
+    <style>
+      @font-face {
+        font-family: "Geist";
+        font-style: normal;
+        font-weight: 100 900;
+        font-display: swap;
+        src: url("/fonts/geist-sans-variable.woff2") format("woff2-variations");
+      }
+      @font-face {
+        font-family: "Geist Mono";
+        font-style: normal;
+        font-weight: 100 900;
+        font-display: swap;
+        src: url("/fonts/geist-mono-variable.woff2") format("woff2-variations");
+      }
+      :root {
+        --font-geist-sans: "Geist", system-ui, sans-serif;
+        --font-geist-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

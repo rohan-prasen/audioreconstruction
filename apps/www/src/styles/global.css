@@ -1,9 +1,10 @@
 @import "tailwindcss" source(none);
-@source "../app";
+@source "../pages";
+@source "../layouts";
 @source "../components";
 @source "../hooks";
 @source "../lib";
-@source "../../ui/src";
+@source "../../../ui/src";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 

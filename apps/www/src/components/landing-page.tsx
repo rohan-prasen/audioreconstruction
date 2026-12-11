@@ -1,7 +1,7 @@
-import type { CSSProperties } from "react";
-import { ArrowRight } from "lucide-react";
+import type { CSSProperties } from "react"
+import { ArrowRight } from "lucide-react"
 
-import { Button as CossButton } from "@workspace/ui/components/coss-button";
+import { Button as CossButton } from "@workspace/ui/components/coss-button"
 
 import {
   AnimationProvider,
@@ -9,7 +9,7 @@ import {
   HeroAtmosphere,
   InteractiveAuroraFooter,
   SiteHeader,
-} from "@/components/landing-interactive";
+} from "@/components/landing-interactive"
 import {
   CleanInstallTerminal,
   HostedAppLedgerCard,
@@ -17,12 +17,15 @@ import {
   PatchbayStory,
   SamplePairsMatrix,
   SingleSpectrogramCard,
-} from "@/components/story-variants";
+} from "@/components/story-variants"
 
 export default function LandingPage() {
   return (
     <AnimationProvider>
-      <div id="top" className="relative min-h-svh bg-background text-foreground">
+      <div
+        id="top"
+        className="relative min-h-svh bg-background text-foreground"
+      >
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3.5 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
@@ -55,7 +58,9 @@ export default function LandingPage() {
                     >
                       Carry the MP3.
                       <br />
-                      <span className="lg:whitespace-nowrap">Make the FLAC when you need it.</span>
+                      <span className="lg:whitespace-nowrap">
+                        Make the FLAC when you need it.
+                      </span>
                     </h1>
 
                     <p
@@ -68,8 +73,8 @@ export default function LandingPage() {
                         } as CSSProperties
                       }
                     >
-                      Our model estimates detail lost during compression and gives you a
-                      reconstructed FLAC to keep.
+                      Our model estimates detail lost during compression and
+                      gives you a reconstructed FLAC to keep.
                     </p>
 
                     <div
@@ -122,7 +127,9 @@ export default function LandingPage() {
                       </div>
                       <div className="flex items-center justify-between gap-4 py-2.5 text-xs">
                         <dt className="text-muted-foreground">Where it runs</dt>
-                        <dd className="font-medium text-foreground">Hosted app or local CLI</dd>
+                        <dd className="font-medium text-foreground">
+                          Hosted app or local CLI
+                        </dd>
                       </div>
                       <div className="flex items-center justify-between gap-4 py-2.5 text-xs">
                         <dt className="text-muted-foreground">Guest access</dt>
@@ -141,16 +148,28 @@ export default function LandingPage() {
               aria-label="Section navigation"
               className="mx-auto flex max-w-[1160px] items-center justify-between bg-card/60 px-5 py-2 text-xs font-medium text-muted-foreground md:hidden"
             >
-              <a href="#story" className="py-1 transition-colors hover:text-foreground">
+              <a
+                href="#story"
+                className="py-1 transition-colors hover:text-foreground"
+              >
                 Story
               </a>
-              <a href="#evidence" className="py-1 transition-colors hover:text-foreground">
+              <a
+                href="#evidence"
+                className="py-1 transition-colors hover:text-foreground"
+              >
                 Spectrogram
               </a>
-              <a href="#evidence-samples" className="py-1 transition-colors hover:text-foreground">
+              <a
+                href="#evidence-samples"
+                className="py-1 transition-colors hover:text-foreground"
+              >
                 Samples
               </a>
-              <a href="#try-cli" className="py-1 transition-colors hover:text-foreground">
+              <a
+                href="#try-cli"
+                className="py-1 transition-colors hover:text-foreground"
+              >
                 Install
               </a>
             </nav>
@@ -170,8 +189,9 @@ export default function LandingPage() {
                   Inspect the spectrum.
                 </h2>
                 <p className="max-w-[46ch] text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-                  Compare the same passage of Cradles by Sub Urban in the input MP3 and
-                  reconstructed FLAC. Drag the divider to inspect both plots.
+                  Compare the same passage of Cradles by Sub Urban in the input
+                  MP3 and reconstructed FLAC. Drag the divider to inspect both
+                  plots.
                 </p>
               </div>
 
@@ -184,14 +204,18 @@ export default function LandingPage() {
 
             {/* INSTALL (Variant 2 — Full-Width Command Deck + Compact Hosted App Dock) */}
             <section id="try" className="relative scroll-mt-20">
-              <div id="try-cli" className="scroll-mt-20 space-y-6 px-5 py-12 sm:px-8 sm:py-14">
+              <div
+                id="try-cli"
+                className="scroll-mt-20 space-y-6 px-5 py-12 sm:px-8 sm:py-14"
+              >
                 <div className="flex flex-wrap items-end justify-between gap-4">
                   <div className="min-w-0 space-y-2">
                     <h2 className="font-display text-3xl leading-[1.06] font-bold tracking-[-0.025em] wrap-anywhere text-foreground sm:text-4xl">
                       Install audioreconstructor
                     </h2>
                     <p className="max-w-[56ch] text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-                      Run the local Rust-backed ONNX engine offline on macOS, Linux, or Windows.
+                      Run the local Rust-backed ONNX engine offline on macOS,
+                      Linux, or Windows.
                     </p>
                   </div>
                   <InstallMetaRow />
@@ -210,5 +234,5 @@ export default function LandingPage() {
         <InteractiveAuroraFooter />
       </div>
     </AnimationProvider>
-  );
+  )
 }

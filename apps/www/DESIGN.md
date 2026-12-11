@@ -185,8 +185,8 @@ A dark matte-obsidian monochrome chassis anchored by bone-white primary ink, a d
 ## Typography
 
 **Display Font:** `Almarai` (self-hosted WOFF2 at `apps/www/public/fonts/almarai-400-latin.woff2` and `apps/www/public/fonts/almarai-700-latin.woff2`, bound via `@font-face` and `--font-heading` / `.font-display`; fallback `Geist, system-ui, sans-serif`)
-**Body Font:** `Geist` (loaded via `next/font/google` in `apps/www/app/layout.tsx` as `--font-geist-sans`, bound to `--font-sans`; fallback `system-ui, sans-serif`)
-**Label/Mono Font:** `Geist Mono` (loaded via `next/font/google` in `apps/www/app/layout.tsx` as `--font-geist-mono`, bound to `--font-mono`; fallback `ui-monospace, SFMono-Regular, monospace`)
+**Body Font:** `Geist` (self-hosted via the `geist` package, imported in `apps/www/src/layouts/Layout.astro` as `--font-geist-sans`, bound to `--font-sans`; fallback `system-ui, sans-serif`)
+**Label/Mono Font:** `Geist Mono` (self-hosted via the `geist` package, imported in `apps/www/src/layouts/Layout.astro` as `--font-geist-mono`, bound to `--font-mono`; fallback `ui-monospace, SFMono-Regular, monospace`)
 
 **Character:** Compact, geometric bold `Almarai` display headlines bring authoritative hardware-label solidity, paired with neutral `Geist` prose for effortless reading and crisp `Geist Mono` telemetry for frequencies, bitrates, file sizes, and shell commands.
 

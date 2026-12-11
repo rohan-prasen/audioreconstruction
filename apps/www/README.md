@@ -1,21 +1,5 @@
-# Next.js template
+# www
 
-This is a Next.js template with shadcn/ui.
+Astro + React islands marketing site, styled with shadcn (`base-luma`). Shared UI components come from `@workspace/ui` (`apps/ui`) — this package only composes pages, it never adds its own `components/ui/*`.
 
-## Adding components
-
-To add components to your app, run the following command:
-
-```bash
-npx shadcn@latest add button
-```
-
-This will place the ui components in the `components` directory.
-
-## Using components
-
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button";
-```
+Run from `apps/` with `vp run --filter ./www dev` / `vp run --filter ./www --cache build` (see the monorepo `AGENTS.md`).

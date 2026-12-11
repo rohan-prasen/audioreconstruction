@@ -11,12 +11,9 @@
 # testing
 /coverage
 
-# next.js
-/.next/
-/out/
-
-# production
-/build
+# astro
+/.astro/
+/dist/
 
 # misc
 .DS_Store
@@ -36,7 +33,6 @@ pnpm-debug.log*
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 
 # impeccable-live-ignore-start
 .impeccable/hook.cache.json
