@@ -222,7 +222,8 @@ export function StoryFilm() {
           <div className="h-full w-full opacity-90">
             <Prism
               colors={PRISM_BRAND_COLORS}
-              animationType="static"
+              animationType="rotate"
+              timeScale={0.5}
               height={3.5}
               baseWidth={5.5}
               scale={3.6}
@@ -234,7 +235,7 @@ export function StoryFilm() {
               inertia={0.05}
               resolution={0.5}
               interactive
-              intro={false}
+              intro
               lightMode={false}
             />
           </div>
