@@ -198,6 +198,8 @@ data/
 ## Git Workflow
 
 - Never commit directly to `main` in this repository. Create a temporary branch before the first commit for each task and make all task commits there.
+- Use only one temporary branch through the whole conversation. Never create more than one branch in a single conversation or thread; keep making commits on that same branch and, when the time comes, rename and push it.
+- Do not add unnecessary files (build output, caches, generated dirs) or secrets to source control. Add them to `.gitignore` before pushing.
 - Keep commits small and logically scoped. Use Conventional Commits for every commit (`<type>[optional scope]: <description>`) and follow the allowed commit types in the global engineering workflow.
 - Keep the branch local until the task is complete and the user asks you to push the code and open a pull request. Then rename the temporary branch to a meaningful name that follows the branch naming conventions, push that branch, and open the pull request from it.
 - Use the `mattpocock-skills:pr` skill to write the pull request description. Use a clear Conventional Commit title in the form `<type>[optional scope]: <description>` that summarizes the full change.
