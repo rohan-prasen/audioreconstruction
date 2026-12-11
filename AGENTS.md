@@ -152,7 +152,10 @@ Vite+ (`vp`) + pnpm workspace orchestrated from `apps/` via `apps/vite.config.ts
 
 - `apps/ui` (`@workspace/ui`) is the design system for `apps/www/`, the `apps/app/` rewrite, and `apps/docs/`.
 - **Any new UI or style component must be added to `apps/ui/src/` first and then consumed via `import`.** Never declare or create components or shared styles separately inside an app package (including `shadcn add` output under an app's `components/ui/`). App packages hold only route/page composition.
-- `apps/www/` and `apps/app/` are Next.js apps (read `node_modules/next/dist/docs/` before coding); `apps/docs/` is Astro + Starlight. Product intent lives in `PRODUCT.md`.
+- Shu (vermilion) only ever means "the search found this". Selection is ink.
+- Nothing animates on its own. Motion answers input and is interruptible.
+- Without a GPU, motion becomes short fades.
+- `apps/www/` is Astro + React + shadcn (UI SDK); `apps/app/` is Vite + React + shadcn (UI SDK); `apps/docs/` is Astro + Starlight. Product intent lives in `PRODUCT.md`.
 
 #### Frontend UI work Agent boundaries
 
