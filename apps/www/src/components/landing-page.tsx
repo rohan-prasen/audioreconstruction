@@ -22,7 +22,7 @@ import {
 export default function LandingPage() {
   return (
     <AnimationProvider>
-      <div id="top" className="relative min-h-svh bg-background text-foreground">
+      <div id="top" className="relative min-h-svh overflow-x-clip bg-background text-foreground">
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3.5 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
@@ -40,7 +40,7 @@ export default function LandingPage() {
             <div className="relative overflow-hidden">
               <HeroAtmosphere />
 
-              <div className="relative z-10 mx-auto flex min-h-[580px] max-w-[1160px] flex-col justify-end px-5 pt-44 pb-10 sm:min-h-[92svh] sm:px-8 sm:pt-52 sm:pb-14 lg:min-h-[100svh] lg:pt-56 lg:pb-16">
+              <div className="relative z-10 mx-auto flex min-h-svh max-w-[1160px] flex-col justify-end px-5 pt-44 pb-10 sm:min-h-[92svh] sm:px-8 sm:pt-52 sm:pb-14 lg:min-h-[100svh] lg:pt-56 lg:pb-16">
                 <div className="grid gap-7 lg:grid-cols-12 lg:items-end lg:gap-8">
                   <div className="lg:col-span-8">
                     <h1
@@ -135,25 +135,6 @@ export default function LandingPage() {
                 </div>
               </div>
             </div>
-
-            {/* Compact mobile jump strip anchored cleanly between upper hero and proof stage */}
-            <nav
-              aria-label="Section navigation"
-              className="mx-auto flex max-w-[1160px] items-center justify-between bg-card/60 px-5 py-2 text-xs font-medium text-muted-foreground md:hidden"
-            >
-              <a href="#story" className="py-1 transition-colors hover:text-foreground">
-                Story
-              </a>
-              <a href="#evidence" className="py-1 transition-colors hover:text-foreground">
-                Spectrogram
-              </a>
-              <a href="#evidence-samples" className="py-1 transition-colors hover:text-foreground">
-                Samples
-              </a>
-              <a href="#try-cli" className="py-1 transition-colors hover:text-foreground">
-                Install
-              </a>
-            </nav>
           </section>
 
           <section id="story" className="relative scroll-mt-20">
@@ -168,7 +149,7 @@ export default function LandingPage() {
                 <h2 className="font-display text-3xl leading-[1.06] font-bold tracking-[-0.025em] text-balance text-foreground sm:text-4xl">
                   Inspect the spectrum.
                 </h2>
-                <p className="max-w-[46ch] text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+                <p className="max-w-[46ch] text-sm leading-relaxed text-pretty text-muted-foreground sm:text-[15px]">
                   Compare the same passage of Cradles by Sub Urban in the input MP3 and
                   reconstructed FLAC. Drag the divider to inspect both plots.
                 </p>

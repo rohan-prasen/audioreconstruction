@@ -278,6 +278,7 @@ export function CleanInstallTerminal({
               active={idx === 0}
               colors={pixelColors}
               className="min-h-[150px] rounded-lg border border-border bg-card/70"
+              fieldClassName={idx === 0 ? undefined : "translate-x-[14px]"}
             >
               <div className="flex h-full min-w-0 flex-col justify-between gap-2.5 p-3.5">
                 <div className="flex items-center justify-between gap-2">
@@ -294,7 +295,7 @@ export function CleanInstallTerminal({
                 <code className="overflow-x-auto font-mono text-xs whitespace-nowrap text-foreground">
                   $ {step.cmd}
                 </code>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">{step.note}</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">{step.note}</p>
               </div>
             </PixelCard>
           ))}
