@@ -659,36 +659,31 @@ function BlockCaret() {
 // `active`), from empty — no initial tagline. The block caret persists and
 // keeps blinking once typing is done.
 function FooterTypewriterTagline({ active }: { active: boolean }) {
-  const [phase, setPhase] = React.useState<"idle" | "typing" | "done">("idle")
   const [text, setText] = React.useState("")
 
+  // Single self-scheduling loop. All setState runs inside timeout callbacks
+  // (async), so it never fires synchronously in the effect body.
   React.useEffect(() => {
-    if (!active || phase !== "idle") return
+    if (!active) return
 
+    const targetChars = Array.from(CREDIT_FULL)
     const reduce =
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
     if (reduce) {
-      setText(CREDIT_FULL)
-      setPhase("done")
-      return
+      const timer = window.setTimeout(() => setText(CREDIT_FULL), 0)
+      return () => window.clearTimeout(timer)
     }
-    setPhase("typing")
-  }, [active, phase])
 
-  React.useEffect(() => {
-    if (phase !== "typing") return
-
-    const targetChars = Array.from(CREDIT_FULL)
-    const currentChars = Array.from(text)
-    if (currentChars.length >= targetChars.length) {
-      setPhase("done")
-      return
+    let i = 0
+    let timer = 0
+    const tick = () => {
+      i += 1
+      setText(targetChars.slice(0, i).join(""))
+      if (i < targetChars.length) timer = window.setTimeout(tick, 42)
     }
-    const timer = window.setTimeout(() => {
-      setText(targetChars.slice(0, currentChars.length + 1).join(""))
-    }, 42)
+    timer = window.setTimeout(tick, 42)
     return () => window.clearTimeout(timer)
-  }, [phase, text])
+  }, [active])
 
   const prefixChars = Array.from(CREDIT_PREFIX)
   const currentChars = Array.from(text)
@@ -722,7 +717,7 @@ function FooterTypewriterTagline({ active }: { active: boolean }) {
             {typedHandle}
           </a>
         ) : null}
-        {(phase === "typing" || phase === "done") && <BlockCaret />}
+        {active && <BlockCaret />}
       </span>
     </span>
   )
