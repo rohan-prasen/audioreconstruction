@@ -1,5 +1,5 @@
-import { useRef, useSyncExternalStore } from "react";
-import { motion, useScroll, useTransform, type MotionValue } from "motion/react";
+import { useRef, useSyncExternalStore, type ReactNode } from "react";
+import { motion, useMotionTemplate, useScroll, useTransform, type MotionValue } from "motion/react";
 
 export type ScrollImage = {
   src: string;
@@ -16,6 +16,7 @@ type ScrollImageStoryProps = {
   headline: string;
   chapters: Chapter[];
   images: ScrollImage[];
+  background: ReactNode;
   staticMotion: boolean;
 };
 
@@ -105,13 +106,18 @@ function AnimatedImageStory({
   headline,
   chapters,
   images,
+  background,
 }: Omit<ScrollImageStoryProps, "staticMotion">) {
   const runway = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: runway,
     offset: ["start start", "end end"],
   });
-  const exitOpacity = useTransform(scrollYProgress, [0.91, 1], [0, 1]);
+  const frameInset = useTransform(scrollYProgress, [0, 0.115, 0.93125, 0.99375], [1, 0, 0, 1]);
+  const frameRadius = useTransform(frameInset, [0, 1], [0, 16]);
+  const sideInset = useMotionTemplate`calc(max(clamp(16px, 3vw, 24px), 50% - 560px) * ${frameInset})`;
+  const bottomInset = useMotionTemplate`calc(clamp(24px, 4vw, 36px) * ${frameInset})`;
+  const clipPath = useMotionTemplate`inset(calc(88px * ${frameInset}) ${sideInset} ${bottomInset} ${sideInset} round ${frameRadius}px)`;
   const groovesOpacity = useTransform(scrollYProgress, [0.32, 0.58, 0.82, 0.96], [0, 0.75, 1, 0]);
   const groovesScale = useTransform(scrollYProgress, [0.32, 0.96], [0.45, 1.9]);
 
@@ -126,10 +132,14 @@ function AnimatedImageStory({
           style={{ top: `${((progress[1] + progress[2]) / 2) * 80}%` }}
         />
       ))}
-      <div
+      <motion.div
         data-story-stage
-        className="sticky top-0 isolate grid h-svh w-full place-items-center overflow-clip bg-[#100d13] px-5 text-[#faf1e5]"
+        className="sticky top-0 isolate grid h-svh w-full place-items-center overflow-clip bg-[#050507] px-5 text-[#faf1e5]"
+        style={{ clipPath }}
       >
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          {background}
+        </div>
         <motion.div
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-1/2 size-[min(110vw,105svh)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[repeating-radial-gradient(circle,transparent_0_17px,rgba(213,153,108,0.11)_18px,transparent_19px_24px)] [mask-image:radial-gradient(circle,#000_12%,#000_44%,transparent_70%)]"
@@ -158,12 +168,7 @@ function AnimatedImageStory({
             ))}
           </div>
         </div>
-        <motion.div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-20 bg-background"
-          style={{ opacity: exitOpacity }}
-        />
-      </div>
+      </motion.div>
     </div>
   );
 }
@@ -172,6 +177,7 @@ export function ScrollImageStory({
   headline,
   chapters,
   images,
+  background,
   staticMotion,
 }: ScrollImageStoryProps) {
   const hydrated = useSyncExternalStore(
@@ -180,7 +186,14 @@ export function ScrollImageStory({
     () => false,
   );
   if (hydrated && !staticMotion) {
-    return <AnimatedImageStory headline={headline} chapters={chapters} images={images} />;
+    return (
+      <AnimatedImageStory
+        headline={headline}
+        chapters={chapters}
+        images={images}
+        background={background}
+      />
+    );
   }
 
   return (
