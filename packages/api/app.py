@@ -75,7 +75,7 @@ INFERENCE_TIMEOUT = 180
 ALLOWED_ORIGINS = [
     o.strip()
     for o in os.getenv(
-        "ALLOWED_ORIGINS", "https://audioreconstruction.vercel.app"
+        "ALLOWED_ORIGINS", "https://legacy.audioreconstruction.dev"
     ).split(",")
     if o.strip()
 ]
@@ -192,6 +192,11 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Audio Reconstruction", version="1.3.0", lifespan=lifespan)
+
+# setting api documentation to off in production
+env = os.getenv("ENVIRONMENT", "dev").strip().lower()
+is_prod = env in {"prod", "production"}
+app.openapi = None if is_prod else app.openapi
 
 limiter = Limiter(key_func=get_remote_address)
 
