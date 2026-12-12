@@ -22,7 +22,19 @@ import "../styles/global.css"
       }
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="/assets/brand/logo-design.svg" type="image/svg+xml" />
+    <link id="site-favicon" rel="icon" href="/assets/brand/dark-favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      const favicon = document.getElementById("site-favicon")
+      const syncFavicon = () => {
+        const theme = document.documentElement.classList.contains("light") ? "light" : "dark"
+        favicon.href = `/assets/brand/${theme}-favicon.svg`
+      }
+      syncFavicon()
+      new MutationObserver(syncFavicon).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class"],
+      })
+    </script>
     <title
       >audioreconstruction: Carry the MP3. Make the FLAC when you need it.</title
     >
