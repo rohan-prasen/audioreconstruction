@@ -1,0 +1,15 @@
+# audioreconstruction
+
+> Audioreconstruction uses an audio super-resolution model to estimate detail lost during MP3 compression and outputs a reconstructed 44.1 kHz, 16-bit FLAC.
+
+## Listen and try
+
+- [Homepage](https://audioreconstruction.dev/): Overview of the project and how audio reconstruction works.
+- [Listening demos](https://audioreconstruction.dev/#evidence): Compare MP3 and reconstructed FLAC samples and their spectrograms.
+- [Web app](https://app.audioreconstruction.dev): Reconstruct an MP3 in the browser.
+
+## Run locally
+
+- [CLI setup](https://audioreconstruction.dev/#try-cli): Install and set up the local CLI.
+- [PyPI package](https://pypi.org/project/audioreconstructor/): Install the audioreconstructor CLI.
+- [Source code](https://github.com/rohan-prasen/audioreconstruction): Browse the implementation and project documentation.

@@ -3,6 +3,12 @@ import { ClientRouter } from "astro:transitions"
 
 import "lenis/dist/lenis.css"
 import "../styles/global.css"
+
+interface Props {
+  noindex?: boolean
+}
+
+const { noindex = false } = Astro.props
 ---
 
 <!doctype html>
@@ -24,6 +30,11 @@ import "../styles/global.css"
       }
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {noindex ? (
+      <meta name="robots" content="noindex" />
+    ) : (
+      <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    )}
     <link id="site-favicon" rel="icon" href="/assets/brand/dark-favicon.svg" type="image/svg+xml" />
     <script is:inline>
       const favicon = document.getElementById("site-favicon")
