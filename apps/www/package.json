@@ -15,6 +15,7 @@
     "@astrojs/sitemap": "3.7.7",
     "@base-ui/react": "^1.9.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@vercel/analytics": "2.0.1",
     "@workspace/ui": "workspace:*",
     "astro": "^7.5.0",
     "class-variance-authority": "^0.7.1",
