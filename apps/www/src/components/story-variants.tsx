@@ -460,10 +460,19 @@ export function HostedAppLedgerCard() {
           <CossButton
             size="lg"
             render={<a href={APP_URL} />}
-            className="h-11 w-full rounded-md text-sm font-semibold shadow-none"
+            className="group h-11 w-full rounded-md text-sm font-semibold shadow-none transition-[box-shadow,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none"
           >
             open app
-            <ArrowUpRight className="size-4" aria-hidden="true" />
+            <span className="relative inline-block size-4 overflow-hidden">
+              <ArrowUpRight
+                aria-hidden="true"
+                className="absolute inset-0 size-4 transition-transform duration-200 ease-out group-hover:translate-x-full group-hover:-translate-y-full motion-reduce:transition-none"
+              />
+              <ArrowUpRight
+                aria-hidden="true"
+                className="absolute inset-0 size-4 -translate-x-full translate-y-full transition-transform duration-200 ease-out group-hover:translate-x-0 group-hover:translate-y-0 motion-reduce:transition-none"
+              />
+            </span>
           </CossButton>
           <p className="text-center text-xs text-muted-foreground">
             Choose sign-in or one-click guest access on entry.

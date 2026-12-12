@@ -1,4 +1,6 @@
 ---
+import { ClientRouter } from "astro:transitions"
+
 import "lenis/dist/lenis.css"
 import "../styles/global.css"
 ---
@@ -78,6 +80,7 @@ import "../styles/global.css"
         --font-geist-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
       }
     </style>
+    <ClientRouter />
   </head>
   <body>
     <slot />

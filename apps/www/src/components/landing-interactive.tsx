@@ -81,6 +81,109 @@ export function AnimationToggle() {
   )
 }
 
+/**
+ * Fires once when the element first scrolls into view, then disconnects —
+ * same IntersectionObserver shape already used by InteractiveAuroraFooter.
+ */
+function useRevealOnView<T extends HTMLElement>() {
+  const ref = React.useRef<T>(null)
+  const [revealed, setRevealed] = React.useState(false)
+
+  React.useEffect(() => {
+    const node = ref.current
+    if (!node) return
+
+    const reduce =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+    if (reduce) {
+      setRevealed(true)
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setRevealed(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.2 }
+    )
+
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  return { ref, revealed }
+}
+
+export function Reveal({
+  children,
+  delay = "0ms",
+  rise = "14px",
+  className,
+}: {
+  children: React.ReactNode
+  delay?: string
+  rise?: string
+  className?: string
+}) {
+  const { ref, revealed } = useRevealOnView<HTMLDivElement>()
+  return (
+    <div
+      ref={ref}
+      data-revealed={revealed ? "true" : "false"}
+      className={cn("reveal-up", className)}
+      style={{ "--delay": delay, "--rise": rise } as React.CSSProperties}
+    >
+      {children}
+    </div>
+  )
+}
+
+const NAV_SECTION_IDS = ["story", "evidence", "try"] as const
+type NavSectionId = (typeof NAV_SECTION_IDS)[number]
+
+/** Scrollspy: tracks which section is crossing the viewport's reading line. */
+function useActiveNavSection(): NavSectionId | null {
+  const [active, setActive] = React.useState<NavSectionId | null>(null)
+
+  React.useEffect(() => {
+    const sections = NAV_SECTION_IDS.map((id) => document.getElementById(id)).filter(
+      (el): el is HTMLElement => el !== null
+    )
+    if (sections.length === 0) return
+
+    // entries only contains targets whose state just changed, so keep every
+    // target's last known ratio here instead of trusting a single callback's entries.
+    const ratios = new Map<string, number>()
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          ratios.set(entry.target.id, entry.isIntersecting ? entry.intersectionRatio : 0)
+        }
+
+        let bestId: string | null = null
+        let bestRatio = 0
+        for (const [id, ratio] of ratios) {
+          if (ratio > bestRatio) {
+            bestRatio = ratio
+            bestId = id
+          }
+        }
+        setActive(bestId as NavSectionId | null)
+      },
+      { rootMargin: "-45% 0px -50% 0px", threshold: [0, 0.01] }
+    )
+
+    sections.forEach((section) => observer.observe(section))
+    return () => observer.disconnect()
+  }, [])
+
+  return active
+}
+
 function useIsMounted() {
   return React.useSyncExternalStore(
     emptySubscribe,
@@ -100,7 +203,7 @@ export function GitHubStarButton({
       target="_blank"
       rel="noreferrer"
       aria-label="Star audioreconstruction on GitHub"
-      className="group relative inline-flex size-8 items-center justify-center rounded-md border border-border bg-secondary/65 text-muted-foreground transition-all duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:-inset-1 pointer-coarse:after:content-['']"
+      className="group relative inline-flex size-8 items-center justify-center rounded-md border border-border bg-secondary/65 text-muted-foreground transition duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:-inset-1 pointer-coarse:after:content-['']"
     >
       <GitHubIcon className="size-4 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6 motion-reduce:transition-none motion-reduce:group-hover:transform-none" />
       <span
@@ -112,7 +215,7 @@ export function GitHubStarButton({
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute left-1/2 z-50 -translate-x-1/2 rounded-md border border-border bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground opacity-0 shadow-md transition-all duration-200 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none",
+          "pointer-events-none absolute left-1/2 z-50 -translate-x-1/2 rounded-md border border-border bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground opacity-0 shadow-md transition duration-200 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none",
           tooltipSide === "bottom"
             ? "top-full mt-2 translate-y-1 group-hover:translate-y-0 group-focus-visible:translate-y-0"
             : "bottom-full mb-2 -translate-y-1 group-hover:translate-y-0 group-focus-visible:translate-y-0"
@@ -132,6 +235,7 @@ export function GitHubStarButton({
 export function SiteHeader() {
   const [glassReady, setGlassReady] = React.useState(false)
   const [docsWrapped, setDocsWrapped] = React.useState(false)
+  const activeSection = useActiveNavSection()
 
   React.useEffect(() => {
     const reduce =
@@ -182,16 +286,34 @@ export function SiteHeader() {
           aria-label="Primary"
           className="hidden items-center gap-7 text-sm font-medium text-foreground/85 md:flex"
         >
-          <a href="#story" className="transition-colors hover:text-foreground">
+          <a
+            href="#story"
+            aria-current={activeSection === "story" ? "true" : undefined}
+            className={cn(
+              "nav-link transition-colors hover:text-foreground",
+              activeSection === "story" && "text-foreground"
+            )}
+          >
             Story
           </a>
           <a
             href="#evidence"
-            className="transition-colors hover:text-foreground"
+            aria-current={activeSection === "evidence" ? "true" : undefined}
+            className={cn(
+              "nav-link transition-colors hover:text-foreground",
+              activeSection === "evidence" && "text-foreground"
+            )}
           >
             Spectrogram
           </a>
-          <a href="#try" className="transition-colors hover:text-foreground">
+          <a
+            href="#try"
+            aria-current={activeSection === "try" ? "true" : undefined}
+            className={cn(
+              "nav-link transition-colors hover:text-foreground",
+              activeSection === "try" && "text-foreground"
+            )}
+          >
             Install
           </a>
           <DocsConstructionButton
@@ -208,10 +330,13 @@ export function SiteHeader() {
             variant="outline"
             size="sm"
             render={<a href={APP_URL} />}
-            className="relative h-8 rounded-md px-2.5 text-xs font-medium shadow-none sm:px-3 sm:text-[13px] pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
+            className="group relative h-8 rounded-md px-2.5 text-xs font-medium shadow-none transition-[box-shadow,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none sm:px-3 sm:text-[13px] pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
           >
             <span>open app</span>
-            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            <ArrowUpRight
+              className="size-3.5 transition-transform duration-200 ease-out group-hover:-translate-y-0.5 motion-reduce:transition-none"
+              aria-hidden="true"
+            />
           </CossButton>
 
           <CardNav
@@ -587,7 +712,7 @@ export function ThemeToggle({
         data-theme-toggle-anchor={anchor}
         onClick={handleToggle}
         aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
-        className="group relative inline-flex size-8 items-center justify-center rounded-md border border-border bg-secondary/65 text-muted-foreground transition-all duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:-inset-1 pointer-coarse:after:content-['']"
+        className="group relative inline-flex size-8 items-center justify-center rounded-md border border-border bg-secondary/65 text-muted-foreground transition duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:-inset-1 pointer-coarse:after:content-['']"
       >
         {isDark ? (
           <Sun
@@ -602,7 +727,7 @@ export function ThemeToggle({
         )}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-full left-1/2 z-50 mt-2 -translate-x-1/2 translate-y-1 rounded-md border border-border bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground opacity-0 shadow-md transition-all duration-200 ease-out group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:transition-none"
+          className="pointer-events-none absolute top-full left-1/2 z-50 mt-2 -translate-x-1/2 translate-y-1 rounded-md border border-border bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground opacity-0 shadow-md transition duration-200 ease-out group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:transition-none"
         >
           {isDark ? "Light theme" : "Dark theme"}
         </span>
@@ -617,7 +742,7 @@ export function ThemeToggle({
       onClick={handleToggle}
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       title={isDark ? "Switch to light theme" : "Switch to dark theme"}
-      className="group inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-muted-foreground transition-all duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none"
+      className="group inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-muted-foreground transition duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none"
     >
       {isDark ? (
         <>
@@ -904,7 +1029,7 @@ export function InteractiveAuroraFooter() {
               target="_blank"
               rel="noreferrer"
               aria-label="audioreconstructor package on PyPI"
-              className="group relative inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition-all duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
+              className="group relative inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
             >
               <PyPIIcon className="size-3.5 transition-transform duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-6 motion-reduce:transition-none motion-reduce:group-hover:transform-none" />
               <span>PyPI</span>
@@ -915,7 +1040,7 @@ export function InteractiveAuroraFooter() {
               target="_blank"
               rel="noreferrer"
               aria-label="Visit Rohan Prasen portfolio"
-              className="group relative inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition-all duration-200 ease-out hover:border-signal/40 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
+              className="group relative inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition duration-200 ease-out hover:border-signal/40 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
             >
               <span>Portfolio</span>
               <ArrowUpRight

@@ -8,6 +8,7 @@ import {
   AnimationToggle,
   HeroAtmosphere,
   InteractiveAuroraFooter,
+  Reveal,
   SiteHeader,
 } from "@/components/landing-interactive";
 import { StoryFilm } from "@/components/story-film";
@@ -86,9 +87,11 @@ export default function LandingPage() {
                         id="hero-primary-cta"
                         size="lg"
                         render={<a href="#try" />}
-                        className="h-10 rounded-md px-5 text-sm font-semibold shadow-none"
+                        className="group h-10 rounded-md px-5 text-sm font-semibold shadow-none transition-[box-shadow,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none"
                       >
-                        Give this a try?
+                        <span className="inline-block origin-center transform-gpu will-change-transform transition-transform duration-[350ms] ease-[cubic-bezier(0.4,0,0.2,1)] group-hover:scale-105 motion-reduce:transition-none">
+                          Give this a try?
+                        </span>
                       </CossButton>
 
                       <a
@@ -145,7 +148,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-[1160px]">
             {/* SPECTROGRAM (Variant 2 — Calibration Single Card + Quick-Snap Presets) */}
             <section id="evidence" className="relative scroll-mt-20 bg-card/45">
-              <div className="flex flex-col gap-3 px-5 py-12 sm:px-8 sm:py-14 lg:flex-row lg:items-end lg:justify-between">
+              <Reveal className="flex flex-col gap-3 px-5 py-12 sm:px-8 sm:py-14 lg:flex-row lg:items-end lg:justify-between">
                 <h2 className="font-display text-3xl leading-[1.06] font-bold tracking-[-0.025em] text-balance text-foreground sm:text-4xl">
                   Inspect the spectrum.
                 </h2>
@@ -153,19 +156,23 @@ export default function LandingPage() {
                   Compare the same passage of Cradles by Sub Urban in the input MP3 and
                   reconstructed FLAC. Drag the divider to inspect both plots.
                 </p>
-              </div>
+              </Reveal>
 
-              <figure className="px-5 py-8 sm:px-8 sm:py-10">
-                <SingleSpectrogramCard variant="calibration" showPresets />
-              </figure>
+              <Reveal delay="80ms">
+                <figure className="px-5 py-8 sm:px-8 sm:py-10">
+                  <SingleSpectrogramCard variant="calibration" showPresets />
+                </figure>
+              </Reveal>
 
-              <SamplePairsMatrix compact />
+              <Reveal delay="120ms">
+                <SamplePairsMatrix compact />
+              </Reveal>
             </section>
 
             {/* INSTALL (Variant 2 — Full-Width Command Deck + Compact Hosted App Dock) */}
             <section id="try" className="relative scroll-mt-20">
-              <div id="try-cli" className="scroll-mt-20 space-y-6 px-5 py-12 sm:px-8 sm:py-14">
-                <div className="flex flex-wrap items-end justify-between gap-4">
+              <Reveal className="space-y-6 px-5 py-12 sm:px-8 sm:py-14">
+                <div id="try-cli" className="scroll-mt-20 flex flex-wrap items-end justify-between gap-4">
                   <div className="min-w-0 space-y-2">
                     <h2 className="font-display text-3xl leading-[1.06] font-bold tracking-[-0.025em] wrap-anywhere text-foreground sm:text-4xl">
                       Install audioreconstructor
@@ -177,11 +184,11 @@ export default function LandingPage() {
                   <InstallMetaRow />
                 </div>
                 <CleanInstallTerminal layout="deck" />
-              </div>
+              </Reveal>
 
-              <div className="bg-card/55 px-5 py-8 sm:px-8 sm:py-10">
+              <Reveal delay="80ms" className="bg-card/55 px-5 py-8 sm:px-8 sm:py-10">
                 <HostedAppLedgerCard />
-              </div>
+              </Reveal>
             </section>
           </div>
         </main>

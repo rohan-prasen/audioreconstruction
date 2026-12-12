@@ -1,0 +1,63 @@
+---
+import Layout from "../layouts/Layout.astro"
+import { GITHUB_URL } from "../lib/site"
+---
+
+<Layout>
+  <main class="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-background px-5 text-center">
+    <div class="pointer-events-none fixed inset-x-0 top-3 z-50 px-3 sm:px-5">
+      <div class="mx-auto flex h-14 max-w-[1160px] items-center px-3 sm:px-6">
+        <a
+          href="/"
+          aria-label="audioreconstruction home"
+          class="hero-blur-in pointer-events-auto -mx-2 inline-flex min-w-0 shrink items-center gap-0.5 rounded-lg px-2 py-2.5 transition-transform duration-200 ease-out hover:scale-[1.015] active:scale-[0.99] motion-reduce:transition-none sm:-mx-2.5 sm:px-2.5"
+          style={{ "--delay": "80ms" }}
+        >
+          <img
+            src="/assets/brand/logo-design.svg"
+            alt=""
+            width="1739"
+            height="798"
+            class="h-[18px] w-auto shrink-0 select-none sm:h-5 dark:invert"
+            draggable="false"
+          />
+          <span class="font-display hidden truncate text-[11px] leading-none font-bold tracking-[-0.045em] text-foreground min-[420px]:block min-[480px]:text-sm sm:text-[22px]">
+            audioreconstruction
+          </span>
+        </a>
+      </div>
+    </div>
+
+    <p
+      class="hero-blur-in font-mono text-xs tracking-[0.14em] text-muted-foreground uppercase"
+      style={{ "--delay": "180ms" }}
+    >
+      domain / not wired
+    </p>
+
+    <h1
+      class="hero-blur-in mt-4 font-display text-[clamp(2rem,5vw,3.25rem)] leading-[1.06] font-bold tracking-[-0.03em] text-foreground"
+      style={{ "--delay": "280ms", "--dur": "740ms", "--rise": "16px" }}
+    >
+      Nothing is live on this domain yet.
+    </h1>
+
+    <p
+      class="hero-box-in mt-4 max-w-[46ch] text-base leading-relaxed text-pretty text-muted-foreground"
+      style={{ "--delay": "440ms", "--dur": "680ms", "--rise": "12px" }}
+    >
+      No build is deployed here. The audioreconstruction project is still on GitHub if you're looking for it.
+    </p>
+
+    <a
+      href={GITHUB_URL}
+      target="_blank"
+      rel="noreferrer"
+      class="hero-box-in mt-7 inline-flex h-10 items-center gap-2 rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-none transition-[box-shadow,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none"
+      style={{ "--delay": "580ms", "--dur": "620ms", "--rise": "12px" }}
+    >
+      <span>View on GitHub</span>
+      <span aria-hidden="true">&rarr;</span>
+    </a>
+  </main>
+</Layout>
