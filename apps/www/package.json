@@ -1,8 +1,8 @@
 {
   "name": "www",
   "version": "0.0.1",
-  "type": "module",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@astrojs/react": "^7.1.9",
+    "@astrojs/sitemap": "3.7.7",
     "@base-ui/react": "^1.9.0",
     "@tailwindcss/vite": "^4.3.5",
     "@workspace/ui": "workspace:*",
