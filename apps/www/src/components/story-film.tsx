@@ -238,6 +238,10 @@ export function StoryFilm() {
             />
           </div>
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_78%_68%_at_50%_45%,rgba(5,5,7,0.28)_0%,rgba(5,5,7,0.48)_72%,rgba(5,5,7,0.76)_100%)]" />
+          <div className="story-scroll-cue pointer-events-none absolute inset-x-0 bottom-10 flex flex-col items-center gap-2 text-[#faf1e5]/80">
+            <span className="font-mono text-[10px] tracking-[0.16em] uppercase">Keep scrolling</span>
+            <span className="text-base leading-none" aria-hidden="true">↓</span>
+          </div>
         </>
       }
       staticMotion={reducedMotion || paused}

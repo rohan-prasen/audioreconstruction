@@ -371,6 +371,28 @@ html.theme-reveal::view-transition-new(root) {
   display: none;
 }
 
+@supports (animation-timeline: view()) {
+  #story {
+    view-timeline-name: --story;
+    view-timeline-axis: block;
+  }
+
+  .story-scroll-cue {
+    animation: story-scroll-cue linear both;
+    animation-timeline: --story;
+  }
+
+  @keyframes story-scroll-cue {
+    0% { opacity: 0; transform: translateY(-6px); }
+    15%, 75% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(6px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .story-scroll-cue { animation: none; }
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/60;
