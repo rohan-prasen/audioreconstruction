@@ -9,7 +9,7 @@ export function SmoothScroll() {
       options={{
         lerp: 0.12,
         smoothWheel: true,
-        anchors: { offset: -80 },
+        anchors: true,
         stopInertiaOnNavigate: true,
         allowNestedScroll: true,
         respectReducedMotion: true,
