@@ -25,7 +25,7 @@ load_dotenv()
 
 from . import blob_storage, dispatch, identity, job_audio, jobs
 
-env = os.environ.get("ENVIRONMENT", "dev").strip().lower()
+env = os.getenv("ENVIRONMENT", "dev").strip().lower()
 is_prod = env in {"prod", "production"}
 
 app = FastAPI(
