@@ -173,7 +173,7 @@ export function SiteHeader() {
             className="h-[18px] w-auto shrink-0 select-none sm:h-5 dark:invert"
             draggable={false}
           />
-          <span className="font-display hidden truncate text-[11px] leading-none font-medium tracking-[-0.045em] text-foreground min-[420px]:block min-[480px]:text-sm sm:text-[22px]">
+          <span className="font-display hidden truncate text-[11px] leading-none font-bold tracking-[-0.045em] text-foreground min-[420px]:block min-[480px]:text-sm sm:text-[22px]">
             audioreconstruction
           </span>
         </a>
