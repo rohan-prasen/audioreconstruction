@@ -10,6 +10,25 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Touch devices fire :hover on tap and it sticks until the next tap elsewhere.
+   Gate hover and group-hover sitewide to real pointers so icon/arrow micro-interactions
+   never get stuck mid-animation on phones and tablets. */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+@custom-variant group-hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:is(:where(.group):hover *) {
+      @slot;
+    }
+  }
+}
+
 @font-face {
   font-family: "Almarai";
   font-style: normal;
@@ -144,9 +163,25 @@
   animation: hero-box-in var(--dur, 640ms) cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 960ms) both;
 }
 
+/* Scroll-triggered reveal for below-fold sections, same rise + ease-out + duration
+   as .hero-box-in so entrances read as one consistent language down the page. */
+.reveal-up {
+  opacity: 0;
+  transform: translate3d(0, var(--rise, 14px), 0);
+  transition:
+    opacity 640ms cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms),
+    transform 640ms cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms);
+}
+
+.reveal-up[data-revealed="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-blur-in,
-  .hero-box-in {
+  .hero-box-in,
+  .reveal-up {
     animation: none !important;
     opacity: 1 !important;
     filter: none !important;
@@ -328,12 +363,37 @@
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation: none;
   mix-blend-mode: normal;
+}
+
+/* Default page-to-page navigation (ClientRouter): a plain crossfade so a full
+   document swap (e.g. the 404/domain-not-wired pages back to "/") never hard-cuts. */
+::view-transition-old(root) {
+  animation: 180ms cubic-bezier(0.4, 0, 0.2, 1) both view-fade-out;
 }
 
 ::view-transition-new(root) {
   z-index: 9999;
+  animation: 220ms cubic-bezier(0.16, 1, 0.3, 1) both view-fade-in;
+}
+
+@keyframes view-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes view-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
 }
 
 @keyframes theme-radial-reveal {
@@ -343,6 +403,10 @@
   to {
     --reveal-r: var(--reveal-end, 1800px);
   }
+}
+
+html.theme-reveal::view-transition-old(root) {
+  animation: none;
 }
 
 html.theme-reveal::view-transition-new(root) {
@@ -450,4 +514,32 @@ html.theme-reveal::view-transition-new(root) {
 
 .font-display {
   font-family: var(--font-heading);
+}
+
+/* Animated underline for the active header nav link (scrollspy-driven) */
+.nav-link {
+  position: relative;
+}
+
+.nav-link::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -4px;
+  left: 0;
+  height: 1.5px;
+  background-color: var(--signal);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 250ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nav-link[aria-current="true"]::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-link::after {
+    transition: none !important;
+  }
 }
