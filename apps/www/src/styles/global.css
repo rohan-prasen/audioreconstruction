@@ -367,6 +367,10 @@ html.theme-reveal::view-transition-new(root) {
   }
 }
 
+#story [data-story-closing-mark] {
+  display: none;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/60;

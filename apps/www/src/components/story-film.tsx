@@ -1,8 +1,11 @@
+import Prism from "@workspace/ui/components/Prism";
 import { ScrollImageStory, type ScrollImage } from "@workspace/ui/components/scroll-image-story";
 import { useReducedMotion } from "@workspace/ui/hooks/use-reduced-motion";
 
 import { useAnimationPaused } from "@/components/landing-interactive";
 import { LISTENING_SCENES } from "@/lib/site";
+
+const PRISM_BRAND_COLORS = ["#f0a024", "#d94e1f", "#6d28d9"];
 
 // Center X, center Y, width, and opacity measured every 1/16 of the reference scroll.
 const images: ScrollImage[] = [
@@ -214,7 +217,29 @@ export function StoryFilm() {
       headline="The music stays the same."
       chapters={chapters}
       images={images}
-      background={<div className="h-full w-full bg-[#070709]" />}
+      background={
+        <>
+          <div className="h-full w-full opacity-90">
+            <Prism
+              colors={PRISM_BRAND_COLORS}
+              animationType="rotate"
+              timeScale={0.5}
+              height={3.5}
+              baseWidth={5.5}
+              scale={3.6}
+              colorFrequency={1.15}
+              noise={0}
+              glow={0.78}
+              saturation={1.2}
+              resolution={0.5}
+              interactive={false}
+              intro
+              lightMode={false}
+            />
+          </div>
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_78%_68%_at_50%_45%,rgba(5,5,7,0.28)_0%,rgba(5,5,7,0.48)_72%,rgba(5,5,7,0.76)_100%)]" />
+        </>
+      }
       staticMotion={reducedMotion || paused}
     />
   );
