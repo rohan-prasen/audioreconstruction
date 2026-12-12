@@ -163,7 +163,7 @@ export function SiteHeader() {
         <a
           href="#top"
           aria-label="audioreconstruction home"
-          className="-mx-2 inline-flex min-w-0 shrink items-center gap-1.5 rounded-lg px-2 py-2.5 transition-transform duration-200 ease-out hover:scale-[1.015] active:scale-[0.99] motion-reduce:transition-none sm:-mx-2.5 sm:shrink-0 sm:gap-2 sm:px-2.5"
+          className="-mx-2 inline-flex min-w-0 shrink items-center gap-0.5 rounded-lg px-2 py-2.5 transition-transform duration-200 ease-out hover:scale-[1.015] active:scale-[0.99] motion-reduce:transition-none sm:-mx-2.5 sm:shrink-0 sm:px-2.5"
         >
           <img
             src="/assets/brand/logo-design.svg"
@@ -173,7 +173,7 @@ export function SiteHeader() {
             className="h-[18px] w-auto shrink-0 select-none sm:h-5 dark:invert"
             draggable={false}
           />
-          <span className="font-display hidden truncate text-[11px] leading-none font-semibold tracking-[-0.04em] text-foreground min-[420px]:block min-[480px]:text-sm sm:text-xl">
+          <span className="font-display hidden truncate text-[11px] leading-none font-bold tracking-[-0.045em] text-foreground min-[420px]:block min-[480px]:text-sm sm:text-[22px]">
             audioreconstruction
           </span>
         </a>

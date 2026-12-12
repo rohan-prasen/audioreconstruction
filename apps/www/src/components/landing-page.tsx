@@ -137,7 +137,7 @@ export default function LandingPage() {
             </div>
           </section>
 
-          <section id="story" className="relative scroll-mt-20">
+          <section id="story" className="relative">
             <StoryFilm />
           </section>
 
