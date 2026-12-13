@@ -76,7 +76,7 @@ function FooterTypewriterTagline({ active }: { active: boolean }) {
             {typedHandle}
           </a>
         ) : null}
-        {active && <BlockCaret />}
+        {active && text !== CREDIT_FULL && <BlockCaret />}
       </span>
     </span>
   );

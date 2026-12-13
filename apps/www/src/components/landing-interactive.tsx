@@ -677,8 +677,8 @@ function BlockCaret() {
 }
 
 // Types the credit line once (after the Aurora has finished, driven by
-// `active`), from empty — no initial tagline. The block caret persists and
-// keeps blinking once typing is done.
+// `active`), from empty — no initial tagline. The block caret blinks only
+// while typing and disappears once the line is complete.
 function FooterTypewriterTagline({ active }: { active: boolean }) {
   const [text, setText] = React.useState("");
 
@@ -735,7 +735,7 @@ function FooterTypewriterTagline({ active }: { active: boolean }) {
             {typedHandle}
           </a>
         ) : null}
-        {active && <BlockCaret />}
+        {active && text !== CREDIT_FULL && <BlockCaret />}
       </span>
     </span>
   );
