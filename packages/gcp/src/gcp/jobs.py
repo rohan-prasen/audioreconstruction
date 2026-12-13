@@ -82,14 +82,20 @@ def quota_state(owner_data, now):
 
 
 def quota(owner, limit, network=None, network_limit=None):
+    return firestore.transactional(_quota_snapshot)(
+        database().transaction(read_only=True), owner, limit, network, network_limit
+    )
+
+
+def _quota_snapshot(transaction, owner, limit, network, network_limit):
     now = datetime.now(UTC)
-    state = quota_state(read(document("owners", owner)), now)
+    state = quota_state(read(document("owners", owner), transaction), now)
     owner_remaining = max(0, limit - state["usedMs"] - state["reservedMs"])
     effective_remaining = owner_remaining
     limited_by = "account" if owner_remaining == 0 else None
     network_reset_at = None
     if network and network_limit is not None:
-        net_state = quota_state(read(document("networks", network)), now)
+        net_state = quota_state(read(document("networks", network), transaction), now)
         net_remaining = max(
             0, network_limit - net_state["usedMs"] - net_state["reservedMs"]
         )

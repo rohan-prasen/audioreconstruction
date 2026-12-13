@@ -138,7 +138,8 @@ Returns the caller's current 24-hour allowance balance, including whether their 
   - `effectiveRemainingMs` is `min(remainingMs, networkRemainingMs)` — use this as the usable budget in the UI.
   - `limitedBy` is `"account"` (when `remainingMs === 0`), `"network"` (when the scoped IP cap is lower than `remainingMs`), or `null`.
   - `networkResetAt` is populated (ISO-8601 UTC string) when `limitedBy === "network"` and the network window is active; otherwise `null`.
-- **Errors:** `401 invalid_identity`, `403 email_unverified`, `429 rate_limited`, `503 identity_unavailable`
+  - Personal and network balances come from the same Firestore snapshot. They may change after the response; admission checks them again.
+- **Errors:** `401 invalid_identity`, `403 email_unverified`, `429 rate_limited`, `503 identity_unavailable`, `503 client_identity_unavailable`, `503 transaction_contended`, `503 service_unavailable`. A `503` is retryable; no partial quota is returned.
 
 ### 3.4 `POST /api/v1/uploads`
 Runs a pre-flight check (budget, outstanding job, personal & IP quota) and mints one-time Azure Blob SAS upload URLs for a batch of MP3 filenames.
