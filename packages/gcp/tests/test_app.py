@@ -431,3 +431,32 @@ def test_dispatch_uses_stable_name_and_worker_audience(monkeypatch):
     assert called[0].name == called[1].name
     assert called[0].http_request.url == worker_url + "/internal/reconstruct"
     assert called[0].http_request.oidc_token.audience == worker_url
+
+
+def test_root_and_unknown_browser_routes_return_branded_html(monkeypatch):
+    monkeypatch.setenv(
+        "ALLOWED_ORIGINS", "https://app.audioreconstruction.dev,http://localhost:5173"
+    )
+    with TestClient(api_app.app) as client:
+        html_root = client.get("/", headers={"Accept": "text/html"})
+        assert html_root.status_code == 403
+        assert html_root.headers["content-type"].startswith("text/html")
+        assert html_root.headers["cache-control"] == "private, no-store"
+        assert "You aren't allowed here." in html_root.text
+        assert "audioreconstruction" in html_root.text
+        assert 'href="https://app.audioreconstruction.dev"' in html_root.text
+        assert "#07080a" in html_root.text
+
+        json_root = client.get("/", headers={"Accept": "application/json"})
+        assert json_root.status_code == 403
+        assert json_root.json()["error"]["code"] == "forbidden"
+
+        html_404 = client.get("/not-a-route", headers={"Accept": "text/html"})
+        assert html_404.status_code == 404
+        assert html_404.headers["content-type"].startswith("text/html")
+        assert "404 · NOT FOUND" in html_404.text
+
+        api_404 = client.get("/api/v1/does-not-exist", headers={"Accept": "text/html"})
+        assert api_404.status_code == 404
+        assert api_404.headers["content-type"].startswith("application/json")
+        assert api_404.json() == {"detail": "Not Found"}

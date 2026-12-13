@@ -20,10 +20,11 @@ from google.auth import exceptions as auth_errors
 from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import id_token
 from pydantic import BaseModel, Field, StringConstraints, field_validator
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 load_dotenv()
 
-from . import blob_storage, dispatch, identity, job_audio, jobs
+from . import blob_storage, dispatch, identity, job_audio, jobs, pages
 
 env = os.getenv("ENVIRONMENT", "dev").strip().lower()
 is_prod = env in {"prod", "production"}
@@ -86,6 +87,19 @@ async def dependencies_unavailable(request, error):
 @app.exception_handler(RequestValidationError)
 async def bad_request(request, error):
     return await job_error(request, jobs.JobError(422, "invalid_request"))
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception(request: Request, exc: StarletteHTTPException):
+    if (
+        exc.status_code == 404
+        and not request.url.path.startswith("/api/")
+        and pages.wants_html(request)
+    ):
+        return pages.restricted_response(request, status_code=404)
+    return JSONResponse(
+        {"detail": exc.detail}, status_code=exc.status_code, headers=exc.headers
+    )
 
 
 bearer = HTTPBearer(
@@ -169,6 +183,11 @@ def optional_client_ip(request):
         return client_ip(request)
     except jobs.JobError:
         return None
+
+
+@app.get("/", include_in_schema=False)
+def root(request: Request):
+    return pages.restricted_response(request, status_code=403)
 
 
 @app.get("/health-check")
