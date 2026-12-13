@@ -20,6 +20,7 @@ import {
   fileSize,
   isActive,
   localDate,
+  localTime,
   type Token,
 } from "@/lib/reconstruction";
 
@@ -72,12 +73,12 @@ function Workspace({
           </MotionReveal>
           <MotionReveal delay={0.04} y={6}>
             <p className="mt-2 text-sm text-muted-foreground">
-              Turn your MP3s into reconstructed FLACs.
+              Turn your MP3s into reconstructed FLACs
             </p>
           </MotionReveal>
         </div>
         {!guestResultsOnly && (
-          <MotionReveal delay={0.04} y={6} className="text-xs text-muted-foreground">
+          <MotionReveal delay={0.04} y={6} className="text-xs text-muted-foreground sm:text-right">
             <span className="font-mono font-medium text-foreground tabular-nums">
               {quota ? audioTime(quota.effectiveRemainingMs) : "—"}
             </span>{" "}
@@ -106,7 +107,7 @@ function Workspace({
           {reset && (
             <>
               {" "}
-              Resets in <WorkspaceCountdown key={reset} deadline={reset} />.
+              Resets in <WorkspaceCountdown key={reset} deadline={reset} /> (at {localTime(reset)}).
             </>
           )}
         </p>
@@ -120,7 +121,8 @@ function Workspace({
             {reset && (
               <>
                 {" "}
-                Resets in <WorkspaceCountdown key={reset} deadline={reset} />.
+                Resets in <WorkspaceCountdown key={reset} deadline={reset} /> (at {localTime(reset)}
+                ).
               </>
             )}
           </p>
@@ -128,7 +130,8 @@ function Workspace({
       {quota?.resetAt && quota.effectiveRemainingMs > 0 && !guestResultsOnly && (
         <p className="text-xs text-muted-foreground">
           Personal allowance resets in{" "}
-          <WorkspaceCountdown key={quota.resetAt} deadline={quota.resetAt} />.
+          <WorkspaceCountdown key={quota.resetAt} deadline={quota.resetAt} /> (at{" "}
+          {localTime(quota.resetAt)}).
         </p>
       )}
       <MotionAlert show={Boolean(state.quotaError && !guestResultsOnly)} alertKey="quota-error">
@@ -157,7 +160,11 @@ function Workspace({
               <>
                 {" "}
                 Time until reset{" "}
-                <WorkspaceCountdown key={state.errorResetAt} deadline={state.errorResetAt} />.
+                <WorkspaceCountdown
+                  key={state.errorResetAt}
+                  deadline={state.errorResetAt}
+                /> (at{" "}
+                {localTime(state.errorResetAt)}).
               </>
             )}
           </AlertDescription>
@@ -292,7 +299,7 @@ function Workspace({
                   <p className="text-sm text-muted-foreground">
                     {uploadStage ||
                       (pending
-                        ? "Resume checking the uploaded batch."
+                        ? "Resume checking the uploaded batch"
                         : `${tracks.length} ready to submit`)}
                   </p>
                 </MotionSwap>
