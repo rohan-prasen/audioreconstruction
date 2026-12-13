@@ -42,3 +42,26 @@ The hosted workspace SHALL reuse the landing site's radial theme reveal and hono
 
 - **WHEN** a visitor clicks the header logo
 - **THEN** the app opens its root route and runs the normal session check before showing the workspace
+
+### Requirement: Quota and file recovery
+
+The workspace SHALL respect quota retry deadlines, refresh quota as tracked files change state, and display active quota reset countdowns.
+
+#### Scenario: Rejected batch
+
+- **WHEN** the API rejects all submitted files and returns individual reasons
+- **THEN** the workspace shows each reason beside its file, including on retry after a reload
+
+#### Scenario: Expired download
+
+- **WHEN** the API reports the batch no longer exists during a download
+- **THEN** the workspace explains what happened and clears the stale batch
+
+### Requirement: Workspace feedback
+
+The workspace SHALL keep its header and content inside the viewport and let overflowing content scroll in the workspace. Transient action feedback SHALL appear as toasts, while actionable errors stay near the relevant controls.
+
+#### Scenario: Sign-in presentation
+
+- **WHEN** a visitor opens the sign-in page or dialog
+- **THEN** the app presents lowercase typography and respects reduced-motion preferences

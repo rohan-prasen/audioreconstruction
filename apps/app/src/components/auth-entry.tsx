@@ -27,7 +27,11 @@ export function AuthEntry({
   const account = isSignedIn && userId ? `clerk:${userId}` : null;
   const viewingGuest = Boolean(account && guestResults);
   const scope = viewingGuest ? "guest" : (account ?? (guest ? "guest" : null));
-  const signIn = () => openSignIn({ withSignUp: true });
+  const signIn = () =>
+    openSignIn({
+      withSignUp: true,
+      appearance: { elements: { rootBox: "audio-auth-text audio-workspace-enter" } },
+    });
 
   const actions = (
     <>
@@ -69,7 +73,7 @@ export function AuthEntry({
   );
 
   return (
-    <WorkspaceShell actions={actions}>
+    <WorkspaceShell actions={actions} bounded={Boolean(isLoaded && scope)}>
       {!isLoaded ? (
         <p role="status" className="text-sm text-muted-foreground">
           Loading your session…
@@ -77,17 +81,23 @@ export function AuthEntry({
       ) : scope ? (
         children(scope, scope === "guest" ? getGuestToken : clerkToken, viewingGuest)
       ) : (
-        <section className="mx-auto mt-5 max-w-sm sm:mt-14" aria-labelledby="entry-heading">
-          <div className="mb-5 grid size-10 place-items-center rounded-lg border bg-card">
+        <section
+          className="audio-auth-text mx-auto mt-5 max-w-sm sm:mt-14"
+          aria-labelledby="entry-heading"
+        >
+          <div className="audio-workspace-enter mb-5 grid size-10 place-items-center rounded-lg border bg-card">
             <Music2 aria-hidden="true" className="size-5" />
           </div>
-          <h1 id="entry-heading" className="text-3xl font-bold tracking-tight sm:text-[2.25rem]">
+          <h1
+            id="entry-heading"
+            className="audio-workspace-enter audio-workspace-intro text-3xl font-bold tracking-tight sm:text-[2.25rem]"
+          >
             Reconstruct your audio
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          <p className="audio-workspace-enter audio-workspace-intro mt-3 text-sm leading-relaxed text-muted-foreground">
             Bring one MP3 or a batch and download the reconstructed tracks as FLAC.
           </p>
-          <div className="mt-7 grid gap-2.5">
+          <div className="audio-workspace-enter audio-auth-actions mt-7 grid gap-2.5">
             <Button
               size="lg"
               className="min-h-11 w-full justify-between rounded-md py-2 text-left whitespace-normal transition-colors"

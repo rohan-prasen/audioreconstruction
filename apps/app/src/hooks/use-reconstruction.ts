@@ -1,9 +1,11 @@
+import { toast } from "sonner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
   audioDuration,
   clearGuestToken,
   errorMessage,
+  explain,
   isActive,
   JOBS,
   readStorage,
@@ -14,6 +16,7 @@ import {
   type Quota,
   type Submission,
   type Token,
+  type Track,
 } from "@/lib/reconstruction";
 
 export type SelectedTrack = {
@@ -22,6 +25,7 @@ export type SelectedTrack = {
   duration: number | null;
   progress?: number;
   warning?: string;
+  rejection?: string;
 };
 
 export function useReconstruction(scope: string, token: Token) {
@@ -35,6 +39,11 @@ export function useReconstruction(scope: string, token: Token) {
   const [tracks, setTracks] = useState<SelectedTrack[]>([]);
   const [notices, setNotices] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [errorResetAt, setErrorResetAt] = useState<string>();
+  const [rejections, setRejections] = useState<Track[]>([]);
+  const [quotaRetryAt, setQuotaRetryAt] = useState(0);
+  const quotaRetryDeadline = useRef(0);
+  const quotaRequestId = useRef(0);
   const [quotaError, setQuotaError] = useState("");
   const [pollError, setPollError] = useState("");
   const [phase, setPhase] = useState<"selecting" | "uploading" | "inspecting" | null>(null);
@@ -74,19 +83,44 @@ export function useReconstruction(scope: string, token: Token) {
     [guest, token],
   );
 
+  const forgetJob = useCallback(
+    (id: string) => {
+      if (readStorage(jobKey) === id) writeStorage(jobKey, null);
+      setJobId((current) => (current === id ? null : current));
+      setJob((current) => (current?.id === id ? null : current));
+    },
+    [jobKey],
+  );
+
   const refreshQuota = useCallback(
     async (signal?: AbortSignal) => {
+      if (signal?.aborted || Date.now() < quotaRetryDeadline.current) return;
+      const requestId = ++quotaRequestId.current;
       try {
         const result = await request<Quota>("/audio-quota", { signal });
-        if (signal?.aborted) return;
+        if (signal?.aborted || requestId !== quotaRequestId.current) return;
         setQuota(result);
         setQuotaError("");
       } catch (failure) {
-        if (!signal?.aborted) setQuotaError(errorMessage(failure));
+        if (signal?.aborted || requestId !== quotaRequestId.current) return;
+        if (failure instanceof ServiceError && failure.retrySeconds) {
+          quotaRetryDeadline.current = Date.now() + failure.retrySeconds * 1000;
+          setQuotaRetryAt(quotaRetryDeadline.current);
+        }
+        setQuotaError(errorMessage(failure));
       }
     },
     [request],
   );
+
+  useEffect(() => {
+    if (!quotaRetryAt) return;
+    const timer = window.setTimeout(
+      () => setQuotaRetryAt(0),
+      Math.max(0, quotaRetryAt - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [quotaRetryAt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -124,6 +158,7 @@ export function useReconstruction(scope: string, token: Token) {
     let nextAt = 0;
     let inFlight = false;
     let stopped = false;
+    let quotaState = "";
 
     function schedule(delay: number) {
       nextAt = Date.now() + delay;
@@ -143,10 +178,14 @@ export function useReconstruction(scope: string, token: Token) {
         setPollError("");
         if (canceledJob.current === result.id && isActive(result)) return;
         setJob((current) => (current && current.id !== result.id ? current : result));
+        const nextQuotaState = `${result.status}:${result.files.map((file) => file.status).join(",")}`;
+        if (nextQuotaState !== quotaState) {
+          quotaState = nextQuotaState;
+          void refreshQuota(controller.signal);
+        }
         if (isActive(result)) schedule(3500);
         else {
           stopped = true;
-          void refreshQuota(controller.signal);
           if (result.expiresAt) {
             const expires = new Date(result.expiresAt).getTime() - Date.now();
             timer = window.setTimeout(
@@ -167,9 +206,7 @@ export function useReconstruction(scope: string, token: Token) {
           failure instanceof ServiceError &&
           (failure.message === "job_not_found" || (guest && failure.message === "invalid_identity"))
         ) {
-          if (readStorage(jobKey) === jobId) writeStorage(jobKey, null);
-          setJobId((current) => (current === jobId ? null : current));
-          setJob((current) => (current?.id === jobId ? null : current));
+          if (jobId) forgetJob(jobId);
         } else if (
           failure instanceof ServiceError &&
           (failure.status === 401 ||
@@ -199,13 +236,15 @@ export function useReconstruction(scope: string, token: Token) {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [guest, jobId, jobKey, pollVersion, refreshQuota, request]);
+  }, [forgetJob, guest, jobId, pollVersion, refreshQuota, request]);
 
   async function select(files: FileList | File[]) {
     if (busy.current || pending || isActive(job)) return;
     busy.current = true;
     setPhase("selecting");
     setError("");
+    setErrorResetAt(undefined);
+    setRejections([]);
     const messages: string[] = [];
     const valid: File[] = [];
     for (const file of Array.from(files)) {
@@ -270,7 +309,10 @@ export function useReconstruction(scope: string, token: Token) {
       return;
     busy.current = true;
     setError("");
+    setErrorResetAt(undefined);
+    setRejections([]);
     setNotices([]);
+    setTracks((current) => current.map((track) => ({ ...track, rejection: undefined })));
     try {
       if (navigator.locks) {
         await navigator.locks.request(pendingKey, { ifAvailable: true }, async (lock) => {
@@ -321,10 +363,15 @@ export function useReconstruction(scope: string, token: Token) {
           result.status === "rejected" ? [String(result.reason.message)] : [],
         );
         if (failed.length) {
+          toast.error("one or more uploads failed");
           setNotices(failed);
           return;
         }
-        submission = { key: crypto.randomUUID(), uploadIds: uploads.map(({ id }) => id) };
+        submission = {
+          key: crypto.randomUUID(),
+          uploadIds: uploads.map(({ id }) => id),
+          trackIds: files.map(({ id }) => id),
+        };
         writeStorage(pendingKey, submission);
         setPending(submission);
       }
@@ -341,27 +388,47 @@ export function useReconstruction(scope: string, token: Token) {
       setPending(null);
       setTracks([]);
       setRetryAt(0);
+      toast.success("batch submitted");
       void refreshQuota();
     } catch (failure) {
       backoff(failure);
       setError(errorMessage(failure));
-      if (failure instanceof ServiceError && failure.details.files?.length) {
-        setNotices(
-          failure.details.files.map(
-            (file) =>
-              `${file.filename}: ${errorMessage(new ServiceError(422, { code: file.code }, 0))}`,
-          ),
-        );
-      }
-      if (
-        failure instanceof ServiceError &&
-        failure.status >= 404 &&
-        failure.status < 500 &&
-        failure.message !== "rate_limited"
-      ) {
-        if (readStorage<Submission>(pendingKey)?.key === submission?.key)
-          writeStorage(pendingKey, null);
-        setPending(null);
+      if (failure instanceof ServiceError) {
+        setErrorResetAt(failure.details.resetAt);
+        if (failure.details.files?.length) {
+          const rejected = failure.details.files;
+          const failedTrack = new Map(
+            rejected.map((file) => {
+              const index = submission?.uploadIds.indexOf(file.id) ?? -1;
+              return [file, submission?.trackIds?.[index]];
+            }),
+          );
+          const localIds = new Set(tracks.map((track) => track.id));
+          setRejections(rejected.filter((file) => !localIds.has(failedTrack.get(file) ?? "")));
+          setTracks((current) =>
+            current.map((track) => {
+              const file = rejected.find((item) => failedTrack.get(item) === track.id);
+              return file ? { ...track, rejection: explain(file.code) } : track;
+            }),
+          );
+        }
+        if (failure.status === 429 && failure.message !== "rate_limited") void refreshQuota();
+        if (failure.message === "outstanding_job") {
+          const current = readStorage<string>(jobKey);
+          if (current && current !== jobId) {
+            setError("");
+            setJob(null);
+            setJobId(current);
+          }
+        }
+        if (
+          (failure.status >= 404 && failure.status < 500 && failure.message !== "rate_limited") ||
+          (guest && failure.message === "invalid_identity")
+        ) {
+          if (readStorage<Submission>(pendingKey)?.key === submission?.key)
+            writeStorage(pendingKey, null);
+          setPending(null);
+        }
       }
     }
   }
@@ -375,8 +442,10 @@ export function useReconstruction(scope: string, token: Token) {
       const result = await request<Job>(`${JOBS}/${job.id}/cancel`, { method: "POST" });
       canceledJob.current = result.id;
       setJob(result);
+      toast.success("batch canceled");
       void refreshQuota();
     } catch (failure) {
+      if (failure instanceof ServiceError && failure.message === "job_not_found") forgetJob(job.id);
       if (!(failure instanceof ServiceError && failure.message === "job_already_started")) {
         setError(errorMessage(failure));
         backoff(failure);
@@ -398,8 +467,15 @@ export function useReconstruction(scope: string, token: Token) {
       link.href = result.downloadUrl;
       link.download = result.filename;
       link.click();
+      toast.success("download started", { id: `download-${id}` });
     } catch (failure) {
-      setError(errorMessage(failure));
+      if (failure instanceof ServiceError) {
+        if (failure.message === "job_not_found") forgetJob(job.id);
+        if (failure.message === "file_not_found" || failure.message === "file_not_ready") {
+          setPollVersion((version) => version + 1);
+        }
+      }
+      toast.error(errorMessage(failure), { id: `download-${id}` });
       backoff(failure);
     }
   }
@@ -410,7 +486,10 @@ export function useReconstruction(scope: string, token: Token) {
     tracks,
     notices,
     error,
+    errorResetAt,
+    rejections,
     quotaError,
+    quotaRetryAt,
     pollError,
     phase,
     pending,

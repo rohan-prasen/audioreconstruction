@@ -1,7 +1,13 @@
 import { CircleAlert, Download, X } from "lucide-react";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
-import { WorkspaceDropzone, WorkspaceTrack } from "@workspace/ui/components/audio-workspace";
+import {
+  WorkspaceCountdown,
+  WorkspaceDropzone,
+  WorkspaceTrack,
+} from "@workspace/ui/components/audio-workspace";
 import { Button } from "@workspace/ui/components/button";
+import { Toaster } from "@workspace/ui/components/sonner";
+import { useTheme } from "next-themes";
 import { AuthEntry } from "@/components/auth-entry";
 import { useReconstruction } from "@/hooks/use-reconstruction";
 import {
@@ -81,7 +87,12 @@ function Workspace({
         <p className="text-sm leading-relaxed text-muted-foreground">
           Your network allowance is lower than your personal balance.
           {scope === "guest" ? " Sign in to use the separate signed-in allowance." : ""}
-          {reset && ` Resets ${localDate(reset)}.`}
+          {reset && (
+            <>
+              {" "}
+              Resets in <WorkspaceCountdown key={reset} deadline={reset} />.
+            </>
+          )}
         </p>
       )}
       {quota &&
@@ -89,12 +100,19 @@ function Workspace({
         quota.limitedBy !== "network" &&
         !guestResultsOnly && (
           <p className="text-sm text-muted-foreground">
-            No audio time is available right now.{reset && ` Resets ${localDate(reset)}.`}
+            No audio time is available right now.
+            {reset && (
+              <>
+                {" "}
+                Resets in <WorkspaceCountdown key={reset} deadline={reset} />.
+              </>
+            )}
           </p>
         )}
       {quota?.resetAt && quota.effectiveRemainingMs > 0 && !guestResultsOnly && (
         <p className="text-xs text-muted-foreground">
-          Personal allowance resets {localDate(quota.resetAt)}.
+          Personal allowance resets in{" "}
+          <WorkspaceCountdown key={quota.resetAt} deadline={quota.resetAt} />.
         </p>
       )}
       {state.quotaError && !guestResultsOnly && (
@@ -106,9 +124,10 @@ function Workspace({
               className="rounded-md transition-colors"
               size="xs"
               variant="ghost"
+              disabled={Boolean(state.quotaRetryAt)}
               onClick={() => void state.refreshQuota()}
             >
-              Check allowance
+              {state.quotaRetryAt ? "Retry available shortly" : "Check allowance"}
             </Button>
           </AlertDescription>
         </Alert>
@@ -116,7 +135,16 @@ function Workspace({
       {state.error && (
         <Alert>
           <CircleAlert />
-          <AlertDescription>{state.error}</AlertDescription>
+          <AlertDescription>
+            {state.error}
+            {state.errorResetAt && (
+              <>
+                {" "}
+                Time until reset{" "}
+                <WorkspaceCountdown key={state.errorResetAt} deadline={state.errorResetAt} />.
+              </>
+            )}
+          </AlertDescription>
         </Alert>
       )}
       {state.notices.length > 0 && (
@@ -189,7 +217,13 @@ function Workspace({
                   ]
                     .filter(Boolean)
                     .join(" · ")}
-                  state={track.warning}
+                  state={
+                    track.rejection ??
+                    track.warning ??
+                    (quota && track.duration !== null && track.duration > quota.effectiveRemainingMs
+                      ? "This track may exceed your remaining allowance."
+                      : undefined)
+                  }
                   progress={phase === "uploading" ? track.progress : undefined}
                   action={
                     !busy &&
@@ -240,6 +274,14 @@ function Workspace({
             </div>
           )}
         </section>
+      )}
+
+      {state.rejections.length > 0 && (
+        <ul aria-label="Rejected tracks" className="divide-y rounded-xl border bg-card">
+          {state.rejections.map((track) => (
+            <WorkspaceTrack key={track.id} name={track.filename} state={explain(track.code)} />
+          ))}
+        </ul>
       )}
 
       {job && (
@@ -319,11 +361,19 @@ function Workspace({
 }
 
 export default function HomePage() {
+  const { resolvedTheme } = useTheme();
   return (
-    <AuthEntry>
-      {(scope, token, guestResultsOnly) => (
-        <Workspace key={scope} scope={scope} token={token} guestResultsOnly={guestResultsOnly} />
-      )}
-    </AuthEntry>
+    <>
+      <Toaster
+        theme={resolvedTheme === "dark" ? "dark" : "light"}
+        className="audio-workspace-toaster"
+        visibleToasts={2}
+      />
+      <AuthEntry>
+        {(scope, token, guestResultsOnly) => (
+          <Workspace key={scope} scope={scope} token={token} guestResultsOnly={guestResultsOnly} />
+        )}
+      </AuthEntry>
+    </>
   );
 }

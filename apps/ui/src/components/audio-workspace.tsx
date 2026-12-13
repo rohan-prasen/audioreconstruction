@@ -1,5 +1,5 @@
 import { AudioLines, FileAudio, Upload } from "lucide-react";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "./button";
 
 export function WorkspaceBrand() {
@@ -14,10 +14,10 @@ export function WorkspaceBrand() {
         alt=""
         width={1739}
         height={798}
-        className="h-[18px] w-auto shrink-0 select-none sm:h-5 dark:invert"
+        className="h-5 w-auto shrink-0 select-none dark:invert"
         draggable={false}
       />
-      <span className="audio-workspace-wordmark truncate text-xs leading-none font-bold tracking-[-0.045em] sm:text-[22px]">
+      <span className="audio-workspace-wordmark hidden truncate leading-none font-bold tracking-[-0.045em] sm:inline sm:text-[22px]">
         audioreconstruction
       </span>
     </a>
@@ -26,21 +26,74 @@ export function WorkspaceBrand() {
 
 export function WorkspaceShell({
   actions,
+  bounded = false,
   children,
 }: {
   actions?: ReactNode;
+  bounded?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="audio-workspace min-h-svh">
-      <header className="border-b">
+    <div
+      className={
+        bounded
+          ? "audio-workspace flex h-dvh flex-col overflow-hidden"
+          : "audio-workspace min-h-svh"
+      }
+    >
+      <header className="shrink-0 border-b">
         <div className="mx-auto flex min-h-14 max-w-[1160px] items-center justify-between gap-3 px-5 sm:px-8">
           <WorkspaceBrand />
           <div className="flex shrink-0 items-center gap-2">{actions}</div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl px-5 pt-10 pb-16 sm:px-8 sm:pt-16">{children}</main>
+      <main
+        className={
+          bounded
+            ? "audio-workspace-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            : undefined
+        }
+      >
+        <div
+          className={
+            bounded
+              ? "mx-auto w-full max-w-3xl px-5 pt-8 pb-12 sm:px-8 sm:pt-12"
+              : "mx-auto w-full max-w-3xl px-5 pt-10 pb-16 sm:px-8 sm:pt-16"
+          }
+        >
+          {children}
+        </div>
+      </main>
     </div>
+  );
+}
+
+export function WorkspaceCountdown({ deadline }: { deadline: string }) {
+  const [now, setNow] = useState(Date.now);
+  const seconds = Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000));
+
+  useEffect(() => {
+    if (!seconds) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), 1000);
+    return () => window.clearTimeout(timer);
+  }, [now, seconds]);
+
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const remainder = seconds % 60;
+  const value = hours
+    ? `${hours}h ${minutes}m`
+    : minutes
+      ? `${minutes}m ${String(remainder).padStart(2, "0")}s`
+      : `${remainder}s`;
+  return (
+    <time
+      dateTime={deadline}
+      title={new Date(deadline).toLocaleString()}
+      className="font-mono tabular-nums"
+    >
+      {value}
+    </time>
   );
 }
 

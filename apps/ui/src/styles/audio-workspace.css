@@ -51,7 +51,10 @@ html.dark:has(.audio-workspace) {
 }
 
 .audio-workspace-content,
-.audio-workspace-content button {
+.audio-workspace-content button,
+.audio-workspace-toaster,
+.audio-auth-text,
+.audio-auth-text button {
   text-transform: lowercase;
 }
 
@@ -70,6 +73,10 @@ html.dark:has(.audio-workspace) {
     transition-delay: 45ms;
   }
 
+  .audio-auth-actions {
+    transition-delay: 90ms;
+  }
+
   @starting-style {
     .audio-workspace-enter {
       opacity: 0;
@@ -86,9 +93,13 @@ html.dark:has(.audio-workspace) {
   }
 }
 
-.audio-workspace :focus-visible {
+.audio-workspace :focus-visible:not(.audio-workspace-scroll) {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
+}
+
+.audio-workspace-scroll {
+  scrollbar-gutter: stable both-edges;
 }
 
 .audio-workspace ::selection {
@@ -115,6 +126,7 @@ html.dark:has(.audio-workspace) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .audio-workspace-toaster [data-sonner-toast],
   .audio-workspace *,
   .audio-workspace *::before,
   .audio-workspace *::after {

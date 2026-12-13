@@ -31,7 +31,7 @@ export type Job = {
   files: Track[];
 };
 
-export type Submission = { key: string; uploadIds: string[] };
+export type Submission = { key: string; uploadIds: string[]; trackIds?: string[] };
 export type Token = (refresh?: boolean) => Promise<string | null>;
 type ErrorDetails = { code?: string; resetAt?: string; retryAfter?: number; files?: Track[] };
 
@@ -177,7 +177,13 @@ export function localDate(value: string) {
 const explanations: Record<string, string> = {
   invalid_identity: "Your session expired. Sign in again or retry as a guest.",
   email_unverified: "Verify your email in your account to reconstruct tracks.",
-  job_not_found: "This batch is no longer available in this session.",
+  job_not_found: "This batch has expired or is no longer available in this session.",
+  file_not_found: "This file is no longer available in the batch.",
+  file_not_ready: "This track is not ready to download yet.",
+  idempotency_conflict:
+    "This submission no longer matches the uploaded files. Try submitting again.",
+  invalid_request: "The service could not accept this request. Check the selected files.",
+  too_many_files: "This batch exceeds your track limit. Remove a track and try again.",
   outstanding_job:
     "This identity already has a batch in progress. Return to the browser where you started it.",
   audio_quota_exceeded: "This exceeds your remaining audio allowance.",

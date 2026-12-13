@@ -6,7 +6,7 @@ This document gives the frontend engineering agent full context on the deployed 
 - **Production API:** `https://api.audioreconstruction.dev`
 - **Swagger UI / OpenAPI:** `<API_BASE_URL>/docs` and `<API_BASE_URL>/openapi.json` *(enabled when `ENVIRONMENT` is not `prod`/`production`; disabled in production)*
 - **Target frontend app:** `apps/app` (Vite + React 19 SPA, TypeScript, React Router, `@clerk/react`, Tailwind CSS 4, and `@workspace/ui`)
-- **Target production URL / Origin:** `https://audioreconstruction.rohanprasenkedari.dev/app` (browser origin: `https://audioreconstruction.rohanprasenkedari.dev`)
+- **Target production URL / Origin:** `https://app.audioreconstruction.dev`
 - **Product intent & accessibility:** See `PRODUCT.md` (WCAG 2.1 AA, screen-reader live regions for async states, `prefers-reduced-motion`, transparent cold-start/wait UX).
 - **Design:** See [the app design brief](DESIGN.md) and [shared design system](../DESIGN.md).
 
