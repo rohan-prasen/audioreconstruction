@@ -3,6 +3,7 @@ import { MobileResourceNav } from "@workspace/ui/components/mobile-resource-nav"
 import { Toaster } from "@workspace/ui/components/sonner";
 import { WorkspaceFooter } from "@workspace/ui/components/workspace-footer";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export function LegalPageShell({ kind }: { kind: "privacy" | "terms" }) {
   const doc = kind === "privacy" ? PRIVACY_DOC : TERMS_DOC;
@@ -11,7 +12,7 @@ export function LegalPageShell({ kind }: { kind: "privacy" | "terms" }) {
     <ThemeProvider>
       <Toaster visibleToasts={2} />
       <div className="flex min-h-svh flex-col bg-background text-foreground">
-        <header className="shrink-0 border-b border-border">
+        <header className="sticky top-0 z-40 shrink-0 border-b border-border bg-background/65 backdrop-blur-xl backdrop-saturate-150">
           <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between px-5 sm:px-8">
             <a
               href="/"
@@ -37,6 +38,7 @@ export function LegalPageShell({ kind }: { kind: "privacy" | "terms" }) {
               >
                 Open app
               </a>
+              <ThemeToggle variant="icon" anchor="header" />
               <MobileResourceNav />
             </div>
           </div>

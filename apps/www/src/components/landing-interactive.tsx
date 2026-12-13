@@ -1,17 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  ArrowDown,
-  ArrowUpRight,
-  FileText,
-  Moon,
-  Pause,
-  Play,
-  ShieldCheck,
-  Star,
-  Sun,
-} from "lucide-react";
+import { ArrowDown, ArrowUpRight, FileText, Pause, Play, ShieldCheck, Star } from "lucide-react";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 
@@ -26,8 +16,9 @@ import { CopyButton } from "@workspace/ui/components/copy-button";
 import { useReducedMotion } from "@workspace/ui/hooks/use-reduced-motion";
 import { Button as CossButton } from "@workspace/ui/components/coss-button";
 import { DocsConstructionButton } from "@workspace/ui/components/docs-construction-button";
-import { triggerThemeReveal } from "@workspace/ui/lib/theme-transition";
 import { cn } from "@workspace/ui/lib/utils";
+
+import { ThemeToggle } from "@/components/theme-toggle";
 
 import {
   APP_URL,
@@ -671,87 +662,6 @@ export function CliInstallPanel() {
   );
 }
 
-export function ThemeToggle({
-  variant = "pill",
-  anchor,
-}: {
-  variant?: "icon" | "pill";
-  anchor?: "header" | "footer";
-}) {
-  const { resolvedTheme, setTheme } = useTheme();
-  const mounted = useIsMounted();
-  const isDark = !mounted || resolvedTheme === "dark";
-
-  const handleToggle = (event: React.MouseEvent<HTMLButtonElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const origin = {
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-    };
-    const next = isDark ? "light" : "dark";
-    triggerThemeReveal(() => setTheme(next), origin);
-  };
-
-  if (variant === "icon") {
-    return (
-      <button
-        type="button"
-        data-theme-toggle-anchor={anchor}
-        onClick={handleToggle}
-        aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
-        className="group relative inline-flex size-8 items-center justify-center rounded-md border border-border bg-secondary/65 text-muted-foreground transition duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:-inset-1 pointer-coarse:after:content-['']"
-      >
-        {isDark ? (
-          <Sun
-            className="size-3.5 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:rotate-45 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
-            aria-hidden="true"
-          />
-        ) : (
-          <Moon
-            className="size-3.5 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-12 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
-            aria-hidden="true"
-          />
-        )}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-full left-1/2 z-50 mt-2 -translate-x-1/2 translate-y-1 rounded-md border border-border bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground opacity-0 shadow-md transition duration-200 ease-out group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:transition-none"
-        >
-          {isDark ? "Light theme" : "Dark theme"}
-        </span>
-      </button>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      data-theme-toggle-anchor={anchor}
-      onClick={handleToggle}
-      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
-      title={isDark ? "Switch to light theme" : "Switch to dark theme"}
-      className="group inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-muted-foreground transition duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none"
-    >
-      {isDark ? (
-        <>
-          <Sun
-            className="size-3.5 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:rotate-45 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
-            aria-hidden="true"
-          />
-          <span>Light</span>
-        </>
-      ) : (
-        <>
-          <Moon
-            className="size-3.5 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-12 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
-            aria-hidden="true"
-          />
-          <span>Dark</span>
-        </>
-      )}
-    </button>
-  );
-}
-
 const CREDIT_PREFIX = "made with ❤️ & thought by ";
 const CREDIT_HANDLE = "@RohanPrasen";
 const CREDIT_FULL = CREDIT_PREFIX + CREDIT_HANDLE;
@@ -767,8 +677,8 @@ function BlockCaret() {
 }
 
 // Types the credit line once (after the Aurora has finished, driven by
-// `active`), from empty — no initial tagline. The block caret persists and
-// keeps blinking once typing is done.
+// `active`), from empty — no initial tagline. The block caret blinks only
+// while typing and disappears once the line is complete.
 function FooterTypewriterTagline({ active }: { active: boolean }) {
   const [text, setText] = React.useState("");
 
@@ -825,7 +735,7 @@ function FooterTypewriterTagline({ active }: { active: boolean }) {
             {typedHandle}
           </a>
         ) : null}
-        {active && <BlockCaret />}
+        {active && text !== CREDIT_FULL && <BlockCaret />}
       </span>
     </span>
   );

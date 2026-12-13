@@ -165,6 +165,13 @@ Vite+ (`vp`) + pnpm workspace orchestrated from `apps/` via `apps/vite.config.ts
 - `docs/` should follow the product’s design system and visual direction, but remains an independent documentation package. Don’t make docs work depend on changes to `ui/`.
 - Coordinate cross-package changes at the monorepo root.
 
+#### www work scope (`apps/www/` sessions)
+
+- When a task targets the public site, write only inside `apps/www/` and `apps/ui/`. Everything else in the repository is read-only reference — do not edit, create, or delete files outside those two packages.
+- Shared components or styles still go to `apps/ui/src/` first (see Frontend / UI guidelines) and are consumed from `apps/www/` via `import`.
+- Every PR must have a corresponding Linear issue (project `audioreconstruction`, team Tinkerers). If none exists, create one before opening the PR. Write the issue as a real work item — a clear problem statement, scope, and acceptance criteria — not a placeholder like "issue for PR".
+- Link the Linear issue in the PR description (issue identifier and URL, e.g. `Fixes TIN-123`) so Linear and GitHub stay cross-referenced.
+
 ### Audio similarity evaluation (`packages/benchmarks/`)
 
 Standalone CLI scripts (not a pytest suite) for comparing signal similarity between file pairs — `eval_flac.py`, `eval_mp3.py`, plus lower-level metric modules (`snr.py`, `pesq.py`, `lsd.py`, `mel_ssim.py`, `si_sdr.py`). Run via `python -m benchmarks.<script>`.
