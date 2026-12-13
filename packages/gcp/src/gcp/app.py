@@ -316,6 +316,17 @@ def submit(
     return jobs.public_job(job)
 
 
+@app.get("/api/v1/reconstruction-jobs")
+def list_reconstruction_jobs(
+    caller: Owner, response: Response, cursor: str | None = None
+):
+    if cursor and not re.fullmatch(r"[0-9a-f]{64}", cursor):
+        raise jobs.JobError(400, "invalid_cursor")
+    rate(caller, "status", 60)
+    response.headers["Cache-Control"] = "private, no-store"
+    return jobs.list_jobs(caller.key, cursor)
+
+
 @app.get("/api/v1/reconstruction-jobs/{job_id}")
 def status(job_id: JOB_ID, caller: Owner, response: Response):
     rate(caller, "status", 60)

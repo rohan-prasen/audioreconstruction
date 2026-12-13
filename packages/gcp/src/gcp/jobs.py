@@ -8,6 +8,7 @@ from functools import lru_cache
 
 from google.api_core.exceptions import Aborted
 from google.cloud import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 WINDOW = timedelta(hours=24)
 ACTIVE_LIMIT = 16
@@ -149,6 +150,28 @@ def owned_job(owner, job_id):
     if job.get("expiresAt") and job["expiresAt"] <= datetime.now(UTC):
         raise JobError(404, "job_not_found")
     return job
+
+
+def list_jobs(owner, cursor=None):
+    query = (
+        database()
+        .collection("jobs")
+        .where(filter=FieldFilter("owner", "==", owner))
+        .order_by("__name__")
+    )
+    if cursor:
+        query = query.start_after({"__name__": document("jobs", cursor)})
+    snapshots = list(query.limit(50).stream(timeout=8))
+    now = datetime.now(UTC)
+    available = [snapshot.to_dict() for snapshot in snapshots]
+    return {
+        "jobs": [
+            public_job(job)
+            for job in available
+            if not job.get("expiresAt") or job["expiresAt"] > now
+        ],
+        "nextCursor": snapshots[-1].id if len(snapshots) == 50 else None,
+    }
 
 
 def require_budget(system, now):
@@ -320,6 +343,7 @@ def public_job(job):
         "status": job["status"],
         "files": public_files(job["files"]),
         "expiresAt": job.get("expiresAt"),
+        "queuedAt": job.get("queuedAt"),
     }
 
 
