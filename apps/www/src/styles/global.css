@@ -7,6 +7,7 @@
 @source "../../../ui/src";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@workspace/ui/theme-transition.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -354,13 +355,6 @@
   }
 }
 
-/* Easy-going feathered radial blur theme reveal (View Transitions API) */
-@property --reveal-r {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
 ::view-transition-old(root),
 ::view-transition-new(root) {
   mix-blend-mode: normal;
@@ -392,41 +386,6 @@
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root),
   ::view-transition-new(root) {
-    animation: none;
-  }
-}
-
-@keyframes theme-radial-reveal {
-  from {
-    --reveal-r: 0px;
-  }
-  to {
-    --reveal-r: var(--reveal-end, 1800px);
-  }
-}
-
-html.theme-reveal::view-transition-old(root) {
-  animation: none;
-}
-
-html.theme-reveal::view-transition-new(root) {
-  -webkit-mask-image: radial-gradient(
-    circle at var(--reveal-x, 92%) var(--reveal-y, 28px),
-    #000 calc(var(--reveal-r) - var(--reveal-feather, 240px)),
-    transparent var(--reveal-r)
-  );
-  mask-image: radial-gradient(
-    circle at var(--reveal-x, 92%) var(--reveal-y, 28px),
-    #000 calc(var(--reveal-r) - var(--reveal-feather, 240px)),
-    transparent var(--reveal-r)
-  );
-  animation: theme-radial-reveal 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html.theme-reveal::view-transition-new(root) {
-    -webkit-mask-image: none;
-    mask-image: none;
     animation: none;
   }
 }

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    { "handle": "filesystem" },
+    { "src": "/", "dest": "/index.html" },
+    { "src": "/(?:sign-in|sign-up)(?:/.*)?", "dest": "/index.html" },
+    {
+      "src": "/.*",
+      "dest": "/index.html",
+      "status": 404,
+      "headers": { "X-Robots-Tag": "noindex" }
+    }
+  ]
+}

@@ -1,21 +1,17 @@
-# Vite template
+# audioreconstruction web app
 
-This is a Vite + React template with shadcn/ui.
+The Vite + React workspace lets listeners reconstruct MP3s and download the resulting FLACs. Guests get **10 audio minutes / 24hrs** and signed-in listeners get **100 audio minutes / 24hrs**, subject to the corresponding shared network allowance.
 
-## Adding components
+## Run locally
 
-To add components to your app, run the following command:
+From `apps/`:
 
-```bash
-npx shadcn@latest add button
+```sh
+vp install
+vp run dev:app
+vp run build:app
 ```
 
-This will place the ui components in the `components` directory.
+Set `VITE_CLERK_PUBLISHABLE_KEY` in `apps/app/.env.local`. The app defaults to the production API at `https://api.audioreconstruction.dev`. Set `VITE_API_URL` to point local frontend development at a backend that permits the browser's dev origin. The production API currently rejects requests from the default localhost origin.
 
-## Using components
-
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button";
-```
+Read the [API handoff](API_HANDOFF.md) for the job and auth contracts and the [app design brief](DESIGN.md) for UI guidance. Reusable UI lives in `apps/ui`.

@@ -1,4 +1,4 @@
-# Audioreconstruction
+# audioreconstruction
 
 <!-- impeccable:product-schema 1 -->
 
@@ -85,7 +85,7 @@ audioreconstructor enhance --input song.mp3 --output song.flac
 
 ## Hosted app journey
 
-**Entry.** Ask a first-time visitor to sign in. Place a clearly visible, one-click **Continue as guest** action alongside the invitation. Explain the practical difference before they choose: guests can try 10 minutes of audio and signed-in listeners receive 100 minutes per 24-hour window. Both use the same model. A returning visitor with an active session goes straight to their workspace.
+**Entry.** Ask a first-time visitor to sign in. Place a clearly visible, one-click **Continue as guest** action alongside the invitation. Explain the practical difference before they choose: guests get **10 audio minutes / 24hrs** and signed-in listeners get **100 audio minutes / 24hrs**. Both use the same model. A returning visitor with an active session goes straight to their workspace.
 
 **Choose tracks.** Support the phone’s file picker and desktop multi-file selection. Show remaining audio minutes and the applicable limits beside the uploader before submission. Identify an unsupported or oversized file by name and explain what the listener can do. The backend determines exact duration and eligibility.
 
@@ -94,11 +94,11 @@ audioreconstructor enhance --input song.mp3 --output song.flac
 | MP3s per batch | 5 | 7 |
 | Duration per MP3 | 5 minutes | 7 minutes |
 | Size per MP3 | 25 MB | 25 MB |
-| Personal allowance per 24-hour window | 10 audio minutes | 100 audio minutes |
-| Shared network allowance | 30 audio minutes across guests on the same IP per 24 hours | Account allowance only |
+| Personal allowance | 10 audio minutes / 24hrs | 100 audio minutes / 24hrs |
+| Shared network allowance per 24-hour window | 30 audio minutes across guests on the same IP | 300 audio minutes by default across signed-in listeners on the same IP, in a separate pool from guests |
 | Queued or running jobs per identity | 1 | 1 |
 
-The window starts when processing first begins. Accepted tracks reserve minutes, completed tracks consume them, and unused reservations are released on failure, expiry, or queued cancellation. Show the actual reset time when available. If a guest hits the shared network limit, explain why their personal balance can still show minutes and offer sign-in for a personal allowance.
+The window starts when processing first begins. Accepted tracks reserve minutes, completed tracks consume them, and unused reservations are released on failure, expiry, or queued cancellation. Show the lower of the personal and shared network balances as the minutes available to use. Show the personal reset time when available. When the network allowance is tighter, explain why the personal balance can still show minutes and show the network reset time when available. Guests can sign in to use the separate signed-in network allowance. Signed-in access requires a verified email. If verification is needed, prompt the listener to verify their email while keeping them signed in.
 
 **Follow the job.** Distinguish upload, inspection, queued, and processing states. A worker waking up can take roughly 20–60 seconds. Explain the wait and offer cancellation while the job is queued. Show each track’s outcome individually. If two tracks qualify and a third is too long, the first two can proceed and the third gets its own explanation. For temporary service or queue problems, give a clear next action and respect the service’s retry timing.
 

@@ -1,12 +1,14 @@
-# Frontend Handoff — Audio Reconstruction GCP Backend API (`packages/gcp`)
+# Frontend Handoff — audioreconstruction GCP Backend API (`packages/gcp`)
 
 This document gives the frontend engineering agent full context on the deployed backend API (`packages/gcp`) so you can design and build `apps/app` without guessing endpoint contracts, auth flows, quota mechanics, or error states.
 
 - **Backend source of truth:** `packages/gcp/src/gcp/app.py`, `identity.py`, `jobs.py`, `job_audio.py`, `blob_storage.py`, `worker.py`
+- **Production API:** `https://api.audioreconstruction.dev`
 - **Swagger UI / OpenAPI:** `<API_BASE_URL>/docs` and `<API_BASE_URL>/openapi.json` *(enabled when `ENVIRONMENT` is not `prod`/`production`; disabled in production)*
-- **Target frontend app:** `apps/app` (Next.js 16 + React 19 + `@workspace/ui`)
-- **Production URL / Origin:** `https://audioreconstruction.rohanprasenkedari.dev/app` (browser origin: `https://audioreconstruction.rohanprasenkedari.dev`)
+- **Target frontend app:** `apps/app` (Vite + React 19 SPA, TypeScript, React Router, `@clerk/react`, Tailwind CSS 4, and `@workspace/ui`)
+- **Target production URL / Origin:** `https://app.audioreconstruction.dev`
 - **Product intent & accessibility:** See `PRODUCT.md` (WCAG 2.1 AA, screen-reader live regions for async states, `prefers-reduced-motion`, transparent cold-start/wait UX).
+- **Design:** See [the app design brief](DESIGN.md) and [shared design system](../DESIGN.md).
 
 ---
 
@@ -77,7 +79,7 @@ Every protected endpoint expects `Authorization: Bearer <token>`.
 | Max files per batch | **5 MP3s** | **7 MP3s** |
 | Max duration per MP3 | **5 minutes** (`300,000 ms`) | **7 minutes** (`420,000 ms`) |
 | Max size per MP3 | **25 MB** (`26,214,400 bytes`) | **25 MB** (`26,214,400 bytes`) |
-| Personal 24h allowance | **10 audio minutes** (`600,000 ms`) | **100 audio minutes** (`6,000,000 ms`), keyed to canonical verified email (persists across Clerk account deletion/recreation) |
+| Personal allowance | **10 audio minutes / 24hrs** (`600,000 ms`) | **100 audio minutes / 24hrs** (`6,000,000 ms`), keyed to canonical verified email (persists across Clerk account deletion/recreation) |
 | Shared IP 24h allowance | **30 audio minutes** (`1,800,000 ms`) across guests on the same IP (`guest-` bucket) | **300 audio minutes** (`18,000,000 ms`, configurable via `ACCOUNT_NETWORK_QUOTA_MS`) across signed-in users on the same IP (`clerk-` bucket, isolated from guest bucket) |
 | Concurrent active jobs | **1** (`queued` or `running`) | **1** (`queued` or `running`, keyed to canonical verified email) |
 
@@ -364,17 +366,17 @@ Response headers on errors:
    Poll `GET /api/v1/reconstruction-jobs/{job_id}` every **3–4 seconds** while `queued` or `running` (rate limit is 60/min). Pause or slow polling when `document.hidden === true`, honor `Retry-After` on `429`/`503`, and re-fetch `GET /api/v1/audio-quota` immediately after submission and when the job reaches a terminal state.
 5. **CORS, Clerk `azp`, & Custom Session Token Claims.**
    - API CORS allows `GET`, `POST` and headers `Authorization`, `Content-Type`, `Idempotency-Key`.
-   - Clerk tokens must have an `azp` claim matching the API's `ALLOWED_ORIGINS` (e.g., `http://localhost:3000` in dev, `https://audioreconstruction.rohanprasenkedari.dev` in prod — origin only, no `/app` path).
+   - Clerk tokens must have an `azp` claim matching the API's `ALLOWED_ORIGINS`. Use the actual browser origin, including the dev server’s port (typically `http://localhost:5173`). The production API currently allows `https://app.audioreconstruction.dev`. Confirm the final frontend origin with the backend and Clerk before deploying. Origin values exclude subpaths such as `/app`.
    - Clerk Dashboard → **Sessions → Customize session token** must include `"email": "{{user.primary_email_address}}"` and `"email_verified": "{{user.email_verified}}"`. Handle `403 email_unverified` as a verification prompt — never as a `401` sign-out trigger.
-6. **Repository & Monorepo Rules (`AGENTS.md` + `apps/app/AGENTS.md`).**
-   - Read `apps/app/node_modules/next/dist/docs/` before writing Next.js 16 code.
+6. **Vite app setup and deployment (`AGENTS.md` + `apps/app/AGENTS.md`).**
+   - `src/main.tsx` mounts `ClerkProvider` inside React Router's `BrowserRouter`. The routes `/sign-in/*` and `/sign-up/*` accommodate Clerk's nested verification flows. Obtain the current session JWT with `getToken()` from `useAuth()` in `@clerk/react` and send it to the public API as a bearer token.
    - Put all reusable UI primitives and shared styles in `apps/ui/src/` (`@workspace/ui`) first; keep `apps/app/` focused on routes/page composition.
-   - Run all frontend commands from `apps/` using `vp` only (`vp install`, `vp check`, `vp run build`).
-   - Confirm whether `apps/app/next.config.ts` needs `basePath: "/app"` for the `https://audioreconstruction.rohanprasenkedari.dev/app` Vercel deployment.
-   - Env vars needed in `apps/app`:
-     - `NEXT_PUBLIC_API_URL` (Cloud Run CPU API base URL, e.g. `http://localhost:8000` locally)
-     - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (`pk_test_...` for dev/staging, `pk_live_...` for prod)
-     - `CLERK_SECRET_KEY` (server-side Clerk middleware only; never expose as `NEXT_PUBLIC_*`)
+   - From `apps/`, use `vp install`, `vp run dev:app`, and `vp run --filter ./app build`. The app build outputs `apps/app/dist/`.
+   - Set local public values in `apps/app/.env.local` and set production values in the hosting build environment. Vite exposes `VITE_*` values to the browser via `import.meta.env`. Keep secret keys in server-side configuration. [Vite environment variables](https://vite.dev/guide/env-and-mode.html)
+     - `VITE_CLERK_PUBLISHABLE_KEY` is required by the current app (`pk_test_...` for dev/staging, `pk_live_...` for production).
+     - `VITE_CLERK_SIGN_IN_URL`, `VITE_CLERK_SIGN_UP_URL`, `VITE_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL`, and `VITE_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` are optional overrides. Their current defaults are `/sign-in`, `/sign-up`, `/`, and `/`, respectively.
+     - `VITE_API_URL` overrides the public API base URL (for example, `http://localhost:8000` locally). The app defaults to `https://api.audioreconstruction.dev`.
+   - The checked-in app currently routes from `/`. For a deployment mounted at `/app`, align Vite's asset `base`, React Router's `basename`, and Clerk's public auth and fallback URLs with that mount. Configure the host to serve the SPA entry for direct visits to app routes, including nested Clerk routes. Verify deep links against the deployed mount. [Vite public base path](https://vite.dev/guide/build#public-base-path) · [React Router `BrowserRouter`](https://reactrouter.com/api/declarative-routers/BrowserRouter)
 
 ---
 
@@ -382,7 +384,7 @@ Response headers on errors:
 
 | UI Area | Driven By | Key Responsibilities |
 | --- | --- | --- |
-| **Top Bar / Identity Switcher** | Clerk SDK + `POST /api/v1/guest-sessions` | Shows Guest badge ("Continue as Guest") vs signed-in Clerk profile; Sign In / Upgrade CTA explaining 10m → 100m upgrade. |
+| **Top Bar / Identity Switcher** | Clerk SDK + `POST /api/v1/guest-sessions` | Shows Guest badge ("Continue as Guest") vs signed-in Clerk profile; Sign-in action explaining **10 audio minutes / 24hrs** as a guest and **100 audio minutes / 24hrs** when signed in. |
 | **Quota Meter** | `GET /api/v1/audio-quota` | Visual bar showing `usedMs`, `reservedMs` (striped/in-flight), `effectiveRemainingMs` out of `limitMs`, countdown to `resetAt` when active, and a network-limit notice + `networkResetAt` when `limitedBy === "network"`. |
 | **Batch Dropzone & Queue Preview** | Local validation → `POST /api/v1/uploads` → Azure `PUT` | Drag-and-drop MP3s (up to 5/7), client-side duration/size check against `effectiveRemainingMs`, per-file upload progress bar, "Reconstruct" button generating `Idempotency-Key`. |
 | **Active Job Tracker** | `POST /api/v1/reconstruction-jobs` + `GET .../jobs/{id}` + `POST .../cancel` | Live status pill (`queued` / `running` / terminal), Cancel button (only when `queued`), screen-reader `aria-live="polite"` announcements, per-file status cards. |

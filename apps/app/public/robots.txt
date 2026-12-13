@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /sign-in
+Disallow: /sign-up
+
+Sitemap: https://app.audioreconstruction.dev/sitemap.xml
