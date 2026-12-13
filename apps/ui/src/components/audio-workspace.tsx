@@ -1,6 +1,8 @@
 import { AudioLines, FileAudio, Upload } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "./button";
+import { WORKSPACE_EASE, WorkspaceMotionRoot } from "./workspace-motion";
 
 export function WorkspaceBrand() {
   return (
@@ -34,37 +36,39 @@ export function WorkspaceShell({
   children: ReactNode;
 }) {
   return (
-    <div
-      className={
-        bounded
-          ? "audio-workspace flex h-dvh flex-col overflow-hidden"
-          : "audio-workspace min-h-svh"
-      }
-    >
-      <header className="shrink-0 border-b">
-        <div className="mx-auto flex min-h-14 max-w-[1160px] items-center justify-between gap-3 px-5 sm:px-8">
-          <WorkspaceBrand />
-          <div className="flex shrink-0 items-center gap-2">{actions}</div>
-        </div>
-      </header>
-      <main
+    <WorkspaceMotionRoot>
+      <div
         className={
           bounded
-            ? "audio-workspace-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain"
-            : undefined
+            ? "audio-workspace flex h-dvh flex-col overflow-hidden"
+            : "audio-workspace min-h-svh"
         }
       >
-        <div
+        <header className="shrink-0 border-b">
+          <div className="mx-auto flex min-h-14 max-w-[1160px] items-center justify-between gap-3 px-5 sm:px-8">
+            <WorkspaceBrand />
+            <div className="flex shrink-0 items-center gap-2">{actions}</div>
+          </div>
+        </header>
+        <main
           className={
             bounded
-              ? "mx-auto w-full max-w-3xl px-5 pt-8 pb-12 sm:px-8 sm:pt-12"
-              : "mx-auto w-full max-w-3xl px-5 pt-10 pb-16 sm:px-8 sm:pt-16"
+              ? "audio-workspace-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain"
+              : undefined
           }
         >
-          {children}
-        </div>
-      </main>
-    </div>
+          <div
+            className={
+              bounded
+                ? "mx-auto w-full max-w-3xl px-5 pt-8 pb-12 sm:px-8 sm:pt-12"
+                : "mx-auto w-full max-w-3xl px-5 pt-10 pb-16 sm:px-8 sm:pt-16"
+            }
+          >
+            {children}
+          </div>
+        </main>
+      </div>
+    </WorkspaceMotionRoot>
   );
 }
 
@@ -110,6 +114,8 @@ export function WorkspaceDropzone({
   const depth = useRef(0);
   const [dragging, setDragging] = useState(false);
   const hintId = useId();
+  const reduce = useReducedMotion();
+  const activeDrag = dragging && !disabled;
 
   return (
     <div
@@ -137,9 +143,13 @@ export function WorkspaceDropzone({
         if (!disabled) onFiles(Array.from(event.dataTransfer.files));
       }}
     >
-      <span className="audio-dropzone-icon mb-4 grid size-10 place-items-center rounded-lg border bg-background">
+      <motion.span
+        animate={activeDrag && !reduce ? { y: -3, scale: 1.04 } : { y: 0, scale: 1 }}
+        transition={{ type: "spring", duration: 0.28, bounce: 0.15 }}
+        className="mb-4 grid size-10 place-items-center rounded-lg border bg-background"
+      >
         <AudioLines aria-hidden="true" className="size-5" />
-      </span>
+      </motion.span>
       <p className="text-sm font-semibold">Drop one or more MP3s here</p>
       <p className="mt-1 text-xs leading-5 text-muted-foreground" id={hintId}>
         {hint}
@@ -183,8 +193,17 @@ export function WorkspaceTrack({
   progress?: number;
   ready?: boolean;
 }) {
+  const reduce = useReducedMotion();
+
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-3 sm:px-4">
+    <motion.li
+      layout={reduce ? false : "position"}
+      initial={{ opacity: 0, y: reduce ? 0 : 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: reduce ? 1 : 0.98 }}
+      transition={{ duration: reduce ? 0.12 : 0.18, ease: WORKSPACE_EASE }}
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-3 sm:px-4"
+    >
       <FileAudio
         aria-hidden="true"
         className={ready ? "size-4 text-[var(--audio-signal)]" : "size-4 text-muted-foreground"}
@@ -207,6 +226,6 @@ export function WorkspaceTrack({
           aria-label={`Upload progress for ${name}`}
         />
       )}
-    </li>
+    </motion.li>
   );
 }

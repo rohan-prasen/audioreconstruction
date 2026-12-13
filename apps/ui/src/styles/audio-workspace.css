@@ -69,27 +69,11 @@ html.dark:has(.audio-workspace) {
       transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
   }
 
-  .audio-workspace-intro {
-    transition-delay: 45ms;
-  }
-
-  .audio-auth-actions {
-    transition-delay: 90ms;
-  }
-
   @starting-style {
     .audio-workspace-enter {
       opacity: 0;
       transform: translateY(4px);
     }
-  }
-
-  .audio-workspace-content .audio-dropzone-icon {
-    transition: transform 160ms ease-out;
-  }
-
-  .audio-workspace-content .audio-dropzone[data-dragging="true"] .audio-dropzone-icon {
-    transform: translateY(-2px);
   }
 }
 
