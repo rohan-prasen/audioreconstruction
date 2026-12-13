@@ -290,6 +290,7 @@ def test_uploads_preflight_blocks_before_minting_sas(monkeypatch):
 
     monkeypatch.setenv("GUEST_SIGNING_KEY", "local-only")
     monkeypatch.setattr(jobs, "atomic", lambda *args, **kwargs: None)
+    monkeypatch.setattr(jobs, "document", lambda col, key: (col, key))
     now = datetime.now(UTC)
     reset_at = now + timedelta(hours=5)
     monkeypatch.setattr(
