@@ -12,7 +12,7 @@ export function LegalPageShell({ kind }: { kind: "privacy" | "terms" }) {
     <ThemeProvider>
       <Toaster visibleToasts={2} />
       <div className="flex min-h-svh flex-col bg-background text-foreground">
-        <header className="shrink-0 border-b border-border">
+        <header className="sticky top-0 z-40 shrink-0 border-b border-border bg-background/65 backdrop-blur-xl backdrop-saturate-150">
           <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between px-5 sm:px-8">
             <a
               href="/"
