@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, FileText, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PyPIIcon } from "./brand-icons";
@@ -7,6 +7,8 @@ import { DocsConstructionButton } from "./docs-construction-button";
 const PYPI_URL = "https://pypi.org/project/audioreconstructor/";
 const TWITTER_URL = "https://x.com/@RohanPrasen";
 const PORTFOLIO_URL = "https://www.rohanprasenkedari.dev";
+const PRIVACY_URL = "https://www.audioreconstruction.dev/privacy";
+const TERMS_URL = "https://www.audioreconstruction.dev/terms-of-service";
 
 const CREDIT_PREFIX = "made with ❤️ & thought by ";
 const CREDIT_HANDLE = "@RohanPrasen";
@@ -80,7 +82,13 @@ function FooterTypewriterTagline({ active }: { active: boolean }) {
   );
 }
 
-export function WorkspaceFooter() {
+export function WorkspaceFooter({
+  privacyHref = PRIVACY_URL,
+  termsHref = TERMS_URL,
+}: {
+  privacyHref?: string;
+  termsHref?: string;
+} = {}) {
   const footerRef = useRef<HTMLElement>(null);
   const [footerInView, setFooterInView] = useState(false);
   const [squircleReady, setSquircleReady] = useState(false);
@@ -141,12 +149,36 @@ export function WorkspaceFooter() {
             <FooterTypewriterTagline active={typewriterReady} />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <DocsConstructionButton
               variant="footer"
               wrapped={squircleReady}
               onActivate={() => toast("Docs will be available soon")}
             />
+
+            <a
+              href={privacyHref}
+              aria-label="Privacy policy"
+              className="group relative inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
+            >
+              <ShieldCheck
+                className="size-3.5 text-muted-foreground transition-colors duration-200 ease-out group-hover:text-foreground motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+              <span>Privacy</span>
+            </a>
+
+            <a
+              href={termsHref}
+              aria-label="Terms of service"
+              className="group relative inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
+            >
+              <FileText
+                className="size-3.5 text-muted-foreground transition-colors duration-200 ease-out group-hover:text-foreground motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+              <span>Terms</span>
+            </a>
 
             <a
               href={PYPI_URL}

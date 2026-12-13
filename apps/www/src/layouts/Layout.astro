@@ -7,9 +7,15 @@ import "../styles/global.css"
 
 interface Props {
   noindex?: boolean
+  title?: string
+  description?: string
 }
 
-const { noindex = false } = Astro.props
+const {
+  noindex = false,
+  title = "audioreconstruction: Carry the MP3. Make the FLAC when you need it.",
+  description = "Our audio super-resolution model estimates detail lost during MP3 compression and gives you a reconstructed 44.1 kHz / 16-bit FLAC to keep, in the browser or locally via CLI.",
+} = Astro.props
 ---
 
 <!doctype html>
@@ -49,17 +55,9 @@ const { noindex = false } = Astro.props
         attributeFilter: ["class"],
       })
     </script>
-    <title
-      >audioreconstruction: Carry the MP3. Make the FLAC when you need it.</title
-    >
-    <meta
-      name="description"
-      content="Our audio super-resolution model estimates detail lost during MP3 compression and gives you a reconstructed 44.1 kHz / 16-bit FLAC to keep, in the browser or locally via CLI."
-    />
-    <meta
-      property="og:title"
-      content="audioreconstruction: Carry the MP3. Make the FLAC when you need it."
-    />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
     <meta
       property="og:description"
       content="Estimate high-frequency detail lost during MP3 compression and keep the reconstructed FLAC for any player or listening setup."

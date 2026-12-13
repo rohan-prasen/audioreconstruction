@@ -5,6 +5,16 @@
     { "src": "/", "dest": "/index.html" },
     { "src": "/(?:sign-in|sign-up)(?:/.*)?", "dest": "/index.html" },
     {
+      "src": "/privacy/?",
+      "status": 308,
+      "headers": { "Location": "https://www.audioreconstruction.dev/privacy" }
+    },
+    {
+      "src": "/terms-of-service/?",
+      "status": 308,
+      "headers": { "Location": "https://www.audioreconstruction.dev/terms-of-service" }
+    },
+    {
       "src": "/.*",
       "dest": "/index.html",
       "status": 404,
