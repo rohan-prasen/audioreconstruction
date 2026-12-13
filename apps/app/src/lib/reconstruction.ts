@@ -175,6 +175,10 @@ export function localDate(value: string) {
   return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+export function localTime(value: string) {
+  return new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
 const explanations: Record<string, string> = {
   invalid_identity: "Your session expired. Sign in again or retry as a guest.",
   email_unverified: "Verify your email in your account to reconstruct tracks.",
