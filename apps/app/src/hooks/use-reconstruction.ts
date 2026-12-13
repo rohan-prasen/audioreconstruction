@@ -37,6 +37,10 @@ export function useReconstruction(scope: string, token: Token) {
   const [history, setHistory] = useState<Job[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
+  const historyRequest = useRef<AbortController | null>(null);
+  const historyRetryAt = useRef(0);
+  const currentJob = useRef<Job | null>(null);
+  currentJob.current = job;
   const [pending, setPending] = useState(() => readStorage<Submission>(pendingKey));
   const [quota, setQuota] = useState<Quota | null>(null);
   const [tracks, setTracks] = useState<SelectedTrack[]>([]);
@@ -96,36 +100,57 @@ export function useReconstruction(scope: string, token: Token) {
   );
 
   const refreshHistory = useCallback(async () => {
+    if (historyRequest.current || Date.now() < historyRetryAt.current) return;
+    const controller = new AbortController();
+    historyRequest.current = controller;
     try {
       const all: Job[] = [];
       let cursor: string | null = null;
       do {
         const page: { jobs: Job[]; nextCursor: string | null } = await request(
           cursor ? `${JOBS}?cursor=${encodeURIComponent(cursor)}` : JOBS,
+          { signal: controller.signal },
         );
         all.push(...page.jobs);
         cursor = page.nextCursor;
       } while (cursor);
       all.sort((a, b) => (b.queuedAt ?? "").localeCompare(a.queuedAt ?? ""));
+      if (controller.signal.aborted) return;
       setHistory(all);
       const active = all.find(isActive);
-      if (active) {
+      if (active && (!isActive(currentJob.current) || currentJob.current?.id === active.id)) {
         writeStorage(jobKey, active.id);
         setJob((current) => (current && current.id !== active.id ? null : current));
         setJobId(active.id);
       }
       setHistoryError("");
     } catch (failure) {
+      if (controller.signal.aborted) return;
+      if (failure instanceof ServiceError && failure.retrySeconds) {
+        historyRetryAt.current = Date.now() + failure.retrySeconds * 1000;
+      }
       setHistoryError(errorMessage(failure));
     } finally {
-      setHistoryLoading(false);
+      if (historyRequest.current === controller) historyRequest.current = null;
+      if (!controller.signal.aborted) setHistoryLoading(false);
     }
   }, [jobKey, request]);
 
   useEffect(() => {
     void refreshHistory();
-    window.addEventListener("focus", refreshHistory);
-    return () => window.removeEventListener("focus", refreshHistory);
+    const refreshVisible = () => {
+      if (!document.hidden) void refreshHistory();
+    };
+    const timer = window.setInterval(refreshVisible, 30_000);
+    window.addEventListener("focus", refreshVisible);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshVisible);
+      document.removeEventListener("visibilitychange", refreshVisible);
+      historyRequest.current?.abort();
+      historyRequest.current = null;
+    };
   }, [refreshHistory]);
 
   useEffect(() => {

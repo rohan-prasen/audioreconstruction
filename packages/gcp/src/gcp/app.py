@@ -310,7 +310,7 @@ def submit(
 def list_reconstruction_jobs(
     caller: Owner, response: Response, cursor: str | None = None
 ):
-    if cursor and not re.fullmatch(r"[0-9a-f]{64}", cursor):
+    if cursor and not re.fullmatch(r"[0-9a-f]{64}\.[0-9]{16,17}", cursor):
         raise jobs.JobError(400, "invalid_cursor")
     rate(caller, "status", 60)
     response.headers["Cache-Control"] = "private, no-store"

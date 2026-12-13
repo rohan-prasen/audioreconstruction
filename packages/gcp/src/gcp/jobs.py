@@ -2,6 +2,7 @@
 
 import os
 import random
+import re
 import time
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
@@ -156,6 +157,8 @@ def owned_job(owner, job_id):
 
 
 def list_jobs(owner, cursor=None):
+    now = datetime.now(UTC)
+    epoch = datetime(1970, 1, 1, tzinfo=UTC)
     query = (
         database()
         .collection("jobs")
@@ -163,17 +166,45 @@ def list_jobs(owner, cursor=None):
         .order_by("__name__")
     )
     if cursor:
-        query = query.start_after({"__name__": document("jobs", cursor)})
-    snapshots = list(query.limit(50).stream(timeout=8))
+        match = re.fullmatch(r"([0-9a-f]{64})\.([0-9]{16,17})", cursor)
+        if not match:
+            raise JobError(400, "invalid_cursor")
+        try:
+            snapshot_at = epoch + timedelta(microseconds=int(match[2]))
+        except OverflowError as exc:
+            raise JobError(400, "invalid_cursor") from exc
+        if snapshot_at < now - timedelta(minutes=59) or snapshot_at > now + timedelta(
+            seconds=60
+        ):
+            raise JobError(400, "invalid_cursor")
+        query = query.start_after({"__name__": document("jobs", match[1])})
+    else:
+        probe = list(query.limit(1).stream(timeout=8))
+        if not probe:
+            return {"jobs": [], "nextCursor": None}
+        read_time = probe[0].read_time
+        snapshot_at = datetime(
+            read_time.year,
+            read_time.month,
+            read_time.day,
+            read_time.hour,
+            read_time.minute,
+            read_time.second,
+            read_time.microsecond,
+            tzinfo=UTC,
+        )
+    snapshots = list(query.limit(50).stream(timeout=8, read_time=snapshot_at))
     now = datetime.now(UTC)
     available = [snapshot.to_dict() for snapshot in snapshots]
+    elapsed = snapshot_at - epoch
+    stamp = (elapsed.days * 86400 + elapsed.seconds) * 1_000_000 + elapsed.microseconds
     return {
         "jobs": [
             public_job(job)
             for job in available
             if not job.get("expiresAt") or job["expiresAt"] > now
         ],
-        "nextCursor": snapshots[-1].id if len(snapshots) == 50 else None,
+        "nextCursor": f"{snapshots[-1].id}.{stamp}" if len(snapshots) == 50 else None,
     }
 
 
