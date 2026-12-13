@@ -12,23 +12,85 @@ import jwt
 
 from . import jobs
 
+GUEST_NETWORK_QUOTA_MS = 1_800_000
+DEFAULT_ACCOUNT_NETWORK_QUOTA_MS = 18_000_000
+_PLUS_ALIAS_DOMAINS = frozenset(
+    {
+        "gmail.com",
+        "outlook.com",
+        "hotmail.com",
+        "live.com",
+        "icloud.com",
+        "me.com",
+        "proton.me",
+        "protonmail.com",
+        "fastmail.com",
+    }
+)
+
 
 @dataclass(frozen=True)
 class Owner:
     key: str
+    quota_key: str
     max_files: int
     max_file_ms: int
     quota_ms: int
+    network_scope: str
+    network_quota_ms: int
 
 
 def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def network_key(address):
-    return hmac.digest(
-        os.environ["GUEST_SIGNING_KEY"].encode(), address.encode(), "sha256"
-    ).hex()
+def _hash_secret():
+    return (os.getenv("IDENTITY_HASH_KEY") or os.environ["GUEST_SIGNING_KEY"]).encode()
+
+
+def account_network_quota_ms():
+    raw = os.getenv("ACCOUNT_NETWORK_QUOTA_MS")
+    if not raw:
+        return DEFAULT_ACCOUNT_NETWORK_QUOTA_MS
+    value = int(raw)
+    if value <= 0:
+        raise ValueError("ACCOUNT_NETWORK_QUOTA_MS must be positive")
+    return value
+
+
+def canonical_email(raw):
+    if not isinstance(raw, str):
+        raise TypeError("Expected email string")
+    normalized = raw.strip().lower()
+    if not normalized or normalized.count("@") != 1:
+        raise ValueError("Invalid email address")
+    local, domain = normalized.split("@", 1)
+    if not local or not domain or "." not in domain:
+        raise ValueError("Invalid email address")
+    if domain == "googlemail.com":
+        domain = "gmail.com"
+    if domain in _PLUS_ALIAS_DOMAINS:
+        local = local.split("+", 1)[0]
+    if domain == "gmail.com":
+        local = local.replace(".", "")
+    if not local:
+        raise ValueError("Invalid email address")
+    return f"{local}@{domain}"
+
+
+def email_quota_key(raw):
+    return (
+        "email-"
+        + hmac.digest(_hash_secret(), canonical_email(raw).encode(), "sha256").hex()
+    )
+
+
+def network_key(address, scope="guest"):
+    return f"{scope}-" + hmac.digest(_hash_secret(), address.encode(), "sha256").hex()
+
+
+def network_bucket(owner, address):
+    return network_key(address, owner.network_scope), owner.network_quota_ms
 
 
 @lru_cache
@@ -59,7 +121,16 @@ def resolve(authorization):
             or not hmac.compare_digest(expected, signature)
         ):
             raise jobs.JobError(401, "invalid_identity")
-        return Owner("guest-" + digest(identity), 5, 300_000, 600_000)
+        owner_key = "guest-" + digest(identity)
+        return Owner(
+            key=owner_key,
+            quota_key=owner_key,
+            max_files=5,
+            max_file_ms=300_000,
+            quota_ms=600_000,
+            network_scope="guest",
+            network_quota_ms=GUEST_NETWORK_QUOTA_MS,
+        )
 
     issuer = os.environ["CLERK_ISSUER"].rstrip("/")
     origins = {origin.strip() for origin in os.environ["ALLOWED_ORIGINS"].split(",")}
@@ -81,4 +152,22 @@ def resolve(authorization):
         raise jobs.JobError(401, "invalid_identity") from exc
     if claims["azp"] not in origins or not claims["sub"] or not claims["sid"]:
         raise jobs.JobError(401, "invalid_identity")
-    return Owner("clerk-" + digest(claims["sub"]), 7, 420_000, 6_000_000)
+    if claims.get("email_verified") is not True:
+        raise jobs.JobError(
+            403, "email_unverified", message="A verified email address is required."
+        )
+    try:
+        quota_key = email_quota_key(claims.get("email"))
+    except (TypeError, ValueError) as exc:
+        raise jobs.JobError(
+            403, "email_unverified", message="A verified email address is required."
+        ) from exc
+    return Owner(
+        key="clerk-" + digest(claims["sub"]),
+        quota_key=quota_key,
+        max_files=7,
+        max_file_ms=420_000,
+        quota_ms=6_000_000,
+        network_scope="clerk",
+        network_quota_ms=account_network_quota_ms(),
+    )

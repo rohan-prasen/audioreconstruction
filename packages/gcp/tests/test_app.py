@@ -120,12 +120,15 @@ def test_public_quota_requires_identity_and_does_not_load_model(monkeypatch):
     monkeypatch.setattr(
         jobs,
         "quota",
-        lambda owner, limit: {
+        lambda owner, limit, network=None, network_limit=None: {
             "limitMs": limit,
             "usedMs": 0,
             "reservedMs": 300000,
             "remainingMs": limit - 300000,
             "resetAt": None,
+            "effectiveRemainingMs": limit - 300000,
+            "limitedBy": None,
+            "networkResetAt": None,
         },
     )
     token = identity.issue_guest("127.0.0.1")
@@ -133,6 +136,7 @@ def test_public_quota_requires_identity_and_does_not_load_model(monkeypatch):
         schema = client.get("/openapi.json").json()
         assert "10 audio minutes" in schema["info"]["description"]
         assert "30 audio minutes" in schema["info"]["description"]
+        assert "300-minute safety cap" in schema["info"]["description"]
         assert "network_quota_exceeded" in schema["info"]["description"]
         assert (
             schema["components"]["securitySchemes"]["HTTPBearer"]["scheme"] == "bearer"
@@ -161,16 +165,98 @@ def test_public_quota_requires_identity_and_does_not_load_model(monkeypatch):
             "reservedMs": 300000,
             "remainingMs": 300000,
             "resetAt": None,
+            "effectiveRemainingMs": 300000,
+            "limitedBy": None,
+            "networkResetAt": None,
         }
 
 
-def test_account_identity_keeps_account_limits(monkeypatch):
+def test_account_identity_keeps_account_limits_and_persists_quota_key(monkeypatch):
     from types import SimpleNamespace
 
     from gcp import identity
 
     monkeypatch.setenv("CLERK_ISSUER", "https://clerk.example")
     monkeypatch.setenv("ALLOWED_ORIGINS", "https://example.com")
+    monkeypatch.setenv("GUEST_SIGNING_KEY", "local-only")
+    monkeypatch.delenv("IDENTITY_HASH_KEY", raising=False)
+    monkeypatch.delenv("ACCOUNT_NETWORK_QUOTA_MS", raising=False)
+    monkeypatch.setattr(
+        identity,
+        "clerk_keys",
+        lambda issuer: SimpleNamespace(
+            get_signing_key_from_jwt=lambda token: SimpleNamespace(key="key")
+        ),
+    )
+    claims_by_token = {
+        "account-1": {
+            "azp": "https://example.com",
+            "sub": "user_first",
+            "sid": "session_1",
+            "email": "Alice.Example+alias@googlemail.com",
+            "email_verified": True,
+        },
+        "account-2": {
+            "azp": "https://example.com",
+            "sub": "user_recreated",
+            "sid": "session_2",
+            "email": "aliceexample@gmail.com",
+            "email_verified": True,
+        },
+    }
+    monkeypatch.setattr(
+        identity.jwt,
+        "decode",
+        lambda token, *args, **kwargs: claims_by_token[token],
+    )
+    first = identity.resolve("Bearer account-1")
+    recreated = identity.resolve("Bearer account-2")
+    assert (first.quota_ms, first.max_files, first.max_file_ms) == (
+        6_000_000,
+        7,
+        420_000,
+    )
+    assert first.network_scope == "clerk"
+    assert first.network_quota_ms == 18_000_000
+    assert first.key != recreated.key
+    assert first.quota_key == recreated.quota_key
+    assert first.quota_key.startswith("email-")
+
+
+def test_canonical_email_normalizes_gmail_and_preserves_custom_domains():
+    from gcp import identity
+
+    assert (
+        identity.canonical_email(" A.B+tag@GoogleMail.com ")
+        == identity.canonical_email("ab@gmail.com")
+        == "ab@gmail.com"
+    )
+    assert identity.canonical_email("User+1@outlook.com") == "user@outlook.com"
+    assert identity.canonical_email(
+        "first.last@company.com"
+    ) != identity.canonical_email("firstlast@company.com")
+    for bad in ("", "not-an-email", "a@b", "@gmail.com", ".+tag@gmail.com", None):
+        with pytest.raises((TypeError, ValueError)):
+            identity.canonical_email(bad)
+
+
+@pytest.mark.parametrize(
+    "extra_claims",
+    [
+        {"email": "user@gmail.com", "email_verified": False},
+        {"email": "user@gmail.com", "email_verified": "true"},
+        {"email": "user@gmail.com"},
+        {"email_verified": True},
+    ],
+)
+def test_unverified_clerk_email_returns_403(monkeypatch, extra_claims):
+    from types import SimpleNamespace
+
+    from gcp import identity
+
+    monkeypatch.setenv("CLERK_ISSUER", "https://clerk.example")
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://example.com")
+    monkeypatch.setenv("GUEST_SIGNING_KEY", "local-only")
     monkeypatch.setattr(
         identity,
         "clerk_keys",
@@ -183,16 +269,95 @@ def test_account_identity_keeps_account_limits(monkeypatch):
         "decode",
         lambda *args, **kwargs: {
             "azp": "https://example.com",
-            "sub": "account",
+            "sub": "user_unverified",
             "sid": "session",
+            **extra_claims,
         },
     )
-    account = identity.resolve("Bearer account-token")
-    assert (account.quota_ms, account.max_files, account.max_file_ms) == (
-        6_000_000,
-        7,
-        420_000,
+    with TestClient(api_app.app, client=("127.0.0.1", 50000)) as client:
+        response = client.get(
+            "/api/v1/audio-quota", headers={"Authorization": "Bearer clerk-token"}
+        )
+    assert response.status_code == 403
+    assert "www-authenticate" not in response.headers
+    assert response.json()["error"]["code"] == "email_unverified"
+
+
+def test_uploads_preflight_blocks_before_minting_sas(monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from gcp import identity
+
+    monkeypatch.setenv("GUEST_SIGNING_KEY", "local-only")
+    monkeypatch.setattr(jobs, "atomic", lambda *args, **kwargs: None)
+    now = datetime.now(UTC)
+    reset_at = now + timedelta(hours=5)
+    monkeypatch.setattr(
+        jobs,
+        "read",
+        lambda ref: {
+            "enabled": True,
+            "endsAt": now + timedelta(days=1),
+            "remainingMicrousd": 1000,
+            "jobReserveMicrousd": 1,
+        },
     )
+    sas_called = []
+    monkeypatch.setattr(
+        api_app.blob_storage, "make_upload_sas", lambda name: sas_called.append(name)
+    )
+    monkeypatch.setattr(
+        jobs,
+        "preflight",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            jobs.JobError(429, "audio_quota_exceeded", resetAt=reset_at.isoformat())
+        ),
+    )
+    token = identity.issue_guest("127.0.0.1")
+    with TestClient(api_app.app, client=("127.0.0.1", 50000)) as client:
+        response = client.post(
+            "/api/v1/uploads",
+            json={"filenames": ["song.mp3"]},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    assert response.status_code == 429
+    assert response.json()["error"]["code"] == "audio_quota_exceeded"
+    assert response.json()["error"]["resetAt"] == reset_at.isoformat()
+    assert not sas_called
+
+
+def test_audio_quota_reports_network_limit_when_tighter(monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from gcp import identity
+
+    monkeypatch.setenv("GUEST_SIGNING_KEY", "local-only")
+    monkeypatch.setattr(jobs, "atomic", lambda *args, **kwargs: None)
+    now = datetime.now(UTC)
+    net_reset = now + timedelta(hours=3)
+    owner_doc = {"usedMs": 0, "reservedMs": 0, "resetAt": None}
+    net_doc = {"usedMs": 1_680_000, "reservedMs": 0, "resetAt": net_reset}
+
+    class FakeRef:
+        def __init__(self, col, key):
+            self.col = col
+            self.key = key
+
+    monkeypatch.setattr(jobs, "document", lambda col, key: FakeRef(col, key))
+    monkeypatch.setattr(
+        jobs, "read", lambda ref: owner_doc if ref.col == "owners" else net_doc
+    )
+    token = identity.issue_guest("127.0.0.1")
+    with TestClient(api_app.app, client=("127.0.0.1", 50000)) as client:
+        response = client.get(
+            "/api/v1/audio-quota", headers={"Authorization": f"Bearer {token}"}
+        )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["remainingMs"] == 600_000
+    assert body["effectiveRemainingMs"] == 120_000
+    assert body["limitedBy"] == "network"
+    assert body["networkResetAt"] is not None
 
 
 def test_guest_session_fails_closed_without_client_ip(monkeypatch):

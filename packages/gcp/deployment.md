@@ -16,7 +16,7 @@ For this staging setup use region `asia-southeast1` (Singapore), Firestore datab
 
 In the [Google Cloud Console](https://console.cloud.google.com/), select your staging project from the project selector. Under **Firestore → Databases**, verify the named database and region. Under **Artifact Registry → Repositories**, verify the Docker repository and region. Under **Cloud Tasks → Queues**, verify the queue and region. These resources already exist; do not create duplicates. Set `FIRESTORE_DATABASE=audioreconstruction-db` on **both** Cloud Run runtimes.
 
-Guests do not need Clerk accounts: the frontend integration can create a guest session and retain its bearer token. Guests have 10 audio minutes per 24 hours, and guest jobs submitted from one IP share 30 minutes. Signed-in accounts have 100 minutes. Shared networks can exhaust their common allowance; changing IP can bypass this abuse control. Both user types submit through the same public API and use the same private GPU worker.
+Guests do not need Clerk accounts: the frontend integration can create a guest session and retain its bearer token. Guests have 10 audio minutes per 24 hours, and guest jobs submitted from one IP share 30 minutes. Signed-in accounts have 100 minutes per 24 hours keyed to their canonical verified email (so deleting and recreating a Clerk account does not reset the allowance), and signed-in jobs from one IP share a separate 300-minute safety cap per 24 hours (configurable via `ACCOUNT_NETWORK_QUOTA_MS`). Shared networks can exhaust their common allowance; changing IP can bypass the IP abuse control. Both user types submit through the same public API and use the same private GPU worker.
 
 ## 1. Choose the environments
 
@@ -37,7 +37,7 @@ Do not paste secret keys into this guide, Git, a `VITE_` or `NEXT_PUBLIC_` varia
 
 The frontend has not been implemented. When adding Clerk to `apps/app`, place the publishable key in that frontend's local environment file and configure the production publishable key in its hosting provider's production environment. Follow the Clerk Next.js integration documentation at that time to select the variable names.
 
-For this backend, configure the matching issuer URL and allowed frontend origin on the **CPU Cloud Run service**. The service verifies Clerk signatures with `CLERK_ISSUER/.well-known/jwks.json` and validates the issuer and authorized origin. No Clerk publishable or secret key is read by the current Python code.
+For this backend, configure the matching issuer URL and allowed frontend origin on the **CPU Cloud Run service**. In Clerk Dashboard → **Sessions → Customize session token**, include `"email": "{{user.primary_email_address}}"` and `"email_verified": "{{user.email_verified}}"` before deploying the API. The service verifies Clerk signatures with `CLERK_ISSUER/.well-known/jwks.json` and validates the issuer, authorized origin, and verified email claims. No Clerk publishable or secret key is read by the current Python code.
 
 For local backend runs, copy `packages/gcp/.env.example` to `packages/gcp/.env` and edit the values:
 

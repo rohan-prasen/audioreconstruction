@@ -13,6 +13,7 @@ WINDOW = timedelta(hours=24)
 ACTIVE_LIMIT = 16
 QUEUE_LIMIT = 32
 QUEUE_AUDIO_MS = 960 * 60_000
+DEFAULT_NETWORK_QUOTA_MS = 1_800_000
 QUEUE_AGE = timedelta(seconds=int(os.getenv("QUEUE_MAX_WAIT_SECONDS", "1800")))
 LEASE = timedelta(seconds=int(os.getenv("WORKER_LEASE_SECONDS", "840")))
 MAX_ATTEMPTS = 2
@@ -38,16 +39,21 @@ def read(ref, transaction=None):
     return ref.get(transaction=transaction, timeout=8).to_dict() or {}
 
 
+def quota_account(job, transaction):
+    ref = document("owners", job.get("quotaKey", job["owner"]))
+    return ref, read(ref, transaction)
+
+
 def network_account(job, transaction):
     ref = document("networks", job["network"]) if job.get("network") else None
     return (ref, read(ref, transaction)) if ref else (None, None)
 
 
-def atomic(operation, *args):
+def atomic(operation, *args, **kwargs):
     for attempt in range(3):
         try:
             return firestore.transactional(operation)(
-                database().transaction(max_attempts=2), *args
+                database().transaction(max_attempts=2), *args, **kwargs
             )
         except (Aborted, ValueError) as error:
             if isinstance(error, ValueError) and not isinstance(
@@ -74,13 +80,53 @@ def quota_state(owner_data, now):
     }
 
 
-def quota(owner, limit):
-    state = quota_state(read(document("owners", owner)), datetime.now(UTC))
+def quota(owner, limit, network=None, network_limit=None):
+    now = datetime.now(UTC)
+    state = quota_state(read(document("owners", owner)), now)
+    owner_remaining = max(0, limit - state["usedMs"] - state["reservedMs"])
+    effective_remaining = owner_remaining
+    limited_by = "account" if owner_remaining == 0 else None
+    network_reset_at = None
+    if network and network_limit is not None:
+        net_state = quota_state(read(document("networks", network)), now)
+        net_remaining = max(
+            0, network_limit - net_state["usedMs"] - net_state["reservedMs"]
+        )
+        if net_remaining < effective_remaining:
+            effective_remaining = net_remaining
+            limited_by = "network"
+            network_reset_at = net_state["resetAt"]
+        elif net_remaining == 0 and owner_remaining > 0:
+            limited_by = "network"
+            network_reset_at = net_state["resetAt"]
     return {
         **state,
         "limitMs": limit,
-        "remainingMs": max(0, limit - state["usedMs"] - state["reservedMs"]),
+        "remainingMs": owner_remaining,
+        "effectiveRemainingMs": effective_remaining,
+        "limitedBy": limited_by,
+        "networkResetAt": network_reset_at,
     }
+
+
+def preflight(quota_key, limit, network=None, network_limit=None):
+    now = datetime.now(UTC)
+    owner_data = read(document("owners", quota_key))
+    if owner_data.get("outstanding"):
+        raise JobError(409, "outstanding_job")
+    state = quota_state(owner_data, now)
+    if limit - state["usedMs"] - state["reservedMs"] <= 0:
+        details = {"resetAt": state["resetAt"].isoformat()} if state["resetAt"] else {}
+        raise JobError(429, "audio_quota_exceeded", **details)
+    if network and network_limit is not None:
+        net_state = quota_state(read(document("networks", network)), now)
+        if network_limit - net_state["usedMs"] - net_state["reservedMs"] <= 0:
+            details = (
+                {"resetAt": net_state["resetAt"].isoformat()}
+                if net_state["resetAt"]
+                else {}
+            )
+            raise JobError(429, "network_quota_exceeded", **details)
 
 
 def rate_limit(transaction, key, limit, interval):
@@ -90,7 +136,8 @@ def rate_limit(transaction, key, limit, interval):
     if not state or now >= state["expiresAt"]:
         state = {"count": 0, "expiresAt": now + interval}
     if state["count"] >= limit:
-        raise JobError(429, "rate_limited")
+        retry_after = max(1, int((state["expiresAt"] - now).total_seconds()))
+        raise JobError(429, "rate_limited", retryAfter=retry_after)
     state["count"] += 1
     transaction.set(ref, state)
 
@@ -117,8 +164,20 @@ def require_budget(system, now):
         raise JobError(503, "admission_paused")
 
 
-def admit(transaction, owner, limit, job_id, fingerprint, files, network=None):
+def admit(
+    transaction,
+    owner,
+    limit,
+    job_id,
+    fingerprint,
+    files,
+    network=None,
+    *,
+    quota_key=None,
+    network_limit=DEFAULT_NETWORK_QUOTA_MS,
+):
     now = datetime.now(UTC)
+    ledger_key = quota_key or owner
     job_ref = document("jobs", job_id)
     previous = read(job_ref, transaction)
     if previous:
@@ -126,7 +185,7 @@ def admit(transaction, owner, limit, job_id, fingerprint, files, network=None):
             raise JobError(409, "idempotency_conflict")
         return previous
 
-    owner_ref = document("owners", owner)
+    owner_ref = document("owners", ledger_key)
     owner_data = read(owner_ref, transaction)
     system_ref = document("control", "admission")
     system = read(system_ref, transaction)
@@ -139,7 +198,7 @@ def admit(transaction, owner, limit, job_id, fingerprint, files, network=None):
         quota_state(read(network_ref, transaction), now) if network_ref else None
     )
     network_remaining = (
-        1_800_000 - network_state["usedMs"] - network_state["reservedMs"]
+        network_limit - network_state["usedMs"] - network_state["reservedMs"]
         if network_state
         else None
     )
@@ -159,15 +218,22 @@ def admit(transaction, owner, limit, job_id, fingerprint, files, network=None):
                 used += item["durationMs"]
         selected.append(item)
     if used == 0:
-        status = (
-            429
-            if any(
-                f.get("code") in ("audio_quota_exceeded", "network_quota_exceeded")
-                for f in selected
-            )
-            else 422
-        )
-        raise JobError(status, "no_eligible_files", files=public_files(selected))
+        quota_codes = {
+            f.get("code")
+            for f in selected
+            if f.get("code") in ("audio_quota_exceeded", "network_quota_exceeded")
+        }
+        status = 429 if quota_codes else 422
+        details = {"files": public_files(selected)}
+        if "audio_quota_exceeded" in quota_codes and state["resetAt"]:
+            details["resetAt"] = state["resetAt"].isoformat()
+        elif (
+            "network_quota_exceeded" in quota_codes
+            and network_state
+            and network_state["resetAt"]
+        ):
+            details["resetAt"] = network_state["resetAt"].isoformat()
+        raise JobError(status, "no_eligible_files", **details)
     if (
         system.get("queued", 0) >= QUEUE_LIMIT
         or system.get("queuedMs", 0) + used > QUEUE_AUDIO_MS
@@ -194,6 +260,7 @@ def admit(transaction, owner, limit, job_id, fingerprint, files, network=None):
     job = {
         "id": job_id,
         "owner": owner,
+        "quotaKey": ledger_key,
         "fingerprint": fingerprint,
         "files": selected,
         "audioMs": used,
@@ -208,7 +275,10 @@ def admit(transaction, owner, limit, job_id, fingerprint, files, network=None):
     for ref in upload_refs:
         transaction.update(ref, {"jobId": job_id, "cleanupAt": firestore.DELETE_FIELD})
     transaction.create(job_ref, job)
-    transaction.set(owner_ref, {**state, "reservedMs": used, "outstanding": job_id})
+    transaction.set(
+        owner_ref,
+        {**state, "reservedMs": state["reservedMs"] + used, "outstanding": job_id},
+    )
     if network_ref:
         transaction.set(
             network_ref,
@@ -263,8 +333,7 @@ def claim(transaction, job_id, token):
         raise JobError(503, "worker_busy")
     system_ref = document("control", "admission")
     system = read(system_ref, transaction)
-    owner_ref = document("owners", job["owner"])
-    owner = read(owner_ref, transaction)
+    owner_ref, owner = quota_account(job, transaction)
     network_ref, network = network_account(job, transaction)
     if (
         (job["status"] == "queued" and job["queueDeadline"] <= now)
@@ -323,8 +392,7 @@ def start_audio(transaction, job_id, token):
         raise JobError(503, "claim_lost")
     if job.get("windowEnd"):
         return
-    owner_ref = document("owners", job["owner"])
-    owner = read(owner_ref, transaction)
+    owner_ref, owner = quota_account(job, transaction)
     network_ref, network = network_account(job, transaction)
     reset = owner.get("resetAt")
     if reset is None or reset <= now:
@@ -353,8 +421,7 @@ def settle_file(transaction, job_id, token, file_id, result):
     file = next(f for f in job["files"] if f["id"] == file_id)
     if file["status"] != "queued":
         return
-    owner_ref = document("owners", job["owner"])
-    owner = read(owner_ref, transaction)
+    owner_ref, owner = quota_account(job, transaction)
     network_ref, network = network_account(job, transaction)
     amount = file["durationMs"]
     file.update(result)
@@ -456,9 +523,8 @@ def finish(transaction, job_id, owner=None, token=None):
         or job["leaseUntil"] <= now
     ):
         raise JobError(503, "claim_lost")
-    owner_ref = document("owners", job["owner"])
+    owner_ref, owner_data = quota_account(job, transaction)
     system_ref = document("control", "admission")
-    owner_data = read(owner_ref, transaction)
     system = read(system_ref, transaction)
     network_ref, network = network_account(job, transaction)
     reason = "canceled" if owner is not None else "reconstruction_failed"
@@ -489,9 +555,8 @@ def expire(transaction, job_id):
     )
     if not (queued_expired or running_expired):
         return False
-    owner_ref = document("owners", job["owner"])
+    owner_ref, owner = quota_account(job, transaction)
     system_ref = document("control", "admission")
-    owner = read(owner_ref, transaction)
     system = read(system_ref, transaction)
     network_ref, network = network_account(job, transaction)
     close_job(
