@@ -50,6 +50,35 @@ html.dark:has(.audio-workspace) {
   font-family: "Almarai", "Geist", system-ui, sans-serif;
 }
 
+.audio-workspace-content,
+.audio-workspace-content button {
+  text-transform: lowercase;
+}
+
+.audio-track-name {
+  text-transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .audio-workspace-content {
+    transition: opacity 160ms ease-out;
+  }
+
+  @starting-style {
+    .audio-workspace-content {
+      opacity: 0;
+    }
+  }
+
+  .audio-workspace-content .audio-dropzone-icon {
+    transition: transform 160ms ease-out;
+  }
+
+  .audio-workspace-content .audio-dropzone[data-dragging="true"] .audio-dropzone-icon {
+    transform: translateY(-2px);
+  }
+}
+
 .audio-workspace :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;

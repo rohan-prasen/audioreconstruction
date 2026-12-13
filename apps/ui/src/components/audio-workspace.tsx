@@ -84,7 +84,7 @@ export function WorkspaceDropzone({
         if (!disabled) onFiles(Array.from(event.dataTransfer.files));
       }}
     >
-      <span className="mb-4 grid size-10 place-items-center rounded-lg border bg-background">
+      <span className="audio-dropzone-icon mb-4 grid size-10 place-items-center rounded-lg border bg-background">
         <AudioLines aria-hidden="true" className="size-5" />
       </span>
       <p className="text-sm font-semibold">Drop one or more MP3s here</p>
@@ -137,7 +137,7 @@ export function WorkspaceTrack({
         className={ready ? "size-4 text-[var(--audio-signal)]" : "size-4 text-muted-foreground"}
       />
       <div className="min-w-0">
-        <p className="break-words text-sm font-medium">{name}</p>
+        <p className="audio-track-name break-words text-sm font-medium">{name}</p>
         {detail && (
           <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">{detail}</p>
         )}

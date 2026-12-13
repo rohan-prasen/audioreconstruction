@@ -44,10 +44,10 @@ function Workspace({
   const reset = quota?.limitedBy === "network" ? quota.networkResetAt : quota?.resetAt;
 
   return (
-    <div className="space-y-7">
+    <div className="audio-workspace-content space-y-7">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b pb-5">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-[2.25rem]">
+          <h1 className="text-3xl leading-tight font-bold tracking-[-0.035em] sm:text-[2.25rem]">
             {guestResultsOnly ? "Guest results" : "Reconstruct audio"}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
