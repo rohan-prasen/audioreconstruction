@@ -3,6 +3,7 @@ import { MobileResourceNav } from "@workspace/ui/components/mobile-resource-nav"
 import { Toaster } from "@workspace/ui/components/sonner";
 import { WorkspaceFooter } from "@workspace/ui/components/workspace-footer";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export function LegalPageShell({ kind }: { kind: "privacy" | "terms" }) {
   const doc = kind === "privacy" ? PRIVACY_DOC : TERMS_DOC;
@@ -37,6 +38,7 @@ export function LegalPageShell({ kind }: { kind: "privacy" | "terms" }) {
               >
                 Open app
               </a>
+              <ThemeToggle variant="icon" anchor="header" />
               <MobileResourceNav />
             </div>
           </div>
