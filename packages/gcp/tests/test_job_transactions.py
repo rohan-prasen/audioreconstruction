@@ -21,10 +21,13 @@ def test_both_identities_submit_to_shared_dispatch_and_report_quota(monkeypatch,
     monkeypatch.setattr(jobs, "database", lambda: db)
     monkeypatch.setenv("GUEST_SIGNING_KEY", "test-secret")
     owner = identity.Owner(
-        "guest-test" if guest else "clerk-test",
-        5 if guest else 7,
-        300_000 if guest else 420_000,
-        600_000 if guest else 6_000_000,
+        key="guest-test" if guest else "clerk-test",
+        quota_key="guest-test" if guest else "email-test",
+        max_files=5 if guest else 7,
+        max_file_ms=300_000 if guest else 420_000,
+        quota_ms=600_000 if guest else 6_000_000,
+        network_scope="guest" if guest else "clerk",
+        network_quota_ms=1_800_000 if guest else 18_000_000,
     )
     monkeypatch.setattr(identity, "resolve", lambda _: owner)
     now = datetime.now(UTC)
@@ -64,8 +67,8 @@ def test_both_identities_submit_to_shared_dispatch_and_report_quota(monkeypatch,
     assert quota["limitMs"] == owner.quota_ms
     assert quota["reservedMs"] == 300_000
     assert dispatched[0]["id"] == response.json()["id"]
-    assert ("network" in dispatched[0]) is guest
-    assert len(list(db.collection("networks").stream())) == int(guest)
+    assert dispatched[0]["network"].startswith("guest-" if guest else "clerk-")
+    assert len(list(db.collection("networks").stream())) == 1
 
 
 def test_unavailable_admission_store_does_not_dispatch(monkeypatch):
@@ -76,7 +79,15 @@ def test_unavailable_admission_store_does_not_dispatch(monkeypatch):
     db = firestore.Client(project="demo-" + uuid4().hex[:16])
     monkeypatch.setattr(jobs, "database", lambda: db)
     monkeypatch.setenv("GUEST_SIGNING_KEY", "test-secret")
-    owner = identity.Owner("guest-test", 5, 300_000, 600_000)
+    owner = identity.Owner(
+        key="guest-test",
+        quota_key="guest-test",
+        max_files=5,
+        max_file_ms=300_000,
+        quota_ms=600_000,
+        network_scope="guest",
+        network_quota_ms=1_800_000,
+    )
     monkeypatch.setattr(identity, "resolve", lambda _: owner)
     now = datetime.now(UTC)
     jobs.document("control", "admission").set(
@@ -103,10 +114,10 @@ def test_unavailable_admission_store_does_not_dispatch(monkeypatch):
     )
     atomic = jobs.atomic
 
-    def unavailable(operation, *args):
+    def unavailable(operation, *args, **kwargs):
         if operation is jobs.admit:
             raise ServiceUnavailable("offline")
-        return atomic(operation, *args)
+        return atomic(operation, *args, **kwargs)
 
     monkeypatch.setattr(jobs, "atomic", unavailable)
     dispatched = []
@@ -381,6 +392,9 @@ def test_concurrent_admission_and_idempotent_settlement(monkeypatch):
         "reservedMs": 300_000,
         "remainingMs": 0,
         "resetAt": None,
+        "effectiveRemainingMs": 0,
+        "limitedBy": "account",
+        "networkResetAt": None,
     }
     assert jobs.atomic(jobs.claim, job_id, "token")["attempt"] == 1
     jobs.atomic(jobs.start_audio, job_id, "token")
@@ -568,3 +582,73 @@ def test_submission_http_ownership_idempotency_partial_and_dispatch(monkeypatch)
         conflict = client.post(url, json={"uploadIds": [ids[0]]}, headers=headers)
         assert conflict.status_code == 409
         assert conflict.json()["error"]["code"] == "idempotency_conflict"
+
+
+def test_recreated_clerk_account_shares_quota_not_job_ownership(monkeypatch):
+    db = firestore.Client(project="demo-" + uuid4().hex[:16])
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    now = datetime.now(UTC)
+    jobs.document("control", "admission").set(
+        {
+            "enabled": True,
+            "endsAt": now + timedelta(days=1),
+            "remainingMicrousd": 1000,
+            "jobReserveMicrousd": 1,
+        }
+    )
+    jobs.document("uploads", "file1").set(
+        {"owner": "clerk-sub1", "cleanupAt": now + timedelta(hours=1)}
+    )
+    jobs.document("uploads", "file2").set(
+        {"owner": "clerk-sub2", "cleanupAt": now + timedelta(hours=1)}
+    )
+    file1 = {
+        "id": "file1",
+        "filename": "a.mp3",
+        "status": "queued",
+        "durationMs": 300_000,
+    }
+    file2 = {
+        "id": "file2",
+        "filename": "b.mp3",
+        "status": "queued",
+        "durationMs": 300_000,
+    }
+    jobs.atomic(
+        jobs.admit,
+        "clerk-sub1",
+        6_000_000,
+        "job1",
+        "fp1",
+        [file1],
+        "clerk-net",
+        quota_key="email-same",
+        network_limit=18_000_000,
+    )
+    # Recreated account cannot read old account's job
+    with pytest.raises(jobs.JobError) as exc:
+        jobs.owned_job("clerk-sub2", "job1")
+    assert exc.value.status == 404
+    # Recreated account is still blocked by outstanding job on shared email quota key
+    with pytest.raises(jobs.JobError) as exc:
+        jobs.atomic(
+            jobs.admit,
+            "clerk-sub2",
+            6_000_000,
+            "job2",
+            "fp2",
+            [file2],
+            "clerk-net",
+            quota_key="email-same",
+            network_limit=18_000_000,
+        )
+    assert exc.value.code == "outstanding_job"
+    # After job1 completes, recreated account sees the reduced quota
+    jobs.atomic(jobs.claim, "job1", "claim1")
+    jobs.atomic(jobs.start_audio, "job1", "claim1")
+    jobs.atomic(jobs.settle_file, "job1", "claim1", "file1", {"status": "completed"})
+    jobs.atomic(jobs.finish, "job1", None, "claim1")
+    quota = jobs.quota("email-same", 6_000_000, "clerk-net", 18_000_000)
+    assert quota["usedMs"] == 300_000
+    assert quota["remainingMs"] == 5_700_000
+    assert quota["effectiveRemainingMs"] == 5_700_000

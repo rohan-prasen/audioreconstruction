@@ -6,7 +6,7 @@ import os
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import PureWindowsPath
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from dotenv import load_dotenv
@@ -32,10 +32,14 @@ app = FastAPI(
     title="Audio Reconstruction",
     version="1.0.0",
     openapi_url=None if is_prod else "/openapi.json",
+    docs_url=None if is_prod else "/docs",
+    redoc_url=None if is_prod else "/redoc",
     description=(
-        "Guests can create a guest session without signing in; signed-in users can use a Clerk token. "
-        "Both use the same reconstruction worker. Guests receive 10 audio minutes per 24 hours; "
-        "guest jobs from one IP share 30 audio minutes per 24 hours. Accounts receive 100 audio minutes. "
+        "Guests can create a guest session without signing in; signed-in users can use a Clerk token "
+        "with a verified email address. Both use the same reconstruction worker. Guests receive 10 audio "
+        "minutes per 24 hours; guest jobs from one IP share 30 audio minutes per 24 hours. Accounts receive "
+        "100 audio minutes per 24 hours keyed to their canonical verified email (persisting across account "
+        "deletion and recreation), and signed-in jobs from one IP share a 300-minute safety cap per 24 hours. "
         "Accepted audio reserves both applicable balances; canceled or failed work releases unused time. "
         "For example, a guest who reserves a four-minute MP3 has six minutes remaining. "
         "If no files fit, the API returns 429; rejected files report audio_quota_exceeded or "
@@ -63,7 +67,7 @@ app.add_middleware(
 async def job_error(request, error):
     headers = {"Cache-Control": "private, no-store"}
     if error.status in (429, 503):
-        headers["Retry-After"] = "30"
+        headers["Retry-After"] = str(error.details.get("retryAfter", 30))
     if error.status == 401:
         headers["WWW-Authenticate"] = "Bearer"
     return JSONResponse(
@@ -105,6 +109,9 @@ class AudioQuota(BaseModel):
     reservedMs: int
     remainingMs: int
     resetAt: datetime | None
+    effectiveRemainingMs: int
+    limitedBy: Literal["account", "network"] | None = None
+    networkResetAt: datetime | None = None
 
 
 class UploadRequest(BaseModel):
@@ -137,7 +144,10 @@ class JobRequest(BaseModel):
 
 def rate(caller, action, count, seconds=60):
     jobs.atomic(
-        jobs.rate_limit, action + "-" + caller.key, count, timedelta(seconds=seconds)
+        jobs.rate_limit,
+        action + "-" + caller.quota_key,
+        count,
+        timedelta(seconds=seconds),
     )
 
 
@@ -154,6 +164,13 @@ def client_ip(request):
         raise jobs.JobError(503, "client_identity_unavailable") from exc
 
 
+def optional_client_ip(request):
+    try:
+        return client_ip(request)
+    except jobs.JobError:
+        return None
+
+
 @app.get("/health-check")
 def health_check():
     return {"status": "ok"}
@@ -166,20 +183,26 @@ def guest_session(request: Request, response: Response):
 
 
 @app.get("/api/v1/audio-quota", response_model=AudioQuota)
-def audio_quota(caller: Owner, response: Response):
+def audio_quota(request: Request, caller: Owner, response: Response):
     rate(caller, "status", 60)
     response.headers["Cache-Control"] = "private, no-store"
-    return jobs.quota(caller.key, caller.quota_ms)
+    address = optional_client_ip(request)
+    net_key, net_limit = (
+        identity.network_bucket(caller, address) if address else (None, None)
+    )
+    return jobs.quota(caller.quota_key, caller.quota_ms, net_key, net_limit)
 
 
 @app.post("/api/v1/uploads", status_code=201)
-def uploads(body: UploadRequest, caller: Owner, response: Response):
+def uploads(body: UploadRequest, request: Request, caller: Owner, response: Response):
     if len(body.filenames) > caller.max_files:
         raise jobs.JobError(422, "too_many_files")
     jobs.require_budget(
         jobs.read(jobs.document("control", "admission")), datetime.now(UTC)
     )
     rate(caller, "upload", 10)
+    net_key, net_limit = identity.network_bucket(caller, client_ip(request))
+    jobs.preflight(caller.quota_key, caller.quota_ms, net_key, net_limit)
     response.headers["Cache-Control"] = "private, no-store"
     now = datetime.now(UTC)
     cleanup = now + timedelta(hours=1)
@@ -233,8 +256,8 @@ def submit(
                 jobs.read(jobs.document("control", "admission")), datetime.now(UTC)
             )
             rate(caller, "submit", 6)
-            if jobs.read(jobs.document("owners", caller.key)).get("outstanding"):
-                raise jobs.JobError(409, "outstanding_job")
+            net_key, net_limit = identity.network_bucket(caller, client_ip(request))
+            jobs.preflight(caller.quota_key, caller.quota_ms, net_key, net_limit)
             files = []
             for file_id in body.uploadIds:
                 upload = jobs.read(jobs.document("uploads", file_id))
@@ -257,9 +280,9 @@ def submit(
                 job_id,
                 fingerprint,
                 files,
-                identity.network_key(client_ip(request))
-                if caller.key.startswith("guest-")
-                else None,
+                net_key,
+                quota_key=caller.quota_key,
+                network_limit=net_limit,
             )
         except jobs.JobError:
             job = find_submission(job_id, fingerprint)

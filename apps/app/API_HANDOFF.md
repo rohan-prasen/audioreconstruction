@@ -3,7 +3,7 @@
 This document gives the frontend engineering agent full context on the deployed backend API (`packages/gcp`) so you can design and build `apps/app` without guessing endpoint contracts, auth flows, quota mechanics, or error states.
 
 - **Backend source of truth:** `packages/gcp/src/gcp/app.py`, `identity.py`, `jobs.py`, `job_audio.py`, `blob_storage.py`, `worker.py`
-- **Swagger UI / OpenAPI:** `<API_BASE_URL>/docs` and `<API_BASE_URL>/openapi.json`
+- **Swagger UI / OpenAPI:** `<API_BASE_URL>/docs` and `<API_BASE_URL>/openapi.json` *(enabled when `ENVIRONMENT` is not `prod`/`production`; disabled in production)*
 - **Target frontend app:** `apps/app` (Next.js 16 + React 19 + `@workspace/ui`)
 - **Production URL / Origin:** `https://audioreconstruction.rohanprasenkedari.dev/app` (browser origin: `https://audioreconstruction.rohanprasenkedari.dev`)
 - **Product intent & accessibility:** See `PRODUCT.md` (WCAG 2.1 AA, screen-reader live regions for async states, `prefers-reduced-motion`, transparent cold-start/wait UX).
@@ -34,10 +34,11 @@ sequenceDiagram
     end
 
     User->>API: GET /api/v1/audio-quota (Bearer token)
-    API-->>User: 200 { limitMs, usedMs, reservedMs, remainingMs, resetAt }
+    API-->>User: 200 { limitMs, usedMs, reservedMs, remainingMs, resetAt, effectiveRemainingMs, limitedBy, networkResetAt }
 
     Note over User,Azure: 2. Mint Upload SAS & Upload MP3s Directly
     User->>API: POST /api/v1/uploads { filenames: ["song.mp3"] }
+    Note right of API: Runs preflight (outstanding job + account/IP quota)
     API-->>User: 201 { uploads: [{ id, uploadUrl }] }
     User->>Azure: PUT uploadUrl (x-ms-blob-type: BlockBlob, raw MP3 bytes)
     Azure-->>User: 201 Created
@@ -72,13 +73,13 @@ Every protected endpoint expects `Authorization: Bearer <token>`.
 | Aspect | Guest Mode (Skip Sign-In) | Signed-In Mode (Clerk) |
 | --- | --- | --- |
 | How token is obtained | `POST /api/v1/guest-sessions` → store in `localStorage` | Clerk session JWT (`getToken()`) |
-| Token format | `guest.<urlsafe_id>.<hmac_hex>` | Clerk RS256 JWT (`iss` = `CLERK_ISSUER`, `azp` must match `ALLOWED_ORIGINS`) |
+| Token format & required claims | `guest.<urlsafe_id>.<hmac_hex>` | Clerk RS256 JWT (`iss` = `CLERK_ISSUER`, `azp` in `ALLOWED_ORIGINS`, plus custom claims `email` and `email_verified: true`) |
 | Max files per batch | **5 MP3s** | **7 MP3s** |
 | Max duration per MP3 | **5 minutes** (`300,000 ms`) | **7 minutes** (`420,000 ms`) |
 | Max size per MP3 | **25 MB** (`26,214,400 bytes`) | **25 MB** (`26,214,400 bytes`) |
-| Personal 24h allowance | **10 audio minutes** (`600,000 ms`) | **100 audio minutes** (`6,000,000 ms`) |
-| Shared IP 24h allowance | **30 audio minutes** (`1,800,000 ms`) across all guests on the same IP | None (account quota only) |
-| Concurrent active jobs | **1** (`queued` or `running`) | **1** (`queued` or `running`) |
+| Personal 24h allowance | **10 audio minutes** (`600,000 ms`) | **100 audio minutes** (`6,000,000 ms`), keyed to canonical verified email (persists across Clerk account deletion/recreation) |
+| Shared IP 24h allowance | **30 audio minutes** (`1,800,000 ms`) across guests on the same IP (`guest-` bucket) | **300 audio minutes** (`18,000,000 ms`, configurable via `ACCOUNT_NETWORK_QUOTA_MS`) across signed-in users on the same IP (`clerk-` bucket, isolated from guest bucket) |
+| Concurrent active jobs | **1** (`queued` or `running`) | **1** (`queued` or `running`, keyed to canonical verified email) |
 
 ### Key Quota Rules the UI Must Reflect
 
@@ -87,9 +88,12 @@ Every protected endpoint expects `Authorization: Bearer <token>`.
    - When a job is accepted (`202`), accepted audio duration immediately moves into `reservedMs`, reducing `remainingMs`.
    - As each individual file completes, its duration moves from `reservedMs` → `usedMs`.
    - If a file fails, expires, or the job is canceled while `queued`, its unused `reservedMs` is **released immediately**.
-3. **Shared IP allowance is invisible until hit:** `GET /api/v1/audio-quota` returns only the caller's personal allowance. If a guest's shared network hits 30 minutes/24h, affected files are rejected at submission with per-file code `network_quota_exceeded`. Explain clearly in the UI that the network's guest limit was reached and suggest signing in for a personal 100-minute allowance.
-4. **Partial batch acceptance:** If a user uploads 3 songs and only 2 fit their quota (or 1 is corrupt / too long), the API **accepts the 2 valid files** into the job and marks the 3rd file `status: "rejected"` with a `code` in the same `202` response. Only when **zero** files are eligible does the API return `429` or `422` `no_eligible_files` (with `error.files` detailing why each file was rejected).
-5. **Strict owner isolation:** Jobs and uploads belong to the identity that created them (`guest-...` vs `clerk-...`). A guest job cannot be polled or downloaded using a Clerk token (returns `404 job_not_found`).
+3. **Upfront network-aware quota (`effectiveRemainingMs`):** `GET /api/v1/audio-quota` checks **both** the caller's personal allowance and their scoped IP bucket (`guest-` 30 min or `clerk-` 300 min). It returns `effectiveRemainingMs` (`min(account, network)`), `limitedBy` (`"account" | "network" | null`), and `networkResetAt` when the IP cap is tighter than personal remaining quota. Use `effectiveRemainingMs` to warn users *before* they upload files. For guests limited by network, suggest signing in (signed-in users have a separate 300-min IP bucket and 100-min personal quota).
+4. **Pre-flight fail-fast on uploads & submits:** Both `POST /api/v1/uploads` and `POST /api/v1/reconstruction-jobs` run a pre-flight check *before* minting Azure SAS URLs or downloading blobs from Azure. If the caller already has an active job (`409 outstanding_job`) or `0 ms` left in their personal/IP quota (`429 audio_quota_exceeded` / `network_quota_exceeded` with `error.resetAt`), the API fails immediately.
+5. **Partial batch acceptance:** If a user uploads 3 songs and only 2 fit their quota (or 1 is corrupt / too long), the API **accepts the 2 valid files** into the job and marks the 3rd file `status: "rejected"` with a `code` in the same `202` response. Only when **zero** files are eligible does the API return `429` or `422` `no_eligible_files` (with `error.files` detailing why each file was rejected, plus `error.resetAt` on `429` when a window is active).
+6. **Strict owner isolation vs. persistent email quota:**
+   - **Resource ownership** (`uploads`, `jobs`, `status`, `cancel`, `download`) is keyed to `guest-<hash>` or `clerk-<sha256(sub)>`. A guest job cannot be read with a Clerk token, and a recreated Clerk account (`new sub`) cannot read jobs from a deleted Clerk account (`404 job_not_found`).
+   - **Quota, rate limits, and the 1-active-job lock** for Clerk accounts are keyed to an HMAC-SHA256 hash of the canonical verified email (`googlemail.com → gmail.com`, `+alias` stripped on major providers, `.` stripped on Gmail). Deleting and recreating a Clerk account with the same email preserves remaining quota and any in-flight `outstanding_job` lock.
 
 ---
 
@@ -113,7 +117,7 @@ Creates a signed guest bearer token for users who skip sign-in.
 - **Frontend note:** Reuse the stored guest token across page reloads; only mint a new one if none is saved or an API call returns `401 invalid_identity`.
 
 ### 3.3 `GET /api/v1/audio-quota`
-Returns the caller's current 24-hour allowance balance.
+Returns the caller's current 24-hour allowance balance, including whether their scoped IP safety cap is currently tighter than their personal balance.
 - **Auth:** Bearer (Guest or Clerk) · **Rate limit:** `60 / minute`
 - **Response `200`:**
   ```json
@@ -122,13 +126,20 @@ Returns the caller's current 24-hour allowance balance.
     "usedMs": 240000,
     "reservedMs": 0,
     "remainingMs": 360000,
-    "resetAt": "2026-12-09T15:30:00Z"
+    "resetAt": "2026-12-09T15:30:00Z",
+    "effectiveRemainingMs": 360000,
+    "limitedBy": null,
+    "networkResetAt": null
   }
   ```
-  *(Note: `resetAt` is `null` if no window is active or the previous window already elapsed.)*
+  - `resetAt` is `null` if no personal window is active or the previous window already elapsed.
+  - `effectiveRemainingMs` is `min(remainingMs, networkRemainingMs)` — use this as the usable budget in the UI.
+  - `limitedBy` is `"account"` (when `remainingMs === 0`), `"network"` (when the scoped IP cap is lower than `remainingMs`), or `null`.
+  - `networkResetAt` is populated (ISO-8601 UTC string) when `limitedBy === "network"` and the network window is active; otherwise `null`.
+- **Errors:** `401 invalid_identity`, `403 email_unverified`, `429 rate_limited`, `503 identity_unavailable`
 
 ### 3.4 `POST /api/v1/uploads`
-Mints one-time Azure Blob SAS upload URLs for a batch of MP3 filenames.
+Runs a pre-flight check (budget, outstanding job, personal & IP quota) and mints one-time Azure Blob SAS upload URLs for a batch of MP3 filenames.
 - **Auth:** Bearer · **Rate limit:** `10 / minute`
 - **Request:**
   ```json
@@ -146,7 +157,7 @@ Mints one-time Azure Blob SAS upload URLs for a batch of MP3 filenames.
     ]
   }
   ```
-- **Errors:** `422 invalid_request`, `422 too_many_files`, `429 rate_limited`, `503 admission_paused`
+- **Errors:** `401 invalid_identity`, `403 email_unverified`, `409 outstanding_job`, `422 invalid_request`, `422 too_many_files`, `429 audio_quota_exceeded`, `429 network_quota_exceeded`, `429 rate_limited`, `503 admission_paused`, `503 client_identity_unavailable`
 
 #### Step 3.4b — Direct Upload to Azure Blob Storage (Not our API)
 For each item in `uploads`, upload the raw MP3 bytes directly from the browser:
@@ -163,9 +174,9 @@ Content-Type: audio/mpeg
 - Use `XMLHttpRequest` (or fetch streaming if supported) if you want real-time per-file upload progress bars.
 
 ### 3.5 `POST /api/v1/reconstruction-jobs`
-Inspects the uploaded MP3s in Azure, reserves user (+ shared IP for guests) quota atomically, and queues the job for the GPU worker.
+Runs pre-flight checks, inspects the uploaded MP3s in Azure, reserves personal + scoped IP quota atomically (for both guests and signed-in accounts), and queues the job for the GPU worker.
 - **Auth:** Bearer · **Rate limit:** `6 / minute`
-- **Required Header:** `Idempotency-Key: <1..128 chars>` (generate a fresh `crypto.randomUUID()` per submission click; keep the same key when retrying a timed-out/503 submission for the *same* `uploadIds`).
+- **Required Header:** `Idempotency-Key: <1..128 chars>` (generate a fresh `crypto.randomUUID()` per submission click; keep the same key when retrying a timed-out/503 submission for the *same* `uploadIds` — idempotent retries match before pre-flight/rate checks and safely return the existing `202` job).
 - **Request:**
   ```json
   {
@@ -203,15 +214,18 @@ Inspects the uploaded MP3s in Azure, reserves user (+ shared IP for guests) quot
     ```
 - **Latency note:** This endpoint downloads and validates each MP3 from Azure before responding, so it can take a few seconds for large batches. Show an "Inspecting & submitting..." state and prevent double-clicks.
 - **Key Errors:**
+  - `401 invalid_identity`
+  - `403 email_unverified` — Clerk JWT lacks a verified email (`email_verified: true`)
   - `404 upload_not_found` — unknown or unowned upload ID
   - `409 idempotency_conflict` — same `Idempotency-Key` reused with a different `uploadIds` list
   - `409 outstanding_job` — caller already has an active `queued` or `running` job
   - `409 upload_unavailable` — upload already used by another job or expired (>1h)
   - `422 too_many_files` / `422 invalid_request`
   - `422 no_eligible_files` — all files failed MP3/size/duration inspection (`error.files` has per-file `code`)
-  - `429 no_eligible_files` — no files fit remaining personal or shared-IP quota (`error.files` has per-file `code`)
-  - `429 rate_limited`
-  - `503 admission_paused` | `503 queue_full` | `503 transaction_contended` | `503 storage_unavailable`
+  - `429 audio_quota_exceeded` / `429 network_quota_exceeded` — pre-flight fast-fail before Azure download when remaining personal or IP quota is `0` (includes `error.resetAt` when active)
+  - `429 no_eligible_files` — no files fit remaining personal or scoped-IP quota (`error.files` has per-file `code`, plus `error.resetAt` when active)
+  - `429 rate_limited` (includes `error.retryAfter` and matching `Retry-After` header)
+  - `503 admission_paused` | `503 queue_full` | `503 transaction_contended` | `503 storage_unavailable` | `503 client_identity_unavailable`
 
 ### 3.6 `GET /api/v1/reconstruction-jobs/{job_id}`
 Polls job progress and per-file outcomes.
@@ -282,32 +296,38 @@ Every API error uses this exact JSON shape:
 {
   "error": {
     "code": "string",
-    "files": [] // present only on `no_eligible_files`
+    "message": "string",       // present on 403 `email_unverified`
+    "resetAt": "ISO-8601 UTC", // present on 429 quota errors when a 24h window is active
+    "retryAfter": 42,          // present on 429 `rate_limited` (seconds)
+    "files": []                // present on 422/429 `no_eligible_files`
   }
 }
 ```
 Response headers on errors:
-- `401`: `WWW-Authenticate: Bearer`
-- `429` / `503`: `Retry-After: 30` (exposed via CORS `expose_headers`)
+- `401`: `WWW-Authenticate: Bearer` *(not sent on `403`)*
+- `429` / `503`: `Retry-After: <seconds>` (exact remaining window seconds on `rate_limited`, otherwise `30`; exposed via CORS `expose_headers`)
 
 ### HTTP Error Codes
 
 | HTTP | `error.code` | Cause & Recommended UI Handling |
 | --- | --- | --- |
 | `401` | `invalid_identity` | Expired/corrupt token or Clerk `azp` mismatch. If guest, clear stored token and mint a new one; if Clerk, prompt re-auth / refresh token. |
+| `403` | `email_unverified` | Valid Clerk JWT, but `email_verified` is not `true` (or `email` claim missing). **Do not sign the user out** — show a banner prompting them to verify their email address. |
 | `404` | `upload_not_found` | Upload slot missing or belongs to another identity. Re-upload files. |
 | `404` | `job_not_found` | Job missing, wrong identity, or >24h expired. Clear stored `activeJobId` and show expired notice. |
 | `404` | `file_not_found` | File ID not part of this job. |
 | `409` | `idempotency_conflict` | Reused `Idempotency-Key` with different `uploadIds`. Generate a fresh UUID per distinct submission. |
-| `409` | `outstanding_job` | User already has a `queued` or `running` job. Direct them to their active job tracker. |
+| `409` | `outstanding_job` | Caller already has a `queued` or `running` job (returned on both `/uploads` and `/reconstruction-jobs`). Direct them to their active job tracker. |
 | `409` | `upload_unavailable` | Upload already consumed or expired (>1h). Mint new uploads and re-PUT. |
 | `409` | `job_already_started` | Cancel clicked right as worker started. Refresh job status and update UI to `running`. |
 | `409` | `file_not_ready` | Download requested before file reached `completed`. |
 | `422` | `invalid_request` | Schema/header validation failed (non-`.mp3`, duplicate IDs, missing `Idempotency-Key`). Prevent via client validation. |
 | `422` | `too_many_files` | Batch exceeds 5 (guest) or 7 (Clerk). Enforce in dropzone. |
 | `422` | `no_eligible_files` | All files failed inspection. Render `error.files` reasons inline per file. |
-| `429` | `no_eligible_files` | No files fit remaining user or network quota. Render `error.files` reasons + quota reset time (and sign-in CTA for guests). |
-| `429` | `rate_limited` | Hit endpoint rate limit. Respect `Retry-After` header and back off. |
+| `429` | `audio_quota_exceeded` | Pre-flight rejection on `/uploads` or `/reconstruction-jobs` when remaining personal allowance is `0`. Show countdown from `error.resetAt` (and sign-in CTA for guests). |
+| `429` | `network_quota_exceeded` | Pre-flight rejection on `/uploads` or `/reconstruction-jobs` when remaining scoped IP allowance is `0`. Show countdown from `error.resetAt` (for guests, suggest signing in for a separate 300-min IP bucket). |
+| `429` | `no_eligible_files` | No files fit remaining personal or scoped-IP quota. Render `error.files` reasons + `error.resetAt` countdown (and sign-in CTA for guests). |
+| `429` | `rate_limited` | Hit endpoint rate limit. Respect `Retry-After` header / `error.retryAfter` and back off. |
 | `503` | `admission_paused` | Service temporarily paused / staging closed / budget exhausted. Show clear maintenance banner (don't loop retries). |
 | `503` | `queue_full` | Global queue full (32 jobs / 960 audio mins). Ask user to retry after `Retry-After`. |
 | `503` | `identity_unavailable` / `client_identity_unavailable` / `transaction_contended` / `storage_unavailable` / `service_unavailable` | Transient backend/dependency issue. Offer retry after `Retry-After` (safe with same `Idempotency-Key` on job submit). |
@@ -321,7 +341,7 @@ Response headers on errors:
 | `invalid_mp3` | Submit / Worker | Corrupt, unreadable, or 0-frame MP3 file. |
 | `audio_too_long` | Submit | Exceeds 5 min (guest) or 7 min (signed-in) limit. |
 | `audio_quota_exceeded` | Submit | File duration exceeds caller's remaining 24h allowance. |
-| `network_quota_exceeded` | Submit | Guest network's shared 30-min/24h allowance exceeded. Prompt sign-in for 100-min personal quota. |
+| `network_quota_exceeded` | Submit | Scoped IP 24h allowance exceeded (30 min for guests → prompt sign-in; 300 min for signed-in accounts → show reset time). |
 | `upload_missing` | Submit / Worker | Blob never arrived in Azure (PUT failed or wasn't executed). |
 | `upload_changed` | Worker | Blob ETag changed after inspection. |
 | `canceled` | Cancel | Job was canceled before this file was processed. |
@@ -339,12 +359,13 @@ Response headers on errors:
 3. **Client-side pre-validation saves bandwidth & frustration.**
    Before calling `POST /api/v1/uploads`:
    - Enforce `.mp3` extension, size ≤ 25 MB, and count ≤ 5 (guest) or ≤ 7 (signed-in).
-   - Read approximate duration client-side via `Audio` / `URL.createObjectURL` to warn immediately if a file exceeds 5m/7m or `quota.remainingMs`. (Treat server `durationMs` as authoritative.)
+   - Read approximate duration client-side via `Audio` / `URL.createObjectURL` to warn immediately if a file exceeds 5m/7m or `quota.effectiveRemainingMs`. (Treat server `durationMs` as authoritative.)
 4. **Polling cadence & visibility.**
    Poll `GET /api/v1/reconstruction-jobs/{job_id}` every **3–4 seconds** while `queued` or `running` (rate limit is 60/min). Pause or slow polling when `document.hidden === true`, honor `Retry-After` on `429`/`503`, and re-fetch `GET /api/v1/audio-quota` immediately after submission and when the job reaches a terminal state.
-5. **CORS & Clerk `azp` alignment.**
+5. **CORS, Clerk `azp`, & Custom Session Token Claims.**
    - API CORS allows `GET`, `POST` and headers `Authorization`, `Content-Type`, `Idempotency-Key`.
    - Clerk tokens must have an `azp` claim matching the API's `ALLOWED_ORIGINS` (e.g., `http://localhost:3000` in dev, `https://audioreconstruction.rohanprasenkedari.dev` in prod — origin only, no `/app` path).
+   - Clerk Dashboard → **Sessions → Customize session token** must include `"email": "{{user.primary_email_address}}"` and `"email_verified": "{{user.email_verified}}"`. Handle `403 email_unverified` as a verification prompt — never as a `401` sign-out trigger.
 6. **Repository & Monorepo Rules (`AGENTS.md` + `apps/app/AGENTS.md`).**
    - Read `apps/app/node_modules/next/dist/docs/` before writing Next.js 16 code.
    - Put all reusable UI primitives and shared styles in `apps/ui/src/` (`@workspace/ui`) first; keep `apps/app/` focused on routes/page composition.
@@ -362,8 +383,8 @@ Response headers on errors:
 | UI Area | Driven By | Key Responsibilities |
 | --- | --- | --- |
 | **Top Bar / Identity Switcher** | Clerk SDK + `POST /api/v1/guest-sessions` | Shows Guest badge ("Continue as Guest") vs signed-in Clerk profile; Sign In / Upgrade CTA explaining 10m → 100m upgrade. |
-| **Quota Meter** | `GET /api/v1/audio-quota` | Visual bar showing `usedMs`, `reservedMs` (striped/in-flight), `remainingMs` out of `limitMs`, plus countdown to `resetAt` when active. |
-| **Batch Dropzone & Queue Preview** | Local validation → `POST /api/v1/uploads` → Azure `PUT` | Drag-and-drop MP3s (up to 5/7), client-side duration/size check, per-file upload progress bar, "Reconstruct" button generating `Idempotency-Key`. |
+| **Quota Meter** | `GET /api/v1/audio-quota` | Visual bar showing `usedMs`, `reservedMs` (striped/in-flight), `effectiveRemainingMs` out of `limitMs`, countdown to `resetAt` when active, and a network-limit notice + `networkResetAt` when `limitedBy === "network"`. |
+| **Batch Dropzone & Queue Preview** | Local validation → `POST /api/v1/uploads` → Azure `PUT` | Drag-and-drop MP3s (up to 5/7), client-side duration/size check against `effectiveRemainingMs`, per-file upload progress bar, "Reconstruct" button generating `Idempotency-Key`. |
 | **Active Job Tracker** | `POST /api/v1/reconstruction-jobs` + `GET .../jobs/{id}` + `POST .../cancel` | Live status pill (`queued` / `running` / terminal), Cancel button (only when `queued`), screen-reader `aria-live="polite"` announcements, per-file status cards. |
 | **Results & A/B Player** | `GET .../files/{file_id}/download` | Per-file FLAC download button (enabled progressively as each file completes), output file size, 24h expiry notice, optional local MP3 vs FLAC A/B audio toggle, inline rejection/failure reasons. |
-| **Global Banners** | `503 admission_paused` / `queue_full` / `409 outstanding_job` | Clear non-technical status messages with retry countdown or jump-to-active-job action. |
+| **Global Banners** | `403 email_unverified` / `503 admission_paused` / `queue_full` / `409 outstanding_job` | Clear non-technical status messages with email verification prompt (no sign-out loop), retry countdown, or jump-to-active-job action. |
