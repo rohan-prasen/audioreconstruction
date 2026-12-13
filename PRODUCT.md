@@ -1,4 +1,4 @@
-# Audioreconstruction
+# audioreconstruction
 
 <!-- impeccable:product-schema 1 -->
 
@@ -85,7 +85,7 @@ audioreconstructor enhance --input song.mp3 --output song.flac
 
 ## Hosted app journey
 
-**Entry.** Ask a first-time visitor to sign in. Place a clearly visible, one-click **Continue as guest** action alongside the invitation. Explain the practical difference before they choose: guests can try 10 minutes of audio and signed-in listeners receive 100 minutes per 24-hour window. Both use the same model. A returning visitor with an active session goes straight to their workspace.
+**Entry.** Ask a first-time visitor to sign in. Place a clearly visible, one-click **Continue as guest** action alongside the invitation. Explain the practical difference before they choose: guests get **10 audio minutes / 24hrs** and signed-in listeners get **100 audio minutes / 24hrs**. Both use the same model. A returning visitor with an active session goes straight to their workspace.
 
 **Choose tracks.** Support the phone’s file picker and desktop multi-file selection. Show remaining audio minutes and the applicable limits beside the uploader before submission. Identify an unsupported or oversized file by name and explain what the listener can do. The backend determines exact duration and eligibility.
 
@@ -94,7 +94,7 @@ audioreconstructor enhance --input song.mp3 --output song.flac
 | MP3s per batch | 5 | 7 |
 | Duration per MP3 | 5 minutes | 7 minutes |
 | Size per MP3 | 25 MB | 25 MB |
-| Personal allowance per 24-hour window | 10 audio minutes | 100 audio minutes |
+| Personal allowance | 10 audio minutes / 24hrs | 100 audio minutes / 24hrs |
 | Shared network allowance per 24-hour window | 30 audio minutes across guests on the same IP | 300 audio minutes by default across signed-in listeners on the same IP, in a separate pool from guests |
 | Queued or running jobs per identity | 1 | 1 |
 

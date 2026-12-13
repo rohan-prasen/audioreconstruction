@@ -1,13 +1,13 @@
 ---
-name: Audioreconstruction Hosted App
+name: audioreconstruction Hosted App
 description: A restrained SaaS workspace for reconstructing audio and collecting finished FLACs.
 ---
 
-# Audioreconstruction Hosted App
+# audioreconstruction Hosted App
 
 ## Overview
 
-The hosted app should feel as polished and responsive as Vercel and Linear. Use crisp alignment, restrained density, clear action hierarchy, and quiet feedback. Keep the Audioreconstruction wordmark and the matte, warm character of the [shared design system](../DESIGN.md).
+The hosted app should feel as polished and responsive as Vercel and Linear. Use crisp alignment, restrained density, clear action hierarchy, and quiet feedback. Keep the audioreconstruction wordmark and the matte, warm character of the [shared design system](../DESIGN.md).
 
 Use the shared design system as the source for color, typography, spacing, and radius tokens. This document specifies how to apply those tokens to the workspace as it is built.
 
