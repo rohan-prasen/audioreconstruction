@@ -6,7 +6,13 @@ import { MotionReveal, MotionSwap } from "@workspace/ui/components/workspace-mot
 import { Music2, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { getGuestToken, readStorage, writeStorage, type Token } from "@/lib/reconstruction";
+import {
+  getGuestToken,
+  GUEST_TOKEN,
+  readStorage,
+  writeStorage,
+  type Token,
+} from "@/lib/reconstruction";
 
 const GUEST_MODE = "audioreconstruction-guest";
 const KNOWN_ACCOUNT = "audioreconstruction:known-account";
@@ -53,6 +59,7 @@ export function AuthEntry({
     <>
       {account &&
       (viewingGuest ||
+        readStorage(GUEST_TOKEN) ||
         readStorage("audioreconstruction:guest:job") ||
         readStorage("audioreconstruction:guest:pending")) ? (
         <Button

@@ -354,8 +354,8 @@ Response headers on errors:
 
 ## 5. Critical Implementation Gotchas for `apps/app`
 
-1. **There is NO "list my jobs" endpoint.**
-   The API only exposes `GET /api/v1/reconstruction-jobs/{job_id}`. The frontend **must** persist the active/recent `jobId` (and identity scope, e.g., `guest` vs Clerk `userId`) in `localStorage` (and optionally reflect it in URL query/route state) so page refreshes recover an in-progress or recently completed job.
+1. **Recover jobs by identity.**
+   `GET /api/v1/reconstruction-jobs` lists the caller's active and unexpired jobs. Follow `nextCursor` using the `cursor` query parameter until it is null; an individual page may be empty because expired records are filtered out. Account jobs are available across devices. Guest jobs require the original guest token. The response contains job metadata, never Azure object names or download URLs. Fetch a fresh download URL through the existing per-file endpoint.
 2. **Cold-start patience UX (`PRODUCT.md`).**
    When a job enters `"queued"`, the L4 GPU worker may take 20–60s to boot and load the ONNX model. Communicate stages clearly: *Uploading to storage → Inspecting audio → Queued (waking GPU worker, cancelable) → Reconstructing on GPU (file X of Y) → Ready to download (available for 24h)*.
 3. **Client-side pre-validation saves bandwidth & frustration.**
