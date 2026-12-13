@@ -1,51 +1,112 @@
-import { UserButton, useClerk, useUser } from "@clerk/react"
-import { useLocation } from "react-router"
-import { useState, useSyncExternalStore } from "react"
+import { UserButton, useAuth, useClerk } from "@clerk/react";
+import { Button } from "@workspace/ui/components/button";
+import { WorkspaceShell } from "@workspace/ui/components/audio-workspace";
+import { Music2, Moon, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
+import { useCallback, useState, type ReactNode } from "react";
+import { getGuestToken, readStorage, writeStorage, type Token } from "@/lib/reconstruction";
 
-const subscribe = () => () => {}
+const GUEST_MODE = "audioreconstruction-guest";
 
-export function AuthEntry({ children }: { children: React.ReactNode }) {
-  const { isLoaded, isSignedIn } = useUser()
-  const { openSignIn } = useClerk()
-  const { pathname } = useLocation()
-  const [guest, setGuest] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      localStorage.getItem("audioreconstruction-guest") === "true",
-  )
-  const ready = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  )
+export function AuthEntry({
+  children,
+}: {
+  children: (scope: string, token: Token, guestResultsOnly: boolean) => ReactNode;
+}) {
+  const { isLoaded, isSignedIn, getToken, userId } = useAuth();
+  const { openSignIn } = useClerk();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [guest, setGuest] = useState(() => Boolean(readStorage<boolean>(GUEST_MODE)));
+  const [guestResults, setGuestResults] = useState(false);
+  const clerkToken = useCallback(
+    (refresh?: boolean) => getToken({ skipCache: refresh }),
+    [getToken],
+  );
+  const isDark = resolvedTheme === "dark";
+  const account = isSignedIn && userId ? `clerk:${userId}` : null;
+  const viewingGuest = Boolean(account && guestResults);
+  const scope = viewingGuest ? "guest" : (account ?? (guest ? "guest" : null));
+  const signIn = () => openSignIn({ withSignUp: true });
 
-  if (pathname.startsWith("/sign-in") || pathname.startsWith("/sign-up"))
-    return children
-
-  if (!ready || !isLoaded) return null
+  const actions = (
+    <>
+      {account &&
+      (viewingGuest ||
+        readStorage("audioreconstruction:guest:job") ||
+        readStorage("audioreconstruction:guest:pending")) ? (
+        <Button
+          className="rounded-md transition-colors"
+          size="sm"
+          variant="ghost"
+          onClick={() => setGuestResults(!viewingGuest)}
+        >
+          {viewingGuest ? "My workspace" : "Guest results"}
+        </Button>
+      ) : null}
+      {!account && guest && isLoaded && (
+        <Button className="rounded-md transition-colors" size="sm" variant="ghost" onClick={signIn}>
+          Sign in
+        </Button>
+      )}
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        className="rounded-md transition-colors"
+        aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+        onClick={() => setTheme(isDark ? "light" : "dark")}
+      >
+        {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+      </Button>
+      {account && <UserButton />}
+    </>
+  );
 
   return (
-    <>
-      {isSignedIn ? (
-        <UserButton />
+    <WorkspaceShell actions={actions}>
+      {!isLoaded ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Loading your session…
+        </p>
+      ) : scope ? (
+        children(scope, scope === "guest" ? getGuestToken : clerkToken, viewingGuest)
       ) : (
-        <div>
-          <button onClick={() => openSignIn({ withSignUp: true })}>
-            Sign in or sign up
-          </button>
-          {!guest && (
-            <button
+        <section className="mx-auto mt-5 max-w-sm sm:mt-14" aria-labelledby="entry-heading">
+          <div className="mb-5 grid size-10 place-items-center rounded-lg border bg-card">
+            <Music2 aria-hidden="true" className="size-5" />
+          </div>
+          <h1 id="entry-heading" className="text-3xl font-bold tracking-tight sm:text-[2.25rem]">
+            Reconstruct your audio
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            Bring one MP3 or a batch and download the reconstructed tracks as FLAC.
+          </p>
+          <div className="mt-7 grid gap-2.5">
+            <Button
+              size="lg"
+              className="min-h-11 w-full justify-between rounded-md py-2 text-left whitespace-normal transition-colors"
+              onClick={signIn}
+            >
+              Sign in{" "}
+              <span className="font-mono text-xs tabular-nums">100 audio minutes / 24hrs</span>
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              className="min-h-11 w-full justify-between rounded-md py-2 text-left whitespace-normal transition-colors"
               onClick={() => {
-                localStorage.setItem("audioreconstruction-guest", "true")
-                setGuest(true)
+                writeStorage(GUEST_MODE, true);
+                setGuest(true);
               }}
             >
-              Continue as guest
-            </button>
-          )}
-        </div>
+              Continue as guest{" "}
+              <span className="font-mono text-xs tabular-nums">10 audio minutes / 24hrs</span>
+            </Button>
+          </div>
+          <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+            Both options use the same reconstruction model.
+          </p>
+        </section>
       )}
-      {(isSignedIn || guest) && children}
-    </>
-  )
+    </WorkspaceShell>
+  );
 }

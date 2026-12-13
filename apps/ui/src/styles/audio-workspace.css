@@ -1,0 +1,87 @@
+@font-face {
+  font-family: Almarai;
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/almarai-700-latin.woff2") format("woff2");
+}
+
+html:has(.audio-workspace) {
+  --font-sans: "Geist", system-ui, sans-serif;
+  --background: #f6f4ef;
+  --foreground: #0f1115;
+  --card: #fdfcf9;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --secondary: #ece9e1;
+  --secondary-foreground: var(--foreground);
+  --muted: #edeae2;
+  --muted-foreground: #4f5561;
+  --accent: #e5e1d7;
+  --accent-foreground: var(--foreground);
+  --destructive: #c43d2b;
+  --border: rgb(15 17 21 / 11%);
+  --input: rgb(15 17 21 / 15%);
+  --ring: #b8660a;
+  --radius: 0.5rem;
+  --audio-signal: #9a5305;
+}
+
+html.dark:has(.audio-workspace) {
+  --background: #07080a;
+  --foreground: #f4f4f6;
+  --card: #0c0d10;
+  --secondary: #111317;
+  --muted: #13151a;
+  --muted-foreground: #969ba6;
+  --accent: #171a21;
+  --destructive: #f28b7d;
+  --border: rgb(255 255 255 / 8.5%);
+  --input: rgb(255 255 255 / 14%);
+  --ring: #e5951a;
+  --audio-signal: #e5951a;
+}
+
+.audio-workspace h1 {
+  font-family: "Almarai", "Geist", system-ui, sans-serif;
+}
+
+.audio-workspace :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.audio-workspace ::selection {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+.audio-dropzone {
+  border-color: var(--input);
+  background: var(--card);
+  transition:
+    background-color 160ms ease-out,
+    border-color 160ms ease-out;
+}
+
+.audio-dropzone[data-dragging="true"] {
+  border-color: var(--ring);
+  background: var(--secondary);
+}
+
+.audio-progress {
+  height: 4px;
+  accent-color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audio-workspace *,
+  .audio-workspace *::before,
+  .audio-workspace *::after {
+    transition-duration: 0s;
+    animation-duration: 0s;
+  }
+}

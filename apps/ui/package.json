@@ -40,6 +40,7 @@
   },
   "exports": {
     "./globals.css": "./src/styles/globals.css",
+    "./audio-workspace.css": "./src/styles/audio-workspace.css",
     "./lib/*": "./src/lib/*.ts",
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/hooks/*.ts"

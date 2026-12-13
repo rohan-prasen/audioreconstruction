@@ -1,0 +1,143 @@
+import { AudioLines, FileAudio, Upload } from "lucide-react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { BrandMark } from "./brand-mark";
+import { Button } from "./button";
+
+export function WorkspaceShell({
+  actions,
+  children,
+}: {
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="audio-workspace min-h-svh">
+      <header className="border-b">
+        <div className="mx-auto flex min-h-14 max-w-[1160px] items-center justify-between gap-3 px-5 sm:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BrandMark className="w-9 shrink-0" />
+            <span className="truncate text-sm font-semibold tracking-tight">
+              audioreconstruction
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">{actions}</div>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-3xl px-5 pt-10 pb-16 sm:px-8 sm:pt-16">{children}</main>
+    </div>
+  );
+}
+
+export function WorkspaceDropzone({
+  disabled,
+  hint,
+  onFiles,
+}: {
+  disabled: boolean;
+  hint: string;
+  onFiles: (files: File[]) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const depth = useRef(0);
+  const [dragging, setDragging] = useState(false);
+  const hintId = useId();
+
+  return (
+    <div
+      className="audio-dropzone grid justify-items-center rounded-xl border border-dashed px-5 py-9 text-center sm:py-11"
+      data-dragging={dragging && !disabled}
+      onDragEnter={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        depth.current += 1;
+        setDragging(true);
+      }}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = disabled ? "none" : "copy";
+      }}
+      onDragLeave={() => {
+        depth.current = Math.max(0, depth.current - 1);
+        if (!depth.current) setDragging(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        depth.current = 0;
+        setDragging(false);
+        if (!disabled) onFiles(Array.from(event.dataTransfer.files));
+      }}
+    >
+      <span className="mb-4 grid size-10 place-items-center rounded-lg border bg-background">
+        <AudioLines aria-hidden="true" className="size-5" />
+      </span>
+      <p className="text-sm font-semibold">Drop one or more MP3s here</p>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground" id={hintId}>
+        {hint}
+      </p>
+      <Button
+        className="mt-4 rounded-md transition-colors"
+        disabled={disabled}
+        aria-describedby={hintId}
+        onClick={() => input.current?.click()}
+      >
+        <Upload aria-hidden="true" /> Choose MP3s
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        accept=".mp3,audio/mpeg"
+        multiple
+        hidden
+        disabled={disabled}
+        onChange={(event) => {
+          onFiles(Array.from(event.currentTarget.files ?? []));
+          event.currentTarget.value = "";
+        }}
+      />
+    </div>
+  );
+}
+
+export function WorkspaceTrack({
+  name,
+  detail,
+  state,
+  action,
+  progress,
+  ready,
+}: {
+  name: string;
+  detail?: string;
+  state?: string;
+  action?: ReactNode;
+  progress?: number;
+  ready?: boolean;
+}) {
+  return (
+    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-3 sm:px-4">
+      <FileAudio
+        aria-hidden="true"
+        className={ready ? "size-4 text-[var(--audio-signal)]" : "size-4 text-muted-foreground"}
+      />
+      <div className="min-w-0">
+        <p className="break-words text-sm font-medium">{name}</p>
+        {detail && (
+          <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">{detail}</p>
+        )}
+      </div>
+      {action && <div className="col-start-3 row-start-1">{action}</div>}
+      {state && (
+        <p className="col-start-2 col-end-4 break-words text-xs text-muted-foreground">{state}</p>
+      )}
+      {progress !== undefined && (
+        <progress
+          className="audio-progress col-start-2 col-end-4 mt-1 w-full"
+          value={progress}
+          max={100}
+          aria-label={`Upload progress for ${name}`}
+        />
+      )}
+    </li>
+  );
+}

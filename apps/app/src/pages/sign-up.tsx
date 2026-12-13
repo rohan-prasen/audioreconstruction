@@ -1,5 +1,12 @@
-import { SignUp } from "@clerk/react"
+import { SignUp } from "@clerk/react";
+import { WorkspaceShell } from "@workspace/ui/components/audio-workspace";
 
 export default function SignUpPage() {
-  return <SignUp path="/sign-up" />
+  return (
+    <WorkspaceShell>
+      <div className="flex justify-center">
+        <SignUp path="/sign-up" />
+      </div>
+    </WorkspaceShell>
+  );
 }
