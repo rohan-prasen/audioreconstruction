@@ -4,10 +4,11 @@ import { triggerThemeReveal } from "@workspace/ui/lib/theme-transition";
 import { WorkspaceShell } from "@workspace/ui/components/audio-workspace";
 import { Music2, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { getGuestToken, readStorage, writeStorage, type Token } from "@/lib/reconstruction";
 
 const GUEST_MODE = "audioreconstruction-guest";
+const KNOWN_ACCOUNT = "audioreconstruction:known-account";
 
 export function AuthEntry({
   children,
@@ -17,7 +18,12 @@ export function AuthEntry({
   const { isLoaded, isSignedIn, getToken, userId } = useAuth();
   const { openSignIn } = useClerk();
   const { resolvedTheme, setTheme } = useTheme();
-  const [guest, setGuest] = useState(() => Boolean(readStorage<boolean>(GUEST_MODE)));
+  const [knownAccount, setKnownAccount] = useState(() =>
+    Boolean(readStorage<boolean>(KNOWN_ACCOUNT)),
+  );
+  const [guest, setGuest] = useState(
+    () => !readStorage<boolean>(KNOWN_ACCOUNT) && Boolean(readStorage<boolean>(GUEST_MODE)),
+  );
   const [guestResults, setGuestResults] = useState(false);
   const clerkToken = useCallback(
     (refresh?: boolean) => getToken({ skipCache: refresh }),
@@ -25,8 +31,17 @@ export function AuthEntry({
   );
   const isDark = resolvedTheme === "dark";
   const account = isSignedIn && userId ? `clerk:${userId}` : null;
+
+  useEffect(() => {
+    if (!account) return;
+    writeStorage(KNOWN_ACCOUNT, true);
+    writeStorage(GUEST_MODE, null);
+    setKnownAccount(true);
+    setGuest(false);
+  }, [account]);
+
   const viewingGuest = Boolean(account && guestResults);
-  const scope = viewingGuest ? "guest" : (account ?? (guest ? "guest" : null));
+  const scope = viewingGuest ? "guest" : (account ?? (!knownAccount && guest ? "guest" : null));
   const signIn = () =>
     openSignIn({
       withSignUp: true,
@@ -109,8 +124,10 @@ export function AuthEntry({
             <Button
               size="lg"
               variant="outline"
+              disabled={knownAccount}
               className="min-h-11 w-full justify-between rounded-md py-2 text-left whitespace-normal transition-colors"
               onClick={() => {
+                if (knownAccount) return;
                 writeStorage(GUEST_MODE, true);
                 setGuest(true);
               }}
@@ -120,7 +137,9 @@ export function AuthEntry({
             </Button>
           </div>
           <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-            Both options use the same reconstruction model.
+            {knownAccount
+              ? "Guest access is disabled after signing in on this browser."
+              : "Both options use the same reconstruction model."}
           </p>
         </section>
       )}

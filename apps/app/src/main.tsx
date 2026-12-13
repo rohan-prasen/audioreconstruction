@@ -30,6 +30,7 @@ function RootLayout() {
       routerReplace={(to) => navigate(to, { replace: true })}
       signInUrl={import.meta.env.VITE_CLERK_SIGN_IN_URL ?? "/sign-in"}
       signUpUrl={import.meta.env.VITE_CLERK_SIGN_UP_URL ?? "/sign-up"}
+      afterSignOutUrl={import.meta.env.VITE_CLERK_SIGN_IN_URL ?? "/sign-in"}
       signInFallbackRedirectUrl={import.meta.env.VITE_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL ?? "/"}
       signUpFallbackRedirectUrl={import.meta.env.VITE_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL ?? "/"}
     >
