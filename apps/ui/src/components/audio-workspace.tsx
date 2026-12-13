@@ -1,6 +1,5 @@
 import { AudioLines, FileAudio, Upload } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
-import { BrandMark } from "./brand-mark";
 import { Button } from "./button";
 
 export function WorkspaceShell({
@@ -14,9 +13,16 @@ export function WorkspaceShell({
     <div className="audio-workspace min-h-svh">
       <header className="border-b">
         <div className="mx-auto flex min-h-14 max-w-[1160px] items-center justify-between gap-3 px-5 sm:px-8">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <BrandMark className="w-9 shrink-0" />
-            <span className="truncate text-sm font-semibold tracking-tight">
+          <div className="flex min-w-0 items-center gap-0.5">
+            <img
+              src="/assets/brand/logo-design.svg"
+              alt=""
+              width={1739}
+              height={798}
+              className="h-[18px] w-auto shrink-0 select-none sm:h-5 dark:invert"
+              draggable={false}
+            />
+            <span className="audio-workspace-wordmark truncate text-xs leading-none font-bold tracking-[-0.045em] sm:text-[22px]">
               audioreconstruction
             </span>
           </div>

@@ -1,0 +1,11 @@
+# audioreconstruction app
+
+> Reconstruct one MP3 or a batch in your browser and download the results as FLAC. The model estimates audio detail lost during MP3 compression.
+
+You can continue as a guest or sign in. Guests get 10 audio minutes / 24hrs. Signed-in listeners get 100 audio minutes / 24hrs. Shared network limits also apply.
+
+## Get started
+
+- [Web app](https://app.audioreconstruction.dev/): Upload MP3s, track reconstruction, and download finished FLACs.
+- [Project homepage](https://audioreconstruction.dev/): Learn how reconstruction works and listen to examples.
+- [Local CLI](https://pypi.org/project/audioreconstructor/): Install audioreconstructor to run it locally.

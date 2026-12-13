@@ -45,7 +45,8 @@ html.dark:has(.audio-workspace) {
   --audio-signal: #e5951a;
 }
 
-.audio-workspace h1 {
+.audio-workspace h1,
+.audio-workspace-wordmark {
   font-family: "Almarai", "Geist", system-ui, sans-serif;
 }
 

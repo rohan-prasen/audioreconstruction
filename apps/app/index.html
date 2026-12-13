@@ -3,7 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>audioreconstruction</title>
+    <title>audioreconstruction app: Make your FLAC</title>
+    <meta
+      name="description"
+      content="Turn one MP3 or a batch into downloadable FLACs. audioreconstruction estimates detail lost during MP3 compression and works in your browser."
+    />
+    <link rel="canonical" href="https://app.audioreconstruction.dev/" />
+    <link rel="describedby" href="/llms.txt" />
+    <link id="app-favicon" rel="icon" href="/assets/brand/dark-favicon.svg" type="image/svg+xml" />
+    <script>
+      const favicon = document.getElementById("app-favicon");
+      const page = document.documentElement;
+      const darkMode = matchMedia("(prefers-color-scheme: dark)");
+      function syncFavicon() {
+        const theme =
+          page.classList.contains("dark") || (!page.classList.contains("light") && darkMode.matches)
+            ? "dark"
+            : "light";
+        favicon.href = new URL(theme + "-favicon.svg", favicon.href).href;
+      }
+      syncFavicon();
+      new MutationObserver(syncFavicon).observe(page, {
+        attributes: true,
+        attributeFilter: ["class"],
+      });
+    </script>
   </head>
   <body>
     <div id="root"></div>
