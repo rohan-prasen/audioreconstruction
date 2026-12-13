@@ -1,31 +1,23 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import {
-  ArrowDown,
-  ArrowUpRight,
-  Moon,
-  Pause,
-  Play,
-  Star,
-  Sun,
-} from "lucide-react"
-import { useTheme } from "next-themes"
-import { toast } from "sonner"
+import * as React from "react";
+import { ArrowDown, ArrowUpRight, Moon, Pause, Play, Star, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
+import { toast } from "sonner";
 
-import Aurora from "@workspace/ui/components/Aurora"
-import { CardNav } from "@workspace/ui/components/card-nav"
-import ElectricLogo from "@workspace/ui/components/ElectricLogo"
-import GradientASCII from "@workspace/ui/components/GradientASCII"
-import { GitHubIcon, PyPIIcon } from "@workspace/ui/components/brand-icons"
-import { CodeBlock, type CodeFile } from "@workspace/ui/components/code-block"
-import { CompareSlider } from "@workspace/ui/components/compare-slider"
-import { CopyButton } from "@workspace/ui/components/copy-button"
-import { useReducedMotion } from "@workspace/ui/hooks/use-reduced-motion"
-import { Button as CossButton } from "@workspace/ui/components/coss-button"
-import { DocsConstructionButton } from "@workspace/ui/components/docs-construction-button"
-import { triggerThemeReveal } from "@workspace/ui/lib/theme-transition"
-import { cn } from "@workspace/ui/lib/utils"
+import Aurora from "@workspace/ui/components/Aurora";
+import { CardNav } from "@workspace/ui/components/card-nav";
+import ElectricLogo from "@workspace/ui/components/ElectricLogo";
+import GradientASCII from "@workspace/ui/components/GradientASCII";
+import { GitHubIcon, PyPIIcon } from "@workspace/ui/components/brand-icons";
+import { CodeBlock, type CodeFile } from "@workspace/ui/components/code-block";
+import { CompareSlider } from "@workspace/ui/components/compare-slider";
+import { CopyButton } from "@workspace/ui/components/copy-button";
+import { useReducedMotion } from "@workspace/ui/hooks/use-reduced-motion";
+import { Button as CossButton } from "@workspace/ui/components/coss-button";
+import { DocsConstructionButton } from "@workspace/ui/components/docs-construction-button";
+import { triggerThemeReveal } from "@workspace/ui/lib/theme-transition";
+import { cn } from "@workspace/ui/lib/utils";
 
 import {
   APP_URL,
@@ -35,36 +27,34 @@ import {
   PORTFOLIO_URL,
   PYPI_URL,
   TWITTER_URL,
-} from "@/lib/site"
+} from "@/lib/site";
 
-const emptySubscribe = () => () => {}
+const emptySubscribe = () => () => {};
 
 const AnimationContext = React.createContext({
   paused: false,
   toggle: () => {},
-})
+});
 
 export function AnimationProvider({ children }: { children: React.ReactNode }) {
-  const [paused, setPaused] = React.useState(false)
+  const [paused, setPaused] = React.useState(false);
   return (
-    <AnimationContext.Provider
-      value={{ paused, toggle: () => setPaused((value) => !value) }}
-    >
+    <AnimationContext.Provider value={{ paused, toggle: () => setPaused((value) => !value) }}>
       {children}
     </AnimationContext.Provider>
-  )
+  );
 }
 
 export function useAnimationPaused() {
-  return React.useContext(AnimationContext).paused
+  return React.useContext(AnimationContext).paused;
 }
 
 export function AnimationToggle() {
-  const { paused, toggle } = React.useContext(AnimationContext)
+  const { paused, toggle } = React.useContext(AnimationContext);
   const handleToggle = () => {
-    toggle()
-    toast(paused ? "Animations resumed" : "Animations paused")
-  }
+    toggle();
+    toast(paused ? "Animations resumed" : "Animations paused");
+  };
   return (
     <button
       type="button"
@@ -78,7 +68,7 @@ export function AnimationToggle() {
       )}
       {paused ? "Resume animations" : "Pause animations"}
     </button>
-  )
+  );
 }
 
 /**
@@ -86,35 +76,34 @@ export function AnimationToggle() {
  * same IntersectionObserver shape already used by InteractiveAuroraFooter.
  */
 function useRevealOnView<T extends HTMLElement>() {
-  const ref = React.useRef<T>(null)
-  const [revealed, setRevealed] = React.useState(false)
+  const ref = React.useRef<T>(null);
+  const [revealed, setRevealed] = React.useState(false);
 
   React.useEffect(() => {
-    const node = ref.current
-    if (!node) return
+    const node = ref.current;
+    if (!node) return;
 
-    const reduce =
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     if (reduce) {
-      setRevealed(true)
-      return
+      setRevealed(true);
+      return;
     }
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setRevealed(true)
-          observer.disconnect()
+          setRevealed(true);
+          observer.disconnect();
         }
       },
-      { threshold: 0.2 }
-    )
+      { threshold: 0.2 },
+    );
 
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
-  return { ref, revealed }
+  return { ref, revealed };
 }
 
 export function Reveal({
@@ -123,12 +112,12 @@ export function Reveal({
   rise = "14px",
   className,
 }: {
-  children: React.ReactNode
-  delay?: string
-  rise?: string
-  className?: string
+  children: React.ReactNode;
+  delay?: string;
+  rise?: string;
+  className?: string;
 }) {
-  const { ref, revealed } = useRevealOnView<HTMLDivElement>()
+  const { ref, revealed } = useRevealOnView<HTMLDivElement>();
   return (
     <div
       ref={ref}
@@ -138,65 +127,61 @@ export function Reveal({
     >
       {children}
     </div>
-  )
+  );
 }
 
-const NAV_SECTION_IDS = ["story", "evidence", "try"] as const
-type NavSectionId = (typeof NAV_SECTION_IDS)[number]
+const NAV_SECTION_IDS = ["story", "evidence", "try"] as const;
+type NavSectionId = (typeof NAV_SECTION_IDS)[number];
 
 /** Scrollspy: tracks which section is crossing the viewport's reading line. */
 function useActiveNavSection(): NavSectionId | null {
-  const [active, setActive] = React.useState<NavSectionId | null>(null)
+  const [active, setActive] = React.useState<NavSectionId | null>(null);
 
   React.useEffect(() => {
     const sections = NAV_SECTION_IDS.map((id) => document.getElementById(id)).filter(
-      (el): el is HTMLElement => el !== null
-    )
-    if (sections.length === 0) return
+      (el): el is HTMLElement => el !== null,
+    );
+    if (sections.length === 0) return;
 
     // entries only contains targets whose state just changed, so keep every
     // target's last known ratio here instead of trusting a single callback's entries.
-    const ratios = new Map<string, number>()
+    const ratios = new Map<string, number>();
 
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          ratios.set(entry.target.id, entry.isIntersecting ? entry.intersectionRatio : 0)
+          ratios.set(entry.target.id, entry.isIntersecting ? entry.intersectionRatio : 0);
         }
 
-        let bestId: string | null = null
-        let bestRatio = 0
+        let bestId: string | null = null;
+        let bestRatio = 0;
         for (const [id, ratio] of ratios) {
           if (ratio > bestRatio) {
-            bestRatio = ratio
-            bestId = id
+            bestRatio = ratio;
+            bestId = id;
           }
         }
-        setActive(bestId as NavSectionId | null)
+        setActive(bestId as NavSectionId | null);
       },
-      { rootMargin: "-45% 0px -50% 0px", threshold: [0, 0.01] }
-    )
+      { rootMargin: "-45% 0px -50% 0px", threshold: [0, 0.01] },
+    );
 
-    sections.forEach((section) => observer.observe(section))
-    return () => observer.disconnect()
-  }, [])
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
 
-  return active
+  return active;
 }
 
 function useIsMounted() {
   return React.useSyncExternalStore(
     emptySubscribe,
     () => true,
-    () => false
-  )
+    () => false,
+  );
 }
 
-export function GitHubStarButton({
-  tooltipSide = "bottom",
-}: {
-  tooltipSide?: "bottom" | "top"
-}) {
+export function GitHubStarButton({ tooltipSide = "bottom" }: { tooltipSide?: "bottom" | "top" }) {
   return (
     <a
       href={GITHUB_URL}
@@ -218,13 +203,13 @@ export function GitHubStarButton({
           "pointer-events-none absolute left-1/2 z-50 -translate-x-1/2 rounded-md border border-border bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground opacity-0 shadow-md transition duration-200 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none",
           tooltipSide === "bottom"
             ? "top-full mt-2 translate-y-1 group-hover:translate-y-0 group-focus-visible:translate-y-0"
-            : "bottom-full mb-2 -translate-y-1 group-hover:translate-y-0 group-focus-visible:translate-y-0"
+            : "bottom-full mb-2 -translate-y-1 group-hover:translate-y-0 group-focus-visible:translate-y-0",
         )}
       >
         Star on GitHub
       </span>
     </a>
-  )
+  );
 }
 
 /**
@@ -233,30 +218,29 @@ export function GitHubStarButton({
  * smoothly into frosted translucent glass as GradientASCII expands behind it.
  */
 export function SiteHeader() {
-  const [glassReady, setGlassReady] = React.useState(false)
-  const [docsWrapped, setDocsWrapped] = React.useState(false)
-  const activeSection = useActiveNavSection()
+  const [glassReady, setGlassReady] = React.useState(false);
+  const [docsWrapped, setDocsWrapped] = React.useState(false);
+  const activeSection = useActiveNavSection();
 
   React.useEffect(() => {
-    const reduce =
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     const glassTimer = window.setTimeout(
       () => {
-        setGlassReady(true)
+        setGlassReady(true);
       },
-      reduce ? 0 : 460
-    )
+      reduce ? 0 : 460,
+    );
     const docsTimer = window.setTimeout(
       () => {
-        setDocsWrapped(true)
+        setDocsWrapped(true);
       },
-      reduce ? 0 : 760
-    )
+      reduce ? 0 : 760,
+    );
     return () => {
-      window.clearTimeout(glassTimer)
-      window.clearTimeout(docsTimer)
-    }
-  }, [])
+      window.clearTimeout(glassTimer);
+      window.clearTimeout(docsTimer);
+    };
+  }, []);
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-3 z-50 px-3 sm:px-5">
@@ -291,7 +275,7 @@ export function SiteHeader() {
             aria-current={activeSection === "story" ? "true" : undefined}
             className={cn(
               "nav-link transition-colors hover:text-foreground",
-              activeSection === "story" && "text-foreground"
+              activeSection === "story" && "text-foreground",
             )}
           >
             Story
@@ -301,7 +285,7 @@ export function SiteHeader() {
             aria-current={activeSection === "evidence" ? "true" : undefined}
             className={cn(
               "nav-link transition-colors hover:text-foreground",
-              activeSection === "evidence" && "text-foreground"
+              activeSection === "evidence" && "text-foreground",
             )}
           >
             Spectrogram
@@ -311,7 +295,7 @@ export function SiteHeader() {
             aria-current={activeSection === "try" ? "true" : undefined}
             className={cn(
               "nav-link transition-colors hover:text-foreground",
-              activeSection === "try" && "text-foreground"
+              activeSection === "try" && "text-foreground",
             )}
           >
             Install
@@ -368,7 +352,7 @@ export function SiteHeader() {
         </div>
       </div>
     </header>
-  )
+  );
 }
 
 /**
@@ -378,11 +362,11 @@ export function SiteHeader() {
  * both dark obsidian and warm light paper modes.
  */
 export function HeroAtmosphere() {
-  const paused = useAnimationPaused()
-  const reducedMotion = useReducedMotion()
-  const { resolvedTheme } = useTheme()
-  const mounted = useIsMounted()
-  const isLight = mounted && resolvedTheme === "light"
+  const paused = useAnimationPaused();
+  const reducedMotion = useReducedMotion();
+  const { resolvedTheme } = useTheme();
+  const mounted = useIsMounted();
+  const isLight = mounted && resolvedTheme === "light";
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -433,7 +417,7 @@ export function HeroAtmosphere() {
         }}
       />
     </div>
-  )
+  );
 }
 
 export function HeroSpectrogramCompare() {
@@ -497,16 +481,15 @@ export function HeroSpectrogramCompare() {
         id="hero-spectrogram-caption"
         className="text-xs leading-relaxed text-muted-foreground"
       >
-        Drag or use arrow keys to compare: the 256 kbps MP3 cuts off below
-        20&nbsp;kHz, while the reconstructed 44.1&nbsp;kHz / 16-bit FLAC
-        estimates harmonic energy up to 22&nbsp;kHz.
+        Drag or use arrow keys to compare: the 256 kbps MP3 cuts off below 20&nbsp;kHz, while the
+        reconstructed 44.1&nbsp;kHz / 16-bit FLAC estimates harmonic energy up to 22&nbsp;kHz.
       </figcaption>
     </figure>
-  )
+  );
 }
 
 export function EvidenceSpectrogramExplorer() {
-  const [mode, setMode] = React.useState<"slider" | "side-by-side">("slider")
+  const [mode, setMode] = React.useState<"slider" | "side-by-side">("slider");
 
   return (
     <div className="space-y-4">
@@ -515,8 +498,7 @@ export function EvidenceSpectrogramExplorer() {
           <p className="text-sm font-medium text-foreground">
             &ldquo;Thriller&rdquo; by Michael Jackson{" "}
             <span className="font-mono text-xs text-muted-foreground tabular-nums">
-              &middot; 0:00&ndash;5:58 &middot; 0&ndash;22 kHz &middot; 0 to
-              &minus;120 dB
+              &middot; 0:00&ndash;5:58 &middot; 0&ndash;22 kHz &middot; 0 to &minus;120 dB
             </span>
           </p>
           <p className="text-xs text-muted-foreground">
@@ -537,7 +519,7 @@ export function EvidenceSpectrogramExplorer() {
               "rounded-[5px] px-3 py-1.5 font-medium transition-colors",
               mode === "slider"
                 ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             Drag compare
@@ -550,7 +532,7 @@ export function EvidenceSpectrogramExplorer() {
               "rounded-[5px] px-3 py-1.5 font-medium transition-colors",
               mode === "side-by-side"
                 ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             Side by side
@@ -563,15 +545,11 @@ export function EvidenceSpectrogramExplorer() {
           <div className="grid grid-cols-2 items-baseline gap-2 font-mono text-xs tracking-tight tabular-nums">
             <span className="text-left whitespace-nowrap text-muted-foreground">
               <span className="sm:hidden">MP3 256k (&lt;20 kHz)</span>
-              <span className="hidden sm:inline">
-                256 kbps MP3 (&lt;20 kHz)
-              </span>
+              <span className="hidden sm:inline">256 kbps MP3 (&lt;20 kHz)</span>
             </span>
             <span className="text-right whitespace-nowrap text-foreground">
               <span className="sm:hidden">FLAC (up to 22 kHz)</span>
-              <span className="hidden sm:inline">
-                Reconstructed FLAC (22 kHz)
-              </span>
+              <span className="hidden sm:inline">Reconstructed FLAC (22 kHz)</span>
             </span>
           </div>
           <CompareSlider
@@ -605,9 +583,7 @@ export function EvidenceSpectrogramExplorer() {
           <div className="space-y-2 border border-border bg-background/60 p-3">
             <div className="flex items-center justify-between font-mono text-xs tabular-nums">
               <span className="font-medium text-foreground">Input MP3</span>
-              <span className="text-muted-foreground">
-                256 kbps &middot; 44.1 kHz
-              </span>
+              <span className="text-muted-foreground">256 kbps &middot; 44.1 kHz</span>
             </div>
             <img
               src="/evidence/spectrograms/Thriller_256.png"
@@ -617,9 +593,7 @@ export function EvidenceSpectrogramExplorer() {
           </div>
           <div className="space-y-2 border border-border bg-background/60 p-3">
             <div className="flex items-center justify-between font-mono text-xs tabular-nums">
-              <span className="font-medium text-foreground">
-                Reconstructed FLAC
-              </span>
+              <span className="font-medium text-foreground">Reconstructed FLAC</span>
               <span className="text-signal">16-bit &middot; 44.1 kHz</span>
             </div>
             <img
@@ -631,7 +605,7 @@ export function EvidenceSpectrogramExplorer() {
         </div>
       )}
     </div>
-  )
+  );
 }
 
 const CLI_CODE_FILES: CodeFile[] = [
@@ -645,7 +619,7 @@ const CLI_CODE_FILES: CodeFile[] = [
     language: "sh",
     code: `# Check ONNX runtime, model cache, and audio libs\naudioreconstructor doctor\n\n# Enhance a whole folder of MP3s\naudioreconstructor enhance --input ./library/ --output ./reconstructed/`,
   },
-]
+];
 
 export function CliInstallPanel() {
   return (
@@ -673,37 +647,35 @@ export function CliInstallPanel() {
       <ol className="grid gap-3 pt-1 text-xs text-muted-foreground sm:grid-cols-3">
         {CLI_STEPS.map((item) => (
           <li key={item.step} className="leading-relaxed">
-            <span className="mr-1.5 font-mono text-signal tabular-nums">
-              0{item.step}
-            </span>
+            <span className="mr-1.5 font-mono text-signal tabular-nums">0{item.step}</span>
             {item.label}
           </li>
         ))}
       </ol>
     </div>
-  )
+  );
 }
 
 export function ThemeToggle({
   variant = "pill",
   anchor,
 }: {
-  variant?: "icon" | "pill"
-  anchor?: "header" | "footer"
+  variant?: "icon" | "pill";
+  anchor?: "header" | "footer";
 }) {
-  const { resolvedTheme, setTheme } = useTheme()
-  const mounted = useIsMounted()
-  const isDark = !mounted || resolvedTheme === "dark"
+  const { resolvedTheme, setTheme } = useTheme();
+  const mounted = useIsMounted();
+  const isDark = !mounted || resolvedTheme === "dark";
 
   const handleToggle = (event: React.MouseEvent<HTMLButtonElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect()
+    const rect = event.currentTarget.getBoundingClientRect();
     const origin = {
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
-    }
-    const next = isDark ? "light" : "dark"
-    triggerThemeReveal(() => setTheme(next), origin)
-  }
+    };
+    const next = isDark ? "light" : "dark";
+    triggerThemeReveal(() => setTheme(next), origin);
+  };
 
   if (variant === "icon") {
     return (
@@ -732,7 +704,7 @@ export function ThemeToggle({
           {isDark ? "Light theme" : "Dark theme"}
         </span>
       </button>
-    )
+    );
   }
 
   return (
@@ -762,12 +734,12 @@ export function ThemeToggle({
         </>
       )}
     </button>
-  )
+  );
 }
 
-const CREDIT_PREFIX = "made with ❤️ & thought by "
-const CREDIT_HANDLE = "@RohanPrasen"
-const CREDIT_FULL = CREDIT_PREFIX + CREDIT_HANDLE
+const CREDIT_PREFIX = "made with ❤️ & thought by ";
+const CREDIT_HANDLE = "@RohanPrasen";
+const CREDIT_FULL = CREDIT_PREFIX + CREDIT_HANDLE;
 
 // Line caret (|) that keeps blinking, including after typing finishes.
 function BlockCaret() {
@@ -776,48 +748,45 @@ function BlockCaret() {
       aria-hidden="true"
       className="typewriter-caret ml-0.5 inline-block h-[1.05em] w-[1.5px] translate-y-[0.12em] bg-signal align-baseline"
     />
-  )
+  );
 }
 
 // Types the credit line once (after the Aurora has finished, driven by
 // `active`), from empty — no initial tagline. The block caret persists and
 // keeps blinking once typing is done.
 function FooterTypewriterTagline({ active }: { active: boolean }) {
-  const [text, setText] = React.useState("")
+  const [text, setText] = React.useState("");
 
   // Single self-scheduling loop. All setState runs inside timeout callbacks
   // (async), so it never fires synchronously in the effect body.
   React.useEffect(() => {
-    if (!active) return
+    if (!active) return;
 
-    const targetChars = Array.from(CREDIT_FULL)
-    const reduce =
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+    const targetChars = Array.from(CREDIT_FULL);
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     if (reduce) {
-      const timer = window.setTimeout(() => setText(CREDIT_FULL), 0)
-      return () => window.clearTimeout(timer)
+      const timer = window.setTimeout(() => setText(CREDIT_FULL), 0);
+      return () => window.clearTimeout(timer);
     }
 
-    let i = 0
-    let timer = 0
+    let i = 0;
+    let timer = 0;
     const tick = () => {
-      i += 1
-      setText(targetChars.slice(0, i).join(""))
-      if (i < targetChars.length) timer = window.setTimeout(tick, 42)
-    }
-    timer = window.setTimeout(tick, 42)
-    return () => window.clearTimeout(timer)
-  }, [active])
+      i += 1;
+      setText(targetChars.slice(0, i).join(""));
+      if (i < targetChars.length) timer = window.setTimeout(tick, 42);
+    };
+    timer = window.setTimeout(tick, 42);
+    return () => window.clearTimeout(timer);
+  }, [active]);
 
-  const prefixChars = Array.from(CREDIT_PREFIX)
-  const currentChars = Array.from(text)
+  const prefixChars = Array.from(CREDIT_PREFIX);
+  const currentChars = Array.from(text);
   const typedPrefix = currentChars
     .slice(0, Math.min(currentChars.length, prefixChars.length))
-    .join("")
+    .join("");
   const typedHandle =
-    currentChars.length > prefixChars.length
-      ? currentChars.slice(prefixChars.length).join("")
-      : ""
+    currentChars.length > prefixChars.length ? currentChars.slice(prefixChars.length).join("") : "";
 
   return (
     <span className="inline-grid align-baseline text-xs text-muted-foreground">
@@ -844,7 +813,7 @@ function FooterTypewriterTagline({ active }: { active: boolean }) {
         {active && <BlockCaret />}
       </span>
     </span>
-  )
+  );
 }
 
 /**
@@ -853,59 +822,58 @@ function FooterTypewriterTagline({ active }: { active: boolean }) {
  * entry, a synced typewriter credit line, and animated text+icon links.
  */
 export function InteractiveAuroraFooter() {
-  const paused = useAnimationPaused()
-  const { resolvedTheme } = useTheme()
-  const mounted = useIsMounted()
-  const isLight = mounted && resolvedTheme === "light"
+  const paused = useAnimationPaused();
+  const { resolvedTheme } = useTheme();
+  const mounted = useIsMounted();
+  const isLight = mounted && resolvedTheme === "light";
 
-  const footerRef = React.useRef<HTMLElement>(null)
-  const [footerInView, setFooterInView] = React.useState(false)
-  const [squircleReady, setSquircleReady] = React.useState(false)
-  const [typewriterReady, setTypewriterReady] = React.useState(false)
+  const footerRef = React.useRef<HTMLElement>(null);
+  const [footerInView, setFooterInView] = React.useState(false);
+  const [squircleReady, setSquircleReady] = React.useState(false);
+  const [typewriterReady, setTypewriterReady] = React.useState(false);
 
   React.useEffect(() => {
-    const node = footerRef.current
-    if (!node) return
+    const node = footerRef.current;
+    if (!node) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setFooterInView(true)
-          observer.disconnect()
+          setFooterInView(true);
+          observer.disconnect();
         }
       },
-      { threshold: 0.2 }
-    )
+      { threshold: 0.2 },
+    );
 
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   // Choreography aligned to Aurora's cubic ease-out curve:
   // 1. Aurora unfurls (1 - (1 - t/2400)^3 hits 70% visually at ~790ms) while bar stays boxy
   // 2. At 70% Aurora (790ms), the footer bar glides boxy -> squircle AND the
   //    typewriter starts, in sync (both begin on the same beat).
   React.useEffect(() => {
-    if (!footerInView) return
+    if (!footerInView) return;
 
-    const reduce =
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
     if (reduce) {
       const immediate = window.setTimeout(() => {
-        setSquircleReady(true)
-        setTypewriterReady(true)
-      }, 0)
-      return () => window.clearTimeout(immediate)
+        setSquircleReady(true);
+        setTypewriterReady(true);
+      }, 0);
+      return () => window.clearTimeout(immediate);
     }
 
     const startTimer = window.setTimeout(() => {
-      setSquircleReady(true)
-      setTypewriterReady(true)
-    }, 790)
+      setSquircleReady(true);
+      setTypewriterReady(true);
+    }, 790);
 
-    return () => window.clearTimeout(startTimer)
-  }, [footerInView])
+    return () => window.clearTimeout(startTimer);
+  }, [footerInView]);
 
   return (
     <footer
@@ -926,9 +894,7 @@ export function InteractiveAuroraFooter() {
         <Aurora
           paused={paused}
           colorStops={
-            isLight
-              ? ["#f59e0b", "#e11d48", "#6d28d9"]
-              : ["#f0a024", "#d94e1f", "#5b27b0"]
+            isLight ? ["#f59e0b", "#e11d48", "#6d28d9"] : ["#f0a024", "#d94e1f", "#5b27b0"]
           }
           direction="bottom"
           amplitude={1.15}
@@ -973,9 +939,7 @@ export function InteractiveAuroraFooter() {
                   "radial-gradient(ellipse 48% 48% at 50% 50%, black 58%, transparent 100%)",
                 WebkitMaskImage:
                   "radial-gradient(ellipse 48% 48% at 50% 50%, black 58%, transparent 100%)",
-                filter: isLight
-                  ? "drop-shadow(0 8px 22px rgba(120, 53, 15, 0.22))"
-                  : undefined,
+                filter: isLight ? "drop-shadow(0 8px 22px rgba(120, 53, 15, 0.22))" : undefined,
               }}
             >
               <ElectricLogo
@@ -1015,6 +979,20 @@ export function InteractiveAuroraFooter() {
               audioreconstruction
             </a>
             <FooterTypewriterTagline active={typewriterReady} />
+            <nav
+              aria-label="Legal"
+              className="inline-flex items-center gap-2.5 text-xs text-muted-foreground"
+            >
+              <a href="/privacy" className="transition-colors hover:text-foreground">
+                Privacy
+              </a>
+              <span aria-hidden="true" className="text-border">
+                /
+              </span>
+              <a href="/terms-of-service" className="transition-colors hover:text-foreground">
+                Terms
+              </a>
+            </nav>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -1052,5 +1030,5 @@ export function InteractiveAuroraFooter() {
         </div>
       </div>
     </footer>
-  )
+  );
 }

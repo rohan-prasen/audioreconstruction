@@ -139,6 +139,20 @@ export function WorkspaceFooter() {
               audioreconstruction
             </a>
             <FooterTypewriterTagline active={typewriterReady} />
+            <nav
+              aria-label="Legal"
+              className="inline-flex items-center gap-2.5 text-xs text-muted-foreground"
+            >
+              <a href="/privacy" className="transition-colors hover:text-foreground">
+                Privacy
+              </a>
+              <span aria-hidden="true" className="text-border">
+                /
+              </span>
+              <a href="/terms-of-service" className="transition-colors hover:text-foreground">
+                Terms
+              </a>
+            </nav>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
