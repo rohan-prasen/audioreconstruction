@@ -117,12 +117,12 @@ export function AuthEntry({
             <MotionReveal delay={0.04} y={8}>
               <h1
                 id="entry-heading"
-                className="text-3xl font-bold tracking-tight sm:text-[2.25rem]"
+                className="text-3xl font-bold tracking-[-0.035em] sm:text-[2.25rem]"
               >
                 Reconstruct your audio
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                Bring one MP3 or a batch and download the reconstructed tracks as FLAC.
+                Bring one MP3 or a batch and download the reconstructed tracks as FLAC
               </p>
             </MotionReveal>
             <MotionReveal delay={0.08} y={8} className="mt-7 grid gap-2.5">
