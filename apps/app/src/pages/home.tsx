@@ -47,10 +47,10 @@ function Workspace({
     <div className="audio-workspace-content space-y-7">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b pb-5">
         <div>
-          <h1 className="text-3xl leading-tight font-bold tracking-[-0.035em] sm:text-[2.25rem]">
+          <h1 className="audio-workspace-enter text-3xl leading-tight font-bold tracking-[-0.035em] sm:text-[2.25rem]">
             {guestResultsOnly ? "Guest results" : "Reconstruct audio"}
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="audio-workspace-enter audio-workspace-intro mt-2 text-sm text-muted-foreground">
             Turn your MP3s into reconstructed FLACs.
           </p>
         </div>
@@ -158,7 +158,7 @@ function Workspace({
       </p>
 
       {state.jobLoading && !state.pollError && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="audio-workspace-enter text-sm text-muted-foreground">
           Looking up your batch…
         </p>
       )}
@@ -173,7 +173,7 @@ function Workspace({
             />
           )}
           {phase === "selecting" && (
-            <p role="status" className="text-sm text-muted-foreground">
+            <p role="status" className="audio-workspace-enter text-sm text-muted-foreground">
               Checking tracks…
             </p>
           )}
@@ -217,7 +217,10 @@ function Workspace({
           )}
           {(tracks.length > 0 || pending || uploadStage) && (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">
+              <p
+                key={uploadStage ?? (pending ? "pending" : "ready")}
+                className="audio-workspace-enter text-sm text-muted-foreground"
+              >
                 {uploadStage ||
                   (pending
                     ? "Resume checking the uploaded batch."
@@ -242,7 +245,7 @@ function Workspace({
       {job && (
         <section aria-labelledby="batch-heading" className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
+            <div key={job.status} className="audio-workspace-enter">
               <h2 id="batch-heading" className="text-base font-semibold">
                 {statusLabel[job.status]}
               </h2>
