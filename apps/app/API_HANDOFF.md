@@ -4,9 +4,10 @@ This document gives the frontend engineering agent full context on the deployed 
 
 - **Backend source of truth:** `packages/gcp/src/gcp/app.py`, `identity.py`, `jobs.py`, `job_audio.py`, `blob_storage.py`, `worker.py`
 - **Swagger UI / OpenAPI:** `<API_BASE_URL>/docs` and `<API_BASE_URL>/openapi.json` *(enabled when `ENVIRONMENT` is not `prod`/`production`; disabled in production)*
-- **Target frontend app:** `apps/app` (Next.js 16 + React 19 + `@workspace/ui`)
-- **Production URL / Origin:** `https://audioreconstruction.rohanprasenkedari.dev/app` (browser origin: `https://audioreconstruction.rohanprasenkedari.dev`)
+- **Target frontend app:** `apps/app` (Vite + React 19 SPA, TypeScript, React Router, `@clerk/react`, Tailwind CSS 4, and `@workspace/ui`)
+- **Target production URL / Origin:** `https://audioreconstruction.rohanprasenkedari.dev/app` (browser origin: `https://audioreconstruction.rohanprasenkedari.dev`)
 - **Product intent & accessibility:** See `PRODUCT.md` (WCAG 2.1 AA, screen-reader live regions for async states, `prefers-reduced-motion`, transparent cold-start/wait UX).
+- **Design:** See [the app design brief](DESIGN.md) and [shared design system](../DESIGN.md).
 
 ---
 
@@ -364,17 +365,17 @@ Response headers on errors:
    Poll `GET /api/v1/reconstruction-jobs/{job_id}` every **3–4 seconds** while `queued` or `running` (rate limit is 60/min). Pause or slow polling when `document.hidden === true`, honor `Retry-After` on `429`/`503`, and re-fetch `GET /api/v1/audio-quota` immediately after submission and when the job reaches a terminal state.
 5. **CORS, Clerk `azp`, & Custom Session Token Claims.**
    - API CORS allows `GET`, `POST` and headers `Authorization`, `Content-Type`, `Idempotency-Key`.
-   - Clerk tokens must have an `azp` claim matching the API's `ALLOWED_ORIGINS` (e.g., `http://localhost:3000` in dev, `https://audioreconstruction.rohanprasenkedari.dev` in prod — origin only, no `/app` path).
+   - Clerk tokens must have an `azp` claim matching the API's `ALLOWED_ORIGINS`. Use the actual browser origin, including the dev server's port (typically `http://localhost:5173`), or `https://audioreconstruction.rohanprasenkedari.dev` in production. Origin values exclude the `/app` path.
    - Clerk Dashboard → **Sessions → Customize session token** must include `"email": "{{user.primary_email_address}}"` and `"email_verified": "{{user.email_verified}}"`. Handle `403 email_unverified` as a verification prompt — never as a `401` sign-out trigger.
-6. **Repository & Monorepo Rules (`AGENTS.md` + `apps/app/AGENTS.md`).**
-   - Read `apps/app/node_modules/next/dist/docs/` before writing Next.js 16 code.
+6. **Vite app setup and deployment (`AGENTS.md` + `apps/app/AGENTS.md`).**
+   - `src/main.tsx` mounts `ClerkProvider` inside React Router's `BrowserRouter`. The routes `/sign-in/*` and `/sign-up/*` accommodate Clerk's nested verification flows. Obtain the current session JWT with `getToken()` from `useAuth()` in `@clerk/react` and send it to the public API as a bearer token.
    - Put all reusable UI primitives and shared styles in `apps/ui/src/` (`@workspace/ui`) first; keep `apps/app/` focused on routes/page composition.
-   - Run all frontend commands from `apps/` using `vp` only (`vp install`, `vp check`, `vp run build`).
-   - Confirm whether `apps/app/next.config.ts` needs `basePath: "/app"` for the `https://audioreconstruction.rohanprasenkedari.dev/app` Vercel deployment.
-   - Env vars needed in `apps/app`:
-     - `NEXT_PUBLIC_API_URL` (Cloud Run CPU API base URL, e.g. `http://localhost:8000` locally)
-     - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (`pk_test_...` for dev/staging, `pk_live_...` for prod)
-     - `CLERK_SECRET_KEY` (server-side Clerk middleware only; never expose as `NEXT_PUBLIC_*`)
+   - From `apps/`, use `vp install`, `vp run dev:app`, and `vp run --filter ./app build`. The app build outputs `apps/app/dist/`.
+   - Set local public values in `apps/app/.env.local` and set production values in the hosting build environment. Vite exposes `VITE_*` values to the browser via `import.meta.env`. Keep secret keys in server-side configuration. [Vite environment variables](https://vite.dev/guide/env-and-mode.html)
+     - `VITE_CLERK_PUBLISHABLE_KEY` is required by the current app (`pk_test_...` for dev/staging, `pk_live_...` for production).
+     - `VITE_CLERK_SIGN_IN_URL`, `VITE_CLERK_SIGN_UP_URL`, `VITE_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL`, and `VITE_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` are optional overrides. Their current defaults are `/sign-in`, `/sign-up`, `/`, and `/`, respectively.
+     - `VITE_API_URL` is the public Cloud Run CPU API base URL for the reconstruction integration (for example, `http://localhost:8000` locally). Wire it into the API client when implementing the integration.
+   - The checked-in app currently routes from `/`. For a deployment mounted at `/app`, align Vite's asset `base`, React Router's `basename`, and Clerk's public auth and fallback URLs with that mount. Configure the host to serve the SPA entry for direct visits to app routes, including nested Clerk routes. Verify deep links against the deployed mount. [Vite public base path](https://vite.dev/guide/build#public-base-path) · [React Router `BrowserRouter`](https://reactrouter.com/api/declarative-routers/BrowserRouter)
 
 ---
 
