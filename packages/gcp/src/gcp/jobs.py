@@ -97,9 +97,6 @@ def quota(owner, limit, network=None, network_limit=None):
             effective_remaining = net_remaining
             limited_by = "network"
             network_reset_at = net_state["resetAt"]
-        elif net_remaining == 0 and owner_remaining > 0:
-            limited_by = "network"
-            network_reset_at = net_state["resetAt"]
     return {
         **state,
         "limitMs": limit,
