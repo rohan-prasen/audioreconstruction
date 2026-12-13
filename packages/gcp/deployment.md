@@ -218,6 +218,8 @@ Set minimum instances to 0, maximum instances to 2, one CPU, 512 MiB memory, con
 
 Open **Cloud Scheduler → Create job**. Select `asia-southeast1`, use frequency `* * * * *`, target HTTP, method POST and URL `CPU_API_URL/internal/maintenance`. Choose OIDC authentication and the Scheduler invoker service account; set the audience to exactly the `MAINTENANCE_AUDIENCE` configured on the CPU service. The maintenance job reconciles missed dispatches and cleans up uploads, results and expired network quota records. Verify a successful delivery before enabling admission.
 
+Maintenance processes up to 64 records per category per invocation and stores scan positions in Firestore `maintenance_cursors` documents. A failed item is logged, unrelated work continues, and the request returns `503 maintenance_incomplete`; subsequent invocations advance through the scan and revisit failed items. Monitor failed Scheduler deliveries and CPU API maintenance warnings. The scan position does not change result expiry or extend download access.
+
 To retrieve the CPU service URL and check its public health route from the same terminal:
 
 ```sh
