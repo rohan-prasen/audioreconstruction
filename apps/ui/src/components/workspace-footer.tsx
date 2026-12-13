@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, FileText, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PyPIIcon } from "./brand-icons";
@@ -147,28 +147,38 @@ export function WorkspaceFooter({
               audioreconstruction
             </a>
             <FooterTypewriterTagline active={typewriterReady} />
-            <nav
-              aria-label="Legal"
-              className="inline-flex items-center gap-2.5 text-xs text-muted-foreground"
-            >
-              <a href={privacyHref} className="transition-colors hover:text-foreground">
-                Privacy
-              </a>
-              <span aria-hidden="true" className="text-border">
-                /
-              </span>
-              <a href={termsHref} className="transition-colors hover:text-foreground">
-                Terms
-              </a>
-            </nav>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <DocsConstructionButton
               variant="footer"
               wrapped={squircleReady}
               onActivate={() => toast("Docs will be available soon")}
             />
+
+            <a
+              href={privacyHref}
+              aria-label="Privacy policy"
+              className="group relative inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
+            >
+              <ShieldCheck
+                className="size-3.5 text-muted-foreground transition-colors duration-200 ease-out group-hover:text-foreground motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+              <span>Privacy</span>
+            </a>
+
+            <a
+              href={termsHref}
+              aria-label="Terms of service"
+              className="group relative inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
+            >
+              <FileText
+                className="size-3.5 text-muted-foreground transition-colors duration-200 ease-out group-hover:text-foreground motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+              <span>Terms</span>
+            </a>
 
             <a
               href={PYPI_URL}
