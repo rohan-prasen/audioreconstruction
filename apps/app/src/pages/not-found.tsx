@@ -1,5 +1,6 @@
 import { WorkspaceBrand } from "@workspace/ui/components/audio-workspace";
 import { buttonVariants } from "@workspace/ui/components/button";
+import { MobileResourceNav } from "@workspace/ui/components/mobile-resource-nav";
 import { WorkspaceFooter } from "@workspace/ui/components/workspace-footer";
 import { MotionReveal, WorkspaceMotionRoot } from "@workspace/ui/components/workspace-motion";
 import { ArrowLeft } from "lucide-react";
@@ -18,8 +19,9 @@ export default function NotFoundPage() {
   return (
     <WorkspaceMotionRoot>
       <div className="audio-workspace grid min-h-svh grid-rows-[auto_1fr_auto] bg-background">
-        <header className="mx-auto flex w-full max-w-[1160px] items-center px-5 pt-7 sm:px-8">
+        <header className="mx-auto flex w-full max-w-[1160px] items-center justify-between px-5 pt-7 sm:px-8">
           <WorkspaceBrand />
+          <MobileResourceNav />
         </header>
         <main className="flex flex-col items-center justify-center px-5 py-12 text-center">
           <MotionReveal delay={0} y={6}>

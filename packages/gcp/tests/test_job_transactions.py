@@ -12,6 +12,33 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+def test_quota_reads_personal_and_network_from_one_snapshot(monkeypatch):
+    db = firestore.Client(project="demo-" + uuid4().hex[:16])
+    monkeypatch.setattr(jobs, "database", lambda: db)
+    owner = jobs.document("owners", "test")
+    network = jobs.document("networks", "test")
+    batch = db.batch()
+    batch.set(owner, {"usedMs": 0})
+    batch.set(network, {"usedMs": 0})
+    batch.commit()
+
+    def update_both():
+        for amount in range(1, 16):
+            batch = db.batch()
+            batch.set(owner, {"usedMs": amount})
+            batch.set(network, {"usedMs": amount})
+            batch.commit()
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        writer = executor.submit(update_both)
+        for _ in range(16):
+            quota = jobs.quota("test", 100, "test", 50)
+            assert quota["remainingMs"] - quota["effectiveRemainingMs"] == 50
+        writer.result()
+    assert owner.get().to_dict() == {"usedMs": 15}
+    assert network.get().to_dict() == {"usedMs": 15}
+
+
 @pytest.mark.parametrize("guest", [True, False])
 def test_both_identities_submit_to_shared_dispatch_and_report_quota(monkeypatch, guest):
     from fastapi.testclient import TestClient

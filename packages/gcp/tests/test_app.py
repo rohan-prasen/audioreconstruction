@@ -132,7 +132,7 @@ def test_public_quota_requires_identity_and_does_not_load_model(monkeypatch):
         },
     )
     token = identity.issue_guest("127.0.0.1")
-    with TestClient(api_app.app) as client:
+    with TestClient(api_app.app, client=("127.0.0.1", 50000)) as client:
         schema = client.get("/openapi.json").json()
         assert "10 audio minutes" in schema["info"]["description"]
         assert "30 audio minutes" in schema["info"]["description"]
@@ -334,6 +334,12 @@ def test_audio_quota_reports_network_limit_when_tighter(monkeypatch):
 
     monkeypatch.setenv("GUEST_SIGNING_KEY", "local-only")
     monkeypatch.setattr(jobs, "atomic", lambda *args, **kwargs: None)
+    monkeypatch.setattr(jobs.firestore, "transactional", lambda operation: operation)
+    monkeypatch.setattr(
+        jobs,
+        "database",
+        lambda: type("DB", (), {"transaction": lambda self, **kwargs: None})(),
+    )
     now = datetime.now(UTC)
     net_reset = now + timedelta(hours=3)
     owner_doc = {"usedMs": 0, "reservedMs": 0, "resetAt": None}
@@ -346,7 +352,9 @@ def test_audio_quota_reports_network_limit_when_tighter(monkeypatch):
 
     monkeypatch.setattr(jobs, "document", lambda col, key: FakeRef(col, key))
     monkeypatch.setattr(
-        jobs, "read", lambda ref: owner_doc if ref.col == "owners" else net_doc
+        jobs,
+        "read",
+        lambda ref, transaction=None: owner_doc if ref.col == "owners" else net_doc,
     )
     token = identity.issue_guest("127.0.0.1")
     with TestClient(api_app.app, client=("127.0.0.1", 50000)) as client:
@@ -359,6 +367,55 @@ def test_audio_quota_reports_network_limit_when_tighter(monkeypatch):
     assert body["effectiveRemainingMs"] == 120_000
     assert body["limitedBy"] == "network"
     assert body["networkResetAt"] is not None
+
+
+def test_audio_quota_fails_closed_without_client_ip(monkeypatch):
+    from gcp import identity
+
+    monkeypatch.setenv("GUEST_SIGNING_KEY", "local-only")
+    monkeypatch.delenv("K_SERVICE", raising=False)
+    monkeypatch.setattr(jobs, "atomic", lambda *args: None)
+    monkeypatch.setattr(
+        jobs,
+        "quota",
+        lambda *args: {
+            "limitMs": 1,
+            "usedMs": 0,
+            "reservedMs": 0,
+            "remainingMs": 1,
+            "effectiveRemainingMs": 1,
+            "resetAt": None,
+        },
+    )
+    token = identity.issue_guest("127.0.0.1")
+    with TestClient(api_app.app, client=("unknown", 50000)) as client:
+        response = client.get(
+            "/api/v1/audio-quota", headers={"Authorization": f"Bearer {token}"}
+        )
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "client_identity_unavailable"
+    assert "retry-after" in response.headers
+
+
+def test_audio_quota_fails_closed_when_snapshot_unavailable(monkeypatch):
+    from gcp import identity
+    from google.api_core.exceptions import ServiceUnavailable
+
+    monkeypatch.setenv("GUEST_SIGNING_KEY", "local-only")
+    monkeypatch.setattr(jobs, "atomic", lambda *args: None)
+
+    def unavailable(*args):
+        raise ServiceUnavailable("unavailable")
+
+    monkeypatch.setattr(jobs, "quota", unavailable)
+    token = identity.issue_guest("127.0.0.1")
+    with TestClient(api_app.app, client=("127.0.0.1", 50000)) as client:
+        response = client.get(
+            "/api/v1/audio-quota", headers={"Authorization": f"Bearer {token}"}
+        )
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "service_unavailable"
+    assert "retry-after" in response.headers
 
 
 def test_guest_session_fails_closed_without_client_ip(monkeypatch):

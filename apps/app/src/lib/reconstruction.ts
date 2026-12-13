@@ -28,6 +28,7 @@ export type Job = {
   id: string;
   status: "queued" | "running" | "completed" | "failed" | "canceled" | "expired";
   expiresAt: string | null;
+  queuedAt?: string | null;
   files: Track[];
 };
 

@@ -1,0 +1,5 @@
+## Decisions
+
+Each due category scans at most 64 records per invocation in due-time and document-ID order. A per-category Firestore cursor advances after a full page; the scan wraps after a partial or empty page so failed and newly due records are revisited. Cursors do not change dispatch, cleanup, or expiry deadlines. Completed items keep their existing success behavior. Exceptions are logged by category and identifier; processing continues with independent items and categories, and the endpoint returns a retryable 503 if any part of the run failed. A failed deletion must not clear its marker or delete the job record. Repeated delivery remains safe through existing transactional fencing and idempotent deletion.
+
+The cursor offers eventual progress across scheduler invocations rather than immediate retries of a failed item; it does not claim to make a multi-system operation atomic. Overlapping invocations may reprocess a page, so cursor updates are advisory and work must remain safe to retry.

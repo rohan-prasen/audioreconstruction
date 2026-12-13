@@ -2,6 +2,7 @@ import { AudioLines, FileAudio, Upload } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "./button";
+import { MobileResourceNav } from "./mobile-resource-nav";
 import { WorkspaceFooter } from "./workspace-footer";
 import { WORKSPACE_EASE, WorkspaceMotionRoot } from "./workspace-motion";
 
@@ -48,7 +49,10 @@ export function WorkspaceShell({
         <header className="shrink-0 border-b">
           <div className="mx-auto flex min-h-14 max-w-[1160px] items-center justify-between gap-3 px-5 sm:px-8">
             <WorkspaceBrand />
-            <div className="flex shrink-0 items-center gap-2">{actions}</div>
+            <div className="flex shrink-0 items-center gap-2">
+              {actions}
+              <MobileResourceNav />
+            </div>
           </div>
         </header>
         <main

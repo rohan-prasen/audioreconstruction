@@ -48,9 +48,17 @@ function Workspace({
   const selectedMs = tracks.reduce((sum, track) => sum + (track.duration ?? 0), 0);
   const uploadStage =
     phase === "uploading" ? "Uploading tracks" : phase === "inspecting" ? "Inspecting audio" : null;
-  const showUploader = !active && !state.jobLoading && !guestResultsOnly;
+  const showUploader =
+    !active &&
+    !state.jobLoading &&
+    !state.historyLoading &&
+    !state.historyError &&
+    !guestResultsOnly;
   const completed = job?.files.filter((track) => track.status === "completed").length ?? 0;
-  const filesAvailable = !job?.expiresAt || new Date(job.expiresAt).getTime() > Date.now();
+  const batches = [
+    ...(job ? [job] : []),
+    ...state.history.filter((item) => item.id !== job?.id),
+  ].filter((item) => !item.expiresAt || new Date(item.expiresAt).getTime() > Date.now());
   const reset = quota?.limitedBy === "network" ? quota.networkResetAt : quota?.resetAt;
 
   return (
@@ -186,6 +194,17 @@ function Workspace({
         </Alert>
       </MotionAlert>
 
+      {state.historyError && (
+        <Alert>
+          <CircleAlert />
+          <AlertDescription>
+            {state.historyError}{" "}
+            <Button size="xs" variant="ghost" onClick={() => void state.refreshHistory()}>
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       <p className="sr-only" role="status">
         {uploadStage ||
           (job
@@ -193,7 +212,7 @@ function Workspace({
             : "")}
       </p>
 
-      {state.jobLoading && !state.pollError && (
+      {(state.jobLoading || state.historyLoading) && !state.pollError && !state.historyError && (
         <MotionReveal y={4}>
           <p role="status" className="text-sm text-muted-foreground">
             Looking up your batch…
@@ -302,79 +321,87 @@ function Workspace({
         </MotionPresenceList>
       )}
 
-      {job && (
-        <MotionReveal delay={0.04} y={8}>
-          <section aria-labelledby="batch-heading" className="space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <MotionSwap stageKey={job.status} y={4}>
-                <h2 id="batch-heading" className="text-base font-semibold">
-                  {statusLabel[job.status]}
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {job.status === "queued" &&
-                    "The worker may take up to a minute to start. You can return to this browser to check on it."}
-                  {job.status === "running" &&
-                    `${completed} of ${job.files.length} tracks ready to download.`}
-                  {!active &&
-                    job.expiresAt &&
-                    (filesAvailable
-                      ? `Available until ${localDate(job.expiresAt)}.`
-                      : "These results have expired.")}
-                </p>
-              </MotionSwap>
-              {job.status === "queued" && (
-                <Button
-                  className="rounded-md transition-colors"
-                  variant="outline"
-                  disabled={busy || state.retrying}
-                  onClick={() => void state.cancel()}
-                >
-                  {state.canceling ? "Canceling…" : "Cancel batch"}
-                </Button>
-              )}
-            </div>
-            <MotionPresenceList label="Batch tracks" className="divide-y rounded-xl border bg-card">
-              {job.files.map((track) => (
-                <WorkspaceTrack
-                  key={track.id}
-                  name={track.filename}
-                  detail={[
-                    track.durationMs === undefined ? null : audioTime(track.durationMs),
-                    track.size === undefined ? null : fileSize(track.size),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  state={
-                    track.code
-                      ? explain(track.code)
-                      : track.status === "completed"
-                        ? "FLAC ready"
-                        : "Waiting"
-                  }
-                  ready={track.status === "completed"}
-                  action={
-                    track.status === "completed" &&
-                    filesAvailable && (
-                      <Button
-                        className="rounded-md transition-colors"
-                        size="sm"
-                        variant="outline"
-                        disabled={state.retrying}
-                        aria-label={`Download FLAC for ${track.filename}`}
-                        onClick={() => void state.download(track.id)}
-                      >
-                        <Download aria-hidden="true" /> <span>FLAC</span>
-                      </Button>
-                    )
-                  }
-                />
-              ))}
-            </MotionPresenceList>
-          </section>
-        </MotionReveal>
-      )}
-      {guestResultsOnly && !pending && !job && !state.jobLoading && (
-        <p className="text-sm text-muted-foreground">There are no guest results available.</p>
+      {batches.map((job) => {
+        const active = isActive(job);
+        const completed = job.files.filter((track) => track.status === "completed").length;
+        const filesAvailable = !job.expiresAt || new Date(job.expiresAt).getTime() > Date.now();
+        return (
+          <MotionReveal key={job.id} delay={0.04} y={8}>
+            <section aria-label={statusLabel[job.status]} className="space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <MotionSwap stageKey={job.status} y={4}>
+                  <h2 className="text-base font-semibold">{statusLabel[job.status]}</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {job.status === "queued" &&
+                      "The worker may take up to a minute to start. You can return to this browser to check on it."}
+                    {job.status === "running" &&
+                      `${completed} of ${job.files.length} tracks ready to download.`}
+                    {!active &&
+                      job.expiresAt &&
+                      (filesAvailable
+                        ? `Available until ${localDate(job.expiresAt)}.`
+                        : "These results have expired.")}
+                  </p>
+                </MotionSwap>
+                {job.status === "queued" && (
+                  <Button
+                    className="rounded-md transition-colors"
+                    variant="outline"
+                    disabled={busy || state.retrying}
+                    onClick={() => void state.cancel()}
+                  >
+                    {state.canceling ? "Canceling…" : "Cancel batch"}
+                  </Button>
+                )}
+              </div>
+              <MotionPresenceList
+                label="Batch tracks"
+                className="divide-y rounded-xl border bg-card"
+              >
+                {job.files.map((track) => (
+                  <WorkspaceTrack
+                    key={track.id}
+                    name={track.filename}
+                    detail={[
+                      track.durationMs === undefined ? null : audioTime(track.durationMs),
+                      track.size === undefined ? null : fileSize(track.size),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    state={
+                      track.code
+                        ? explain(track.code)
+                        : track.status === "completed"
+                          ? "FLAC ready"
+                          : "Waiting"
+                    }
+                    ready={track.status === "completed"}
+                    action={
+                      track.status === "completed" &&
+                      filesAvailable && (
+                        <Button
+                          className="rounded-md transition-colors"
+                          size="sm"
+                          variant="outline"
+                          disabled={state.retrying}
+                          aria-label={`Download FLAC for ${track.filename}`}
+                          onClick={() => void state.download(job.id, track.id)}
+                        >
+                          <Download aria-hidden="true" /> <span>FLAC</span>
+                        </Button>
+                      )
+                    }
+                  />
+                ))}
+              </MotionPresenceList>
+            </section>
+          </MotionReveal>
+        );
+      })}
+      {!state.historyLoading && !state.historyError && batches.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          No batches available. Results remain available for 24 hours after a batch finishes.
+        </p>
       )}
     </div>
   );

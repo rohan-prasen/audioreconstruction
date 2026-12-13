@@ -34,6 +34,13 @@ export function useReconstruction(scope: string, token: Token) {
   const pendingKey = `audioreconstruction:${scope}:pending`;
   const [jobId, setJobId] = useState(() => readStorage<string>(jobKey));
   const [job, setJob] = useState<Job | null>(null);
+  const [history, setHistory] = useState<Job[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState("");
+  const historyRequest = useRef<AbortController | null>(null);
+  const historyRetryAt = useRef(0);
+  const currentJob = useRef<Job | null>(null);
+  currentJob.current = job;
   const [pending, setPending] = useState(() => readStorage<Submission>(pendingKey));
   const [quota, setQuota] = useState<Quota | null>(null);
   const [tracks, setTracks] = useState<SelectedTrack[]>([]);
@@ -91,6 +98,73 @@ export function useReconstruction(scope: string, token: Token) {
     },
     [jobKey],
   );
+
+  const refreshHistory = useCallback(async () => {
+    if (historyRequest.current || Date.now() < historyRetryAt.current) return;
+    const controller = new AbortController();
+    historyRequest.current = controller;
+    try {
+      const all: Job[] = [];
+      let cursor: string | null = null;
+      do {
+        const page: { jobs: Job[]; nextCursor: string | null } = await request(
+          cursor ? `${JOBS}?cursor=${encodeURIComponent(cursor)}` : JOBS,
+          { signal: controller.signal },
+        );
+        all.push(...page.jobs);
+        cursor = page.nextCursor;
+      } while (cursor);
+      all.sort((a, b) => (b.queuedAt ?? "").localeCompare(a.queuedAt ?? ""));
+      if (controller.signal.aborted) return;
+      setHistory(all);
+      const active = all.find(isActive);
+      if (active && (!isActive(currentJob.current) || currentJob.current?.id === active.id)) {
+        writeStorage(jobKey, active.id);
+        setJob((current) => (current && current.id !== active.id ? null : current));
+        setJobId(active.id);
+      }
+      setHistoryError("");
+    } catch (failure) {
+      if (controller.signal.aborted) return;
+      if (failure instanceof ServiceError && failure.retrySeconds) {
+        historyRetryAt.current = Date.now() + failure.retrySeconds * 1000;
+      }
+      setHistoryError(errorMessage(failure));
+    } finally {
+      if (historyRequest.current === controller) historyRequest.current = null;
+      if (!controller.signal.aborted) setHistoryLoading(false);
+    }
+  }, [jobKey, request]);
+
+  useEffect(() => {
+    void refreshHistory();
+    const refreshVisible = () => {
+      if (!document.hidden) void refreshHistory();
+    };
+    const timer = window.setInterval(refreshVisible, 30_000);
+    window.addEventListener("focus", refreshVisible);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshVisible);
+      document.removeEventListener("visibilitychange", refreshVisible);
+      historyRequest.current?.abort();
+      historyRequest.current = null;
+    };
+  }, [refreshHistory]);
+
+  useEffect(() => {
+    const next = history.reduce((nearest, item) => {
+      const expiry = item.expiresAt ? new Date(item.expiresAt).getTime() : Infinity;
+      return Math.min(nearest, expiry);
+    }, Infinity);
+    if (!Number.isFinite(next)) return;
+    const timer = window.setTimeout(
+      () => void refreshHistory(),
+      Math.max(0, next - Date.now() + 1000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [history, refreshHistory]);
 
   const refreshQuota = useCallback(
     async (signal?: AbortSignal) => {
@@ -178,6 +252,7 @@ export function useReconstruction(scope: string, token: Token) {
         setPollError("");
         if (canceledJob.current === result.id && isActive(result)) return;
         setJob((current) => (current && current.id !== result.id ? current : result));
+        setHistory((current) => current.map((item) => (item.id === result.id ? result : item)));
         const nextQuotaState = `${result.status}:${result.files.map((file) => file.status).join(",")}`;
         if (nextQuotaState !== quotaState) {
           quotaState = nextQuotaState;
@@ -384,6 +459,7 @@ export function useReconstruction(scope: string, token: Token) {
       writeStorage(jobKey, result.id);
       setJobId(result.id);
       setJob(result);
+      setHistory((current) => [result, ...current.filter((item) => item.id !== result.id)]);
       writeStorage(pendingKey, null);
       setPending(null);
       setTracks([]);
@@ -414,6 +490,7 @@ export function useReconstruction(scope: string, token: Token) {
         }
         if (failure.status === 429 && failure.message !== "rate_limited") void refreshQuota();
         if (failure.message === "outstanding_job") {
+          void refreshHistory();
           const current = readStorage<string>(jobKey);
           if (current && current !== jobId) {
             setError("");
@@ -442,6 +519,7 @@ export function useReconstruction(scope: string, token: Token) {
       const result = await request<Job>(`${JOBS}/${job.id}/cancel`, { method: "POST" });
       canceledJob.current = result.id;
       setJob(result);
+      setHistory((current) => current.map((item) => (item.id === result.id ? result : item)));
       toast.success("batch canceled");
       void refreshQuota();
     } catch (failure) {
@@ -457,11 +535,11 @@ export function useReconstruction(scope: string, token: Token) {
     }
   }
 
-  async function download(id: string) {
-    if (!job || Date.now() < retryAt) return;
+  async function download(jobId: string, id: string) {
+    if (Date.now() < retryAt) return;
     try {
       const result = await request<{ downloadUrl: string; filename: string }>(
-        `${JOBS}/${job.id}/files/${id}/download`,
+        `${JOBS}/${jobId}/files/${id}/download`,
       );
       const link = document.createElement("a");
       link.href = result.downloadUrl;
@@ -470,7 +548,10 @@ export function useReconstruction(scope: string, token: Token) {
       toast.success("download started", { id: `download-${id}` });
     } catch (failure) {
       if (failure instanceof ServiceError) {
-        if (failure.message === "job_not_found") forgetJob(job.id);
+        if (failure.message === "job_not_found") {
+          forgetJob(jobId);
+          void refreshHistory();
+        }
         if (failure.message === "file_not_found" || failure.message === "file_not_ready") {
           setPollVersion((version) => version + 1);
         }
@@ -482,6 +563,10 @@ export function useReconstruction(scope: string, token: Token) {
 
   return {
     job,
+    history,
+    historyLoading,
+    historyError,
+    refreshHistory,
     quota,
     tracks,
     notices,

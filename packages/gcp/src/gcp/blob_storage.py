@@ -56,10 +56,6 @@ def _blob(container: str, name: str):
     return _client().get_blob_client(container=container, blob=name)
 
 
-def _expires_in(**kwargs) -> datetime:
-    return datetime.now(UTC) + timedelta(**kwargs)
-
-
 def _sas(container: str, name: str, permission, expiry, **extra) -> str:
     _require_config()
     token = generate_blob_sas(
@@ -80,7 +76,7 @@ def make_upload_sas(blob_name: str) -> str:
         UPLOAD_CONTAINER,
         blob_name,
         BlobSasPermissions(create=True),
-        _expires_in(minutes=UPLOAD_SAS_MINUTES),
+        datetime.now(UTC) + timedelta(minutes=UPLOAD_SAS_MINUTES),
     )
 
 

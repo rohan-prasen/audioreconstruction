@@ -138,7 +138,8 @@ Returns the caller's current 24-hour allowance balance, including whether their 
   - `effectiveRemainingMs` is `min(remainingMs, networkRemainingMs)` — use this as the usable budget in the UI.
   - `limitedBy` is `"account"` (when `remainingMs === 0`), `"network"` (when the scoped IP cap is lower than `remainingMs`), or `null`.
   - `networkResetAt` is populated (ISO-8601 UTC string) when `limitedBy === "network"` and the network window is active; otherwise `null`.
-- **Errors:** `401 invalid_identity`, `403 email_unverified`, `429 rate_limited`, `503 identity_unavailable`
+  - Personal and network balances come from the same Firestore snapshot. They may change after the response; admission checks them again.
+- **Errors:** `401 invalid_identity`, `403 email_unverified`, `429 rate_limited`, `503 identity_unavailable`, `503 client_identity_unavailable`, `503 transaction_contended`, `503 service_unavailable`. A `503` is retryable; no partial quota is returned.
 
 ### 3.4 `POST /api/v1/uploads`
 Runs a pre-flight check (budget, outstanding job, personal & IP quota) and mints one-time Azure Blob SAS upload URLs for a batch of MP3 filenames.
@@ -354,8 +355,8 @@ Response headers on errors:
 
 ## 5. Critical Implementation Gotchas for `apps/app`
 
-1. **There is NO "list my jobs" endpoint.**
-   The API only exposes `GET /api/v1/reconstruction-jobs/{job_id}`. The frontend **must** persist the active/recent `jobId` (and identity scope, e.g., `guest` vs Clerk `userId`) in `localStorage` (and optionally reflect it in URL query/route state) so page refreshes recover an in-progress or recently completed job.
+1. **Recover jobs by identity.**
+   `GET /api/v1/reconstruction-jobs` lists the caller's active and unexpired jobs. Follow the opaque `nextCursor` using the `cursor` query parameter until it is null; an individual page may be empty because expired records are filtered out. Pages share a Firestore snapshot, and invalid or expired cursors return `400 invalid_cursor`; start a new listing to see later changes. Account jobs are available across devices. Guest jobs require the original guest token. The response contains job metadata, never Azure object names or download URLs. Fetch a fresh download URL through the existing per-file endpoint.
 2. **Cold-start patience UX (`PRODUCT.md`).**
    When a job enters `"queued"`, the L4 GPU worker may take 20–60s to boot and load the ONNX model. Communicate stages clearly: *Uploading to storage → Inspecting audio → Queued (waking GPU worker, cancelable) → Reconstructing on GPU (file X of Y) → Ready to download (available for 24h)*.
 3. **Client-side pre-validation saves bandwidth & frustration.**

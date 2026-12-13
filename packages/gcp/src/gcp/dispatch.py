@@ -53,15 +53,22 @@ def enqueue(job):
         pass
 
 
-def due(collection, field, now):
-    return (
+def due(collection, field, now, cursor=None):
+    query = (
         jobs.database()
         .collection(collection)
         .where(filter=FieldFilter(field, "<=", now))
         .order_by(field)
-        .limit(64)
-        .stream(timeout=8)
+        .order_by("__name__")
     )
+    if cursor:
+        query = query.start_after(
+            {
+                field: cursor["dueAt"],
+                "__name__": jobs.document(collection, cursor["id"]),
+            }
+        )
+    return list(query.limit(64).stream(timeout=8))
 
 
 def clean_upload(transaction, ref, owner_job=None):
@@ -106,29 +113,79 @@ def clean_network(transaction, ref, now):
         transaction.delete(ref)
 
 
+def advance_cursor(transaction, ref, expected, next_cursor):
+    if jobs.read(ref, transaction) != expected:
+        return
+    if next_cursor:
+        transaction.set(ref, next_cursor)
+    else:
+        transaction.delete(ref)
+
+
 def maintain():
     now = datetime.now(UTC)
-    for snapshot in due("networks", "cleanupAt", now):
-        jobs.atomic(clean_network, snapshot.reference, now)
-    for snapshot in due("jobs", "dispatchAt", now):
-        job = snapshot.to_dict()
-        if jobs.atomic(jobs.expire, job["id"]):
-            continue
-        enqueue(job)
-        jobs.atomic(
-            jobs.retry_dispatch, job["id"], job["dispatchAt"], timedelta(minutes=2)
-        )
-    for snapshot in due("uploads", "cleanupAt", now):
-        remove_upload(snapshot.id)
-    for snapshot in due("jobs", "cleanupAt", now):
-        job = snapshot.to_dict()
-        for file in job["files"]:
-            remove_upload(file["id"], job["id"])
-        remove_outputs(job, keep_completed=True)
-        snapshot.reference.update({"cleanupAt": firestore.DELETE_FIELD})
-    for snapshot in due("jobs", "expiresAt", now):
-        job = snapshot.to_dict()
-        remove_outputs(job, keep_completed=False)
-        for file in job["files"]:
-            remove_upload(file["id"], job["id"])
-        snapshot.reference.delete()
+    failed = False
+
+    def process(kind, snapshot):
+        if kind == "networks":
+            jobs.atomic(clean_network, snapshot.reference, now)
+        elif kind == "dispatch":
+            job = snapshot.to_dict()
+            if not jobs.atomic(jobs.expire, job["id"]):
+                enqueue(job)
+                jobs.atomic(
+                    jobs.retry_dispatch,
+                    job["id"],
+                    job["dispatchAt"],
+                    timedelta(minutes=2),
+                )
+        elif kind == "uploads":
+            remove_upload(snapshot.id)
+        else:
+            job = snapshot.to_dict()
+            if kind == "expired":
+                remove_outputs(job, keep_completed=False)
+            for file in job["files"]:
+                remove_upload(file["id"], job["id"])
+            if kind == "cleanup":
+                remove_outputs(job, keep_completed=True)
+                snapshot.reference.update({"cleanupAt": firestore.DELETE_FIELD})
+            else:
+                snapshot.reference.delete()
+
+    for kind, collection, field in (
+        ("networks", "networks", "cleanupAt"),
+        ("dispatch", "jobs", "dispatchAt"),
+        ("uploads", "uploads", "cleanupAt"),
+        ("cleanup", "jobs", "cleanupAt"),
+        ("expired", "jobs", "expiresAt"),
+    ):
+        try:
+            checkpoint = jobs.document("maintenance_cursors", kind)
+            cursor = jobs.read(checkpoint)
+            snapshots = due(collection, field, now, cursor)
+            for snapshot in snapshots:
+                try:
+                    process(kind, snapshot)
+                except Exception as error:  # noqa: BLE001 - report failure after independent work
+                    failed = True
+                    logger.warning(
+                        "Maintenance %s failed for %s: %s",
+                        kind,
+                        snapshot.id,
+                        type(error).__name__,
+                    )
+            if len(snapshots) == 64:
+                jobs.atomic(
+                    advance_cursor,
+                    checkpoint,
+                    cursor,
+                    {"dueAt": snapshots[-1].to_dict()[field], "id": snapshots[-1].id},
+                )
+            elif cursor:
+                jobs.atomic(advance_cursor, checkpoint, cursor, None)
+        except Exception as error:  # noqa: BLE001 - report failure after independent scans
+            failed = True
+            logger.warning("Maintenance %s scan failed: %s", kind, type(error).__name__)
+    if failed:
+        raise jobs.JobError(503, "maintenance_incomplete")

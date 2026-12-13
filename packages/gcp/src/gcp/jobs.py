@@ -2,12 +2,14 @@
 
 import os
 import random
+import re
 import time
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 
 from google.api_core.exceptions import Aborted
 from google.cloud import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 WINDOW = timedelta(hours=24)
 ACTIVE_LIMIT = 16
@@ -81,22 +83,25 @@ def quota_state(owner_data, now):
 
 
 def quota(owner, limit, network=None, network_limit=None):
+    return firestore.transactional(_quota_snapshot)(
+        database().transaction(read_only=True), owner, limit, network, network_limit
+    )
+
+
+def _quota_snapshot(transaction, owner, limit, network, network_limit):
     now = datetime.now(UTC)
-    state = quota_state(read(document("owners", owner)), now)
+    state = quota_state(read(document("owners", owner), transaction), now)
     owner_remaining = max(0, limit - state["usedMs"] - state["reservedMs"])
     effective_remaining = owner_remaining
     limited_by = "account" if owner_remaining == 0 else None
     network_reset_at = None
     if network and network_limit is not None:
-        net_state = quota_state(read(document("networks", network)), now)
+        net_state = quota_state(read(document("networks", network), transaction), now)
         net_remaining = max(
             0, network_limit - net_state["usedMs"] - net_state["reservedMs"]
         )
         if net_remaining < effective_remaining:
             effective_remaining = net_remaining
-            limited_by = "network"
-            network_reset_at = net_state["resetAt"]
-        elif net_remaining == 0 and owner_remaining > 0:
             limited_by = "network"
             network_reset_at = net_state["resetAt"]
     return {
@@ -149,6 +154,58 @@ def owned_job(owner, job_id):
     if job.get("expiresAt") and job["expiresAt"] <= datetime.now(UTC):
         raise JobError(404, "job_not_found")
     return job
+
+
+def list_jobs(owner, cursor=None):
+    now = datetime.now(UTC)
+    epoch = datetime(1970, 1, 1, tzinfo=UTC)
+    query = (
+        database()
+        .collection("jobs")
+        .where(filter=FieldFilter("owner", "==", owner))
+        .order_by("__name__")
+    )
+    if cursor:
+        match = re.fullmatch(r"([0-9a-f]{64})\.([0-9]{16,17})", cursor)
+        if not match:
+            raise JobError(400, "invalid_cursor")
+        try:
+            snapshot_at = epoch + timedelta(microseconds=int(match[2]))
+        except OverflowError as exc:
+            raise JobError(400, "invalid_cursor") from exc
+        if snapshot_at < now - timedelta(minutes=59) or snapshot_at > now + timedelta(
+            seconds=60
+        ):
+            raise JobError(400, "invalid_cursor")
+        query = query.start_after({"__name__": document("jobs", match[1])})
+    else:
+        probe = list(query.limit(1).stream(timeout=8))
+        if not probe:
+            return {"jobs": [], "nextCursor": None}
+        read_time = probe[0].read_time
+        snapshot_at = datetime(
+            read_time.year,
+            read_time.month,
+            read_time.day,
+            read_time.hour,
+            read_time.minute,
+            read_time.second,
+            read_time.microsecond,
+            tzinfo=UTC,
+        )
+    snapshots = list(query.limit(50).stream(timeout=8, read_time=snapshot_at))
+    now = datetime.now(UTC)
+    available = [snapshot.to_dict() for snapshot in snapshots]
+    elapsed = snapshot_at - epoch
+    stamp = (elapsed.days * 86400 + elapsed.seconds) * 1_000_000 + elapsed.microseconds
+    return {
+        "jobs": [
+            public_job(job)
+            for job in available
+            if not job.get("expiresAt") or job["expiresAt"] > now
+        ],
+        "nextCursor": f"{snapshots[-1].id}.{stamp}" if len(snapshots) == 50 else None,
+    }
 
 
 def require_budget(system, now):
@@ -320,6 +377,7 @@ def public_job(job):
         "status": job["status"],
         "files": public_files(job["files"]),
         "expiresAt": job.get("expiresAt"),
+        "queuedAt": job.get("queuedAt"),
     }
 
 

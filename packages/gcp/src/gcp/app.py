@@ -178,13 +178,6 @@ def client_ip(request):
         raise jobs.JobError(503, "client_identity_unavailable") from exc
 
 
-def optional_client_ip(request):
-    try:
-        return client_ip(request)
-    except jobs.JobError:
-        return None
-
-
 @app.get("/", include_in_schema=False)
 def root(request: Request):
     return pages.restricted_response(request, status_code=403)
@@ -205,10 +198,7 @@ def guest_session(request: Request, response: Response):
 def audio_quota(request: Request, caller: Owner, response: Response):
     rate(caller, "status", 60)
     response.headers["Cache-Control"] = "private, no-store"
-    address = optional_client_ip(request)
-    net_key, net_limit = (
-        identity.network_bucket(caller, address) if address else (None, None)
-    )
+    net_key, net_limit = identity.network_bucket(caller, client_ip(request))
     return jobs.quota(caller.quota_key, caller.quota_ms, net_key, net_limit)
 
 
@@ -314,6 +304,17 @@ def submit(
     response.headers["Location"] = "/api/v1/reconstruction-jobs/" + job_id
     response.headers["Cache-Control"] = "private, no-store"
     return jobs.public_job(job)
+
+
+@app.get("/api/v1/reconstruction-jobs")
+def list_reconstruction_jobs(
+    caller: Owner, response: Response, cursor: str | None = None
+):
+    if cursor and not re.fullmatch(r"[0-9a-f]{64}\.[0-9]{16,17}", cursor):
+        raise jobs.JobError(400, "invalid_cursor")
+    rate(caller, "status", 60)
+    response.headers["Cache-Control"] = "private, no-store"
+    return jobs.list_jobs(caller.key, cursor)
 
 
 @app.get("/api/v1/reconstruction-jobs/{job_id}")
