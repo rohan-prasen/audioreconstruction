@@ -6,14 +6,12 @@ import {
   WorkspaceTrack,
 } from "@workspace/ui/components/audio-workspace";
 import { Button } from "@workspace/ui/components/button";
-import { Toaster } from "@workspace/ui/components/sonner";
 import {
   MotionAlert,
   MotionPresenceList,
   MotionReveal,
   MotionSwap,
 } from "@workspace/ui/components/workspace-motion";
-import { useTheme } from "next-themes";
 import { AuthEntry } from "@/components/auth-entry";
 import { useReconstruction } from "@/hooks/use-reconstruction";
 import {
@@ -383,19 +381,11 @@ function Workspace({
 }
 
 export default function HomePage() {
-  const { resolvedTheme } = useTheme();
   return (
-    <>
-      <Toaster
-        theme={resolvedTheme === "dark" ? "dark" : "light"}
-        className="audio-workspace-toaster"
-        visibleToasts={2}
-      />
-      <AuthEntry>
-        {(scope, token, guestResultsOnly) => (
-          <Workspace key={scope} scope={scope} token={token} guestResultsOnly={guestResultsOnly} />
-        )}
-      </AuthEntry>
-    </>
+    <AuthEntry>
+      {(scope, token, guestResultsOnly) => (
+        <Workspace key={scope} scope={scope} token={token} guestResultsOnly={guestResultsOnly} />
+      )}
+    </AuthEntry>
   );
 }

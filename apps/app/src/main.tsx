@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useNavigate } from "react-router";
 import { ClerkProvider } from "@clerk/react";
 import { shadcn } from "@clerk/ui/themes";
+import { Toaster } from "@workspace/ui/components/sonner";
+import { useTheme } from "next-themes";
 
 import "./index.css";
 import "@workspace/ui/audio-workspace.css";
@@ -17,6 +19,17 @@ const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 if (!PUBLISHABLE_KEY) {
   throw new Error("Add your Clerk Publishable Key to the .env file");
+}
+
+function AppToaster() {
+  const { resolvedTheme } = useTheme();
+  return (
+    <Toaster
+      theme={resolvedTheme === "dark" ? "dark" : "light"}
+      className="audio-workspace-toaster"
+      visibleToasts={2}
+    />
+  );
 }
 
 function RootLayout() {
@@ -35,6 +48,7 @@ function RootLayout() {
       signUpFallbackRedirectUrl={import.meta.env.VITE_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL ?? "/"}
     >
       <ThemeProvider>
+        <AppToaster />
         <Routes>
           <Route path="/" element={<HomePage />} />
           {/* Splat routes: Clerk needs nested paths for verification steps */}

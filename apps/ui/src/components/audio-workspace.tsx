@@ -2,6 +2,7 @@ import { AudioLines, FileAudio, Upload } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "./button";
+import { WorkspaceFooter } from "./workspace-footer";
 import { WORKSPACE_EASE, WorkspaceMotionRoot } from "./workspace-motion";
 
 export function WorkspaceBrand() {
@@ -41,7 +42,7 @@ export function WorkspaceShell({
         className={
           bounded
             ? "audio-workspace flex h-dvh flex-col overflow-hidden"
-            : "audio-workspace min-h-svh"
+            : "audio-workspace flex min-h-svh flex-col"
         }
       >
         <header className="shrink-0 border-b">
@@ -54,7 +55,7 @@ export function WorkspaceShell({
           className={
             bounded
               ? "audio-workspace-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain"
-              : undefined
+              : "flex-1"
           }
         >
           <div
@@ -67,6 +68,7 @@ export function WorkspaceShell({
             {children}
           </div>
         </main>
+        <WorkspaceFooter />
       </div>
     </WorkspaceMotionRoot>
   );

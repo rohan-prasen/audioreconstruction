@@ -1,5 +1,6 @@
 import { WorkspaceBrand } from "@workspace/ui/components/audio-workspace";
 import { buttonVariants } from "@workspace/ui/components/button";
+import { WorkspaceFooter } from "@workspace/ui/components/workspace-footer";
 import { MotionReveal, WorkspaceMotionRoot } from "@workspace/ui/components/workspace-motion";
 import { ArrowLeft } from "lucide-react";
 import { useEffect } from "react";
@@ -16,7 +17,7 @@ export default function NotFoundPage() {
 
   return (
     <WorkspaceMotionRoot>
-      <div className="audio-workspace grid min-h-svh grid-rows-[auto_1fr] bg-background">
+      <div className="audio-workspace grid min-h-svh grid-rows-[auto_1fr_auto] bg-background">
         <header className="mx-auto flex w-full max-w-[1160px] items-center px-5 pt-7 sm:px-8">
           <WorkspaceBrand />
         </header>
@@ -48,6 +49,7 @@ export default function NotFoundPage() {
             </Link>
           </MotionReveal>
         </main>
+        <WorkspaceFooter />
       </div>
     </WorkspaceMotionRoot>
   );
