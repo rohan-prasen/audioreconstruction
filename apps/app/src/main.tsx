@@ -6,8 +6,10 @@ import { shadcn } from "@clerk/ui/themes";
 
 import "./index.css";
 import "@workspace/ui/audio-workspace.css";
+import "@workspace/ui/theme-transition.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import HomePage from "@/pages/home";
+import NotFoundPage from "@/pages/not-found";
 import SignInPage from "@/pages/sign-in";
 import SignUpPage from "@/pages/sign-up";
 
@@ -37,6 +39,7 @@ function RootLayout() {
           {/* Splat routes: Clerk needs nested paths for verification steps */}
           <Route path="/sign-in/*" element={<SignInPage />} />
           <Route path="/sign-up/*" element={<SignUpPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </ThemeProvider>
     </ClerkProvider>

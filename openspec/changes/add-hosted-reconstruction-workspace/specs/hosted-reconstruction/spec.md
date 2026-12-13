@@ -28,3 +28,17 @@ The workspace SHALL recover active and recent batches by identity in the same br
 - **THEN** the workspace shows the batch first and offers cancellation only while queued
 - **WHEN** the batch is terminal
 - **THEN** the uploader comes first and the latest available results remain downloadable below it
+
+### Requirement: Theme and error navigation
+
+The hosted workspace SHALL reuse the landing site's radial theme reveal and honor reduced-motion preferences.
+
+#### Scenario: Unknown app route
+
+- **WHEN** a visitor opens a URL outside the app and Clerk routes
+- **THEN** the app shows the branded 404 page with a link home
+
+#### Scenario: Return home from the header
+
+- **WHEN** a visitor clicks the header logo
+- **THEN** the app opens its root route and runs the normal session check before showing the workspace
