@@ -46,7 +46,7 @@ export function WorkspaceShell({
             : "audio-workspace flex min-h-svh flex-col"
         }
       >
-        <header className="shrink-0 border-b">
+        <header className="shrink-0 border-b bg-background/48 backdrop-blur-2xl backdrop-saturate-200">
           <div className="mx-auto flex min-h-14 max-w-[1160px] items-center justify-between gap-3 px-5 sm:px-8">
             <WorkspaceBrand />
             <div className="flex shrink-0 items-center gap-2">

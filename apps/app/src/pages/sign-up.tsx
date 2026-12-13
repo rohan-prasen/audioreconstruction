@@ -1,18 +1,16 @@
 import { SignUp } from "@clerk/react";
 import { WorkspaceShell } from "@workspace/ui/components/audio-workspace";
+import { DitherBackground } from "@workspace/ui/components/gooseui-dither-background";
 import { MotionReveal } from "@workspace/ui/components/workspace-motion";
-import { Music2 } from "lucide-react";
 
 export default function SignUpPage() {
   return (
     <WorkspaceShell>
+      <DitherBackground className="fixed inset-0 -z-10" pixelSize={3} />
       <MotionReveal
         y={10}
         className="audio-auth-text flex min-h-[60vh] flex-col items-center justify-center gap-6"
       >
-        <div className="grid size-10 place-items-center rounded-lg border bg-card">
-          <Music2 aria-hidden="true" className="size-5" />
-        </div>
         <SignUp path="/sign-up" />
       </MotionReveal>
     </WorkspaceShell>
