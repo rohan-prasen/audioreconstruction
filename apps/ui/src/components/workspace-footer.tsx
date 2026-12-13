@@ -7,6 +7,8 @@ import { DocsConstructionButton } from "./docs-construction-button";
 const PYPI_URL = "https://pypi.org/project/audioreconstructor/";
 const TWITTER_URL = "https://x.com/@RohanPrasen";
 const PORTFOLIO_URL = "https://www.rohanprasenkedari.dev";
+const PRIVACY_URL = "https://www.audioreconstruction.dev/privacy";
+const TERMS_URL = "https://www.audioreconstruction.dev/terms-of-service";
 
 const CREDIT_PREFIX = "made with ❤️ & thought by ";
 const CREDIT_HANDLE = "@RohanPrasen";
@@ -80,7 +82,13 @@ function FooterTypewriterTagline({ active }: { active: boolean }) {
   );
 }
 
-export function WorkspaceFooter() {
+export function WorkspaceFooter({
+  privacyHref = PRIVACY_URL,
+  termsHref = TERMS_URL,
+}: {
+  privacyHref?: string;
+  termsHref?: string;
+} = {}) {
   const footerRef = useRef<HTMLElement>(null);
   const [footerInView, setFooterInView] = useState(false);
   const [squircleReady, setSquircleReady] = useState(false);
@@ -143,13 +151,13 @@ export function WorkspaceFooter() {
               aria-label="Legal"
               className="inline-flex items-center gap-2.5 text-xs text-muted-foreground"
             >
-              <a href="/privacy" className="transition-colors hover:text-foreground">
+              <a href={privacyHref} className="transition-colors hover:text-foreground">
                 Privacy
               </a>
               <span aria-hidden="true" className="text-border">
                 /
               </span>
-              <a href="/terms-of-service" className="transition-colors hover:text-foreground">
+              <a href={termsHref} className="transition-colors hover:text-foreground">
                 Terms
               </a>
             </nav>

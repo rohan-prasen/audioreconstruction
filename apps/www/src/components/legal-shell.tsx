@@ -39,10 +39,10 @@ export function LegalPageShell({ kind }: { kind: "privacy" | "terms" }) {
         </header>
 
         <main className="mx-auto w-full max-w-[1160px] flex-1 px-5 pt-10 pb-16 sm:px-8 sm:pt-14">
-          <LegalDocument doc={doc} variant="www" backHref="/" backLabel="Back home" />
+          <LegalDocument doc={doc} backHref="/" backLabel="Back home" />
         </main>
 
-        <WorkspaceFooter />
+        <WorkspaceFooter privacyHref="/privacy" termsHref="/terms-of-service" />
       </div>
     </ThemeProvider>
   );

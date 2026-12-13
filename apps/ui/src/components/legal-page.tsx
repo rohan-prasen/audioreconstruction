@@ -1,5 +1,5 @@
 import { ArrowLeft, Check, Link2 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "./button";
 import { MotionReveal, WorkspaceMotionRoot } from "./workspace-motion";
@@ -164,16 +164,12 @@ export const TERMS_DOC: LegalDoc = {
 
 export function LegalDocument({
   doc,
-  variant = "app",
   backHref = "/",
-  backLabel = "Back to workspace",
-  renderLink,
+  backLabel = "Back home",
 }: {
   doc: LegalDoc;
-  variant?: "app" | "www";
   backHref?: string;
   backLabel?: string;
-  renderLink?: (props: { href: string; className: string; children: ReactNode }) => ReactNode;
 }) {
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<number | null>(null);
@@ -184,15 +180,6 @@ export function LegalDocument({
     },
     [],
   );
-
-  const link = (href: string, className: string, children: ReactNode) =>
-    renderLink ? (
-      renderLink({ href, className, children })
-    ) : (
-      <a href={href} className={className}>
-        {children}
-      </a>
-    );
 
   const copyLink = async () => {
     try {
@@ -208,30 +195,17 @@ export function LegalDocument({
 
   return (
     <WorkspaceMotionRoot>
-      <article
-        className={
-          variant === "app"
-            ? "audio-workspace-content mx-auto max-w-[66ch]"
-            : "mx-auto max-w-[66ch]"
-        }
-      >
+      <article className="mx-auto max-w-[66ch]">
         <MotionReveal delay={0} y={8}>
-          {link(
-            backHref,
-            "inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
-            <>
-              <ArrowLeft className="size-3.5" aria-hidden="true" />
-              <span>{backLabel}</span>
-            </>,
-          )}
-
-          <h1
-            className={
-              variant === "www"
-                ? "mt-6 font-display text-[clamp(2rem,5vw,3rem)] leading-[1.08] font-bold tracking-[-0.03em] text-balance text-foreground"
-                : "mt-6 text-3xl leading-[1.1] font-bold tracking-[-0.035em] text-balance text-foreground sm:text-[2.25rem]"
-            }
+          <a
+            href={backHref}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            <span>{backLabel}</span>
+          </a>
+
+          <h1 className="mt-6 font-display text-[clamp(2rem,5vw,3rem)] leading-[1.08] font-bold tracking-[-0.03em] text-balance text-foreground">
             {doc.title}
           </h1>
 
@@ -244,11 +218,12 @@ export function LegalDocument({
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-y border-border py-3 text-xs text-muted-foreground">
             <span className="font-mono tabular-nums">Updated {doc.updated}</span>
             <div className="flex items-center gap-2">
-              {link(
-                doc.siblingSlug,
-                "rounded-md px-2 py-1 font-medium text-foreground/85 transition-colors hover:bg-secondary hover:text-foreground",
-                doc.siblingLabel,
-              )}
+              <a
+                href={doc.siblingSlug}
+                className="rounded-md px-2 py-1 font-medium text-foreground/85 transition-colors hover:bg-secondary hover:text-foreground"
+              >
+                {doc.siblingLabel}
+              </a>
               <Button
                 type="button"
                 variant="ghost"
