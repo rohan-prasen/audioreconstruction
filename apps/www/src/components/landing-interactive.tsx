@@ -357,6 +357,11 @@ export function SiteHeader() {
                 muted: true,
                 onSelect: () => toast("Docs will be available soon"),
               },
+              {
+                label: "PyPI",
+                href: PYPI_URL,
+                description: "Install the CLI",
+              },
             ]}
           />
         </div>
@@ -992,11 +997,13 @@ export function InteractiveAuroraFooter() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <DocsConstructionButton
-              variant="footer"
-              wrapped={squircleReady}
-              onActivate={() => toast("Docs will be available soon")}
-            />
+            <div className="hidden sm:block">
+              <DocsConstructionButton
+                variant="footer"
+                wrapped={squircleReady}
+                onActivate={() => toast("Docs will be available soon")}
+              />
+            </div>
 
             <a
               href="/privacy"
@@ -1027,7 +1034,7 @@ export function InteractiveAuroraFooter() {
               target="_blank"
               rel="noreferrer"
               aria-label="audioreconstructor package on PyPI"
-              className="group relative inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
+              className="group relative hidden sm:inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-secondary/70 px-2.5 text-xs font-medium text-foreground/90 transition duration-200 ease-out hover:border-foreground/20 hover:bg-secondary hover:text-foreground active:scale-95 motion-reduce:transition-none pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
             >
               <PyPIIcon className="size-3.5 transition-transform duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:rotate-6 motion-reduce:transition-none motion-reduce:group-hover:transform-none" />
               <span>PyPI</span>

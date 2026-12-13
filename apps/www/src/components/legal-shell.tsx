@@ -1,4 +1,5 @@
 import { LegalDocument, PRIVACY_DOC, TERMS_DOC } from "@workspace/ui/components/legal-page";
+import { MobileResourceNav } from "@workspace/ui/components/mobile-resource-nav";
 import { Toaster } from "@workspace/ui/components/sonner";
 import { WorkspaceFooter } from "@workspace/ui/components/workspace-footer";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -29,12 +30,15 @@ export function LegalPageShell({ kind }: { kind: "privacy" | "terms" }) {
                 audioreconstruction
               </span>
             </a>
-            <a
-              href="https://app.audioreconstruction.dev"
-              className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              Open app
-            </a>
+            <div className="flex items-center gap-3">
+              <a
+                href="https://app.audioreconstruction.dev"
+                className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Open app
+              </a>
+              <MobileResourceNav />
+            </div>
           </div>
         </header>
 
