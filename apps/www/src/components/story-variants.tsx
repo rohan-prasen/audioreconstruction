@@ -57,7 +57,7 @@ export function SingleSpectrogramCard({
           <div
             role="group"
             aria-label="Spectrogram view presets"
-            className="inline-flex items-center gap-0.5 rounded-[7px] border border-border bg-secondary/70 p-0.5 font-mono text-xs tabular-nums"
+            className="inline-flex items-center gap-0.5 rounded-md border border-border bg-secondary/70 p-0.5 font-mono text-xs tabular-nums"
           >
             {SPECTROGRAM_PRESETS.map((preset) => {
               const isActive = Math.abs(splitPos - preset.val) < 0.03;
@@ -217,38 +217,25 @@ export function CleanInstallTerminal({
   if (layout === "deck") {
     return (
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background px-4 py-3.5 sm:px-5">
-          <div className="flex min-w-0 flex-1 items-center gap-3 overflow-x-auto">
-            <span className="shrink-0 font-mono text-xs text-signal select-none">$</span>
-            <code className="font-mono text-sm font-medium whitespace-nowrap text-foreground sm:text-base">
-              {current.install}
-            </code>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-md border border-border bg-secondary/70 p-0.5 font-mono text-[11px]">
-              {INSTALL_TABS.slice(0, 2).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  aria-pressed={activeTab === tab.id}
-                  className={cn(
-                    "rounded-[4px] px-2.5 py-1 transition-colors",
-                    activeTab === tab.id
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-            <CopyButton
-              value={current.install}
-              label={`Copy ${current.install}`}
-              silent
-              onCopy={() => toast("Copied to clipboard")}
-            />
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-mono text-xs text-muted-foreground">Package manager</span>
+          <div className="inline-flex rounded-md border border-border bg-secondary/70 p-0.5 font-mono text-[11px]">
+            {INSTALL_TABS.slice(0, 2).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                aria-pressed={activeTab === tab.id}
+                className={cn(
+                  "rounded-[4px] px-2.5 py-1 transition-colors",
+                  activeTab === tab.id
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -272,13 +259,12 @@ export function CleanInstallTerminal({
               cmd: current.enhance,
               note: "Writes a 44.1 kHz / 16-bit FLAC to keep.",
             },
-          ].map((step, idx) => (
+          ].map((step) => (
             <PixelCard
               key={step.num}
-              active={idx === 0}
               colors={pixelColors}
               className="min-h-[150px] rounded-lg border border-border bg-card/70"
-              fieldClassName={idx === 0 ? undefined : "translate-x-[14px]"}
+              fieldClassName="translate-x-[14px]"
             >
               <div className="flex h-full min-w-0 flex-col justify-between gap-2.5 p-3.5">
                 <div className="flex items-center justify-between gap-2">
@@ -300,9 +286,6 @@ export function CleanInstallTerminal({
             </PixelCard>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">
-          If copying fails, select the command and copy it manually.
-        </p>
       </div>
     );
   }
@@ -518,10 +501,7 @@ export function InstallMetaRow() {
         rel="noreferrer"
         className="group inline-flex items-center gap-1.5 text-xs font-medium text-foreground/85 transition-colors hover:text-foreground"
       >
-        <Star
-          className="size-3.5 fill-signal text-signal transition-transform duration-300 ease-out group-hover:scale-125 group-hover:rotate-[20deg] motion-reduce:transition-none"
-          aria-hidden="true"
-        />
+        <Star className="size-3.5 fill-signal text-signal" aria-hidden="true" />
         <span>Star on GitHub</span>
       </a>
     </div>
