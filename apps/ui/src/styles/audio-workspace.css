@@ -50,6 +50,15 @@ html.dark:has(.audio-workspace) {
   font-family: "Almarai", "Geist", system-ui, sans-serif;
 }
 
+.audio-workspace .audio-entry-heading {
+  font-family: "Geist", system-ui, sans-serif;
+  font-weight: 500;
+}
+
+.audio-auth-backdrop {
+  align-items: safe center !important;
+}
+
 .audio-workspace-content,
 .audio-workspace-content button,
 .audio-workspace-toaster,
