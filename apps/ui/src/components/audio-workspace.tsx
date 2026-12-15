@@ -194,7 +194,7 @@ export function WorkspaceTrack({
 }: {
   name: string;
   detail?: string;
-  state?: string;
+  state?: ReactNode;
   action?: ReactNode;
   progress?: number;
   ready?: boolean;
