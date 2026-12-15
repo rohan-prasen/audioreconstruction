@@ -144,7 +144,7 @@ export function AuthEntry({
                         </span>
                       </span>
                     </span>
-                    <span className="shrink-0 pt-1.5 font-mono text-xs text-muted-foreground tabular-nums">
+                    <span className="audio-quota-text shrink-0 pt-1.5 text-muted-foreground">
                       100 min / 24hrs
                     </span>
                   </Button>
@@ -171,7 +171,7 @@ export function AuthEntry({
                         </span>
                       </span>
                     </span>
-                    <span className="shrink-0 pt-1.5 font-mono text-xs text-muted-foreground tabular-nums">
+                    <span className="audio-quota-text shrink-0 pt-1.5 text-muted-foreground">
                       10 min / 24hrs
                     </span>
                   </Button>
