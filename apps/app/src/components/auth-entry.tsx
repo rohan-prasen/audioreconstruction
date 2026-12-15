@@ -2,10 +2,9 @@ import { UserButton, useAuth, useClerk } from "@clerk/react";
 import { Button } from "@workspace/ui/components/button";
 import { triggerThemeReveal } from "@workspace/ui/lib/theme-transition";
 import { WorkspaceShell } from "@workspace/ui/components/audio-workspace";
-import { DitherBackground } from "@workspace/ui/components/gooseui-dither-background";
 import { MotionReveal, MotionSwap } from "@workspace/ui/components/workspace-motion";
 import { DoorOpen, KeyRound, Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/components/theme-provider";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   getGuestToken,
@@ -53,7 +52,12 @@ export function AuthEntry({
   const signIn = () =>
     openSignIn({
       withSignUp: true,
-      appearance: { elements: { rootBox: "audio-auth-text audio-workspace-enter" } },
+      appearance: {
+        elements: {
+          rootBox: "audio-auth-text audio-workspace-enter",
+          modalBackdrop: "audio-auth-backdrop",
+        },
+      },
     });
 
   const actions = (
@@ -110,13 +114,12 @@ export function AuthEntry({
             className="audio-auth-text relative mx-auto mt-5 max-w-sm sm:mt-14"
             aria-labelledby="entry-heading"
           >
-            <DitherBackground className="fixed inset-0 -z-10" pixelSize={3} />
             <MotionReveal delay={0.04} y={8}>
-              <div className="overflow-hidden rounded-3xl border border-border bg-card/90 shadow-lg backdrop-blur-xl">
+              <div className="overflow-hidden rounded-2xl border border-border bg-card">
                 <div className="px-5 pt-6 pb-5 sm:px-6">
                   <h1
                     id="entry-heading"
-                    className="text-3xl font-bold tracking-[-0.035em] sm:text-[2.25rem]"
+                    className="audio-entry-heading text-3xl tracking-[-0.035em] sm:text-[2.25rem]"
                   >
                     Reconstruct your audio
                   </h1>
@@ -131,7 +134,7 @@ export function AuthEntry({
                     onClick={signIn}
                   >
                     <span className="flex items-start gap-3">
-                      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[var(--audio-signal)]/15 text-[var(--audio-signal)] shadow-sm ring-1 ring-[var(--audio-signal)]/20 transition-colors duration-200 ease-out group-hover/button:bg-[var(--audio-signal)]/25">
+                      <span className="mt-0.5 grid size-8 shrink-0 place-items-center text-muted-foreground">
                         <KeyRound aria-hidden="true" className="size-4" />
                       </span>
                       <span className="flex flex-col">
@@ -156,7 +159,7 @@ export function AuthEntry({
                     }}
                   >
                     <span className="flex items-start gap-3">
-                      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground shadow-sm ring-1 ring-foreground/10 transition-colors duration-200 ease-out group-hover/button:bg-foreground/10">
+                      <span className="mt-0.5 grid size-8 shrink-0 place-items-center text-muted-foreground">
                         <DoorOpen aria-hidden="true" className="size-4" />
                       </span>
                       <span className="flex flex-col">
@@ -176,8 +179,8 @@ export function AuthEntry({
                 <div className="px-5 py-4 sm:px-6">
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     {knownAccount
-                      ? "Guest access is disabled after signing in on this browser."
-                      : "Both options use the same reconstruction model."}
+                      ? "Guest access is disabled after signing in on this browser"
+                      : "Both options use the same reconstruction model"}
                   </p>
                 </div>
               </div>

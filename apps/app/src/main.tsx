@@ -4,12 +4,11 @@ import { BrowserRouter, Route, Routes, useNavigate } from "react-router";
 import { ClerkProvider } from "@clerk/react";
 import { shadcn } from "@clerk/ui/themes";
 import { Toaster } from "@workspace/ui/components/sonner";
-import { useTheme } from "next-themes";
 
 import "./index.css";
 import "@workspace/ui/audio-workspace.css";
 import "@workspace/ui/theme-transition.css";
-import { ThemeProvider } from "@/components/theme-provider";
+import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import HomePage from "@/pages/home";
 import NotFoundPage from "@/pages/not-found";
 import SignInPage from "@/pages/sign-in";
