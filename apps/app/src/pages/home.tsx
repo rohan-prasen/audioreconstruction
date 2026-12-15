@@ -81,12 +81,9 @@ function Workspace({
           <MotionReveal
             delay={0.04}
             y={6}
-            className="font-mono text-xs text-muted-foreground tabular-nums sm:text-right"
+            className="audio-quota-text text-muted-foreground sm:text-right"
           >
-            <span className="font-mono font-medium text-foreground tabular-nums">
-              {quota ? audioTime(quota.effectiveRemainingMs) : "—"}
-            </span>{" "}
-            audio time left
+            <span>{quota ? audioTime(quota.effectiveRemainingMs) : "—"}</span> audio time left
             <span className="ml-2 rounded-sm border px-1.5 py-0.5">
               {scope === "guest" ? "Guest" : "Signed in"}
             </span>
@@ -105,7 +102,7 @@ function Workspace({
       </div>
 
       {quota?.limitedBy === "network" && !guestResultsOnly && (
-        <p className="font-mono text-sm leading-relaxed text-muted-foreground tabular-nums">
+        <p className="audio-quota-text text-muted-foreground">
           Your network allowance is lower than your personal balance.
           {scope === "guest" ? " Sign in to use the separate signed-in allowance." : ""}
           {reset && (
@@ -120,7 +117,7 @@ function Workspace({
         quota.effectiveRemainingMs === 0 &&
         quota.limitedBy !== "network" &&
         !guestResultsOnly && (
-          <p className="font-mono text-sm text-muted-foreground tabular-nums">
+          <p className="audio-quota-text text-muted-foreground">
             No audio time is available right now.
             {reset && (
               <>
@@ -132,7 +129,7 @@ function Workspace({
           </p>
         )}
       {quota?.resetAt && quota.effectiveRemainingMs > 0 && !guestResultsOnly && (
-        <p className="font-mono text-xs text-muted-foreground tabular-nums">
+        <p className="audio-quota-text text-muted-foreground">
           Personal allowance resets in{" "}
           <WorkspaceCountdown key={quota.resetAt} deadline={quota.resetAt} /> (at{" "}
           {localTime(quota.resetAt)}).
@@ -141,7 +138,7 @@ function Workspace({
       <MotionAlert show={Boolean(state.quotaError && !guestResultsOnly)} alertKey="quota-error">
         <Alert>
           <CircleAlert />
-          <AlertDescription className="font-mono tabular-nums">
+          <AlertDescription className="audio-quota-text">
             {state.quotaError}{" "}
             <Button
               className="rounded-md transition-colors"
@@ -158,7 +155,7 @@ function Workspace({
       <MotionAlert show={Boolean(state.error)} alertKey="workspace-error">
         <Alert>
           <CircleAlert />
-          <AlertDescription className={state.errorResetAt ? "font-mono tabular-nums" : undefined}>
+          <AlertDescription className={state.errorResetAt ? "audio-quota-text" : undefined}>
             {state.error}
             {state.errorResetAt && (
               <>
@@ -269,7 +266,7 @@ function Workspace({
                       (quota &&
                       track.duration !== null &&
                       track.duration > quota.effectiveRemainingMs ? (
-                        <span className="font-mono">
+                        <span className="audio-quota-text">
                           This track may exceed your remaining allowance.
                         </span>
                       ) : undefined)
@@ -294,7 +291,7 @@ function Workspace({
               </MotionPresenceList>
             )}
             {quota && selectedMs > quota.effectiveRemainingMs && !pending && (
-              <p className="font-mono text-sm text-muted-foreground tabular-nums">
+              <p className="audio-quota-text text-muted-foreground">
                 Some tracks may exceed your remaining allowance. The server checks which tracks can
                 fit.
               </p>
@@ -345,7 +342,7 @@ function Workspace({
                 <MotionSwap stageKey={job.status} y={4}>
                   <h2 className="text-base font-semibold">{statusLabel[job.status]}</h2>
                   <p
-                    className={`mt-1 text-sm text-muted-foreground ${!active && job.expiresAt ? "font-mono tabular-nums" : ""}`}
+                    className={`mt-1 text-sm text-muted-foreground ${!active && job.expiresAt ? "audio-quota-text" : ""}`}
                   >
                     {job.status === "queued" &&
                       "The worker may take up to a minute to start. You can return to this browser to check on it."}
