@@ -535,18 +535,43 @@ export function useReconstruction(scope: string, token: Token) {
     }
   }
 
-  async function download(jobId: string, id: string) {
+  async function download(jobId: string, id: string, filename: string) {
     if (Date.now() < retryAt) return;
+    let savingToFile = false;
     try {
+      const picker = (
+        window as Window & {
+          showSaveFilePicker?: (options: {
+            suggestedName: string;
+            types: { description: string; accept: Record<string, string[]> }[];
+          }) => Promise<FileSystemFileHandle>;
+        }
+      ).showSaveFilePicker;
+      const handle = picker
+        ? await picker.call(window, {
+            suggestedName: `${filename.replace(/\.mp3$/i, "")}_reconstructed.flac`,
+            types: [{ description: "FLAC audio", accept: { "audio/flac": [".flac"] } }],
+          })
+        : null;
+      savingToFile = Boolean(handle);
       const result = await request<{ downloadUrl: string; filename: string }>(
         `${JOBS}/${jobId}/files/${id}/download`,
       );
+      if (handle) {
+        const response = await fetch(result.downloadUrl);
+        if (!response.ok || !response.body) throw new Error("Could not download the FLAC file");
+        const writable = await handle.createWritable();
+        await response.body.pipeTo(writable);
+        toast.success("FLAC saved", { id: `download-${id}` });
+        return;
+      }
       const link = document.createElement("a");
       link.href = result.downloadUrl;
       link.download = result.filename;
       link.click();
       toast.success("download started", { id: `download-${id}` });
     } catch (failure) {
+      if (failure instanceof DOMException && failure.name === "AbortError") return;
       if (failure instanceof ServiceError) {
         if (failure.message === "job_not_found") {
           forgetJob(jobId);
@@ -556,7 +581,12 @@ export function useReconstruction(scope: string, token: Token) {
           setPollVersion((version) => version + 1);
         }
       }
-      toast.error(errorMessage(failure), { id: `download-${id}` });
+      toast.error(
+        savingToFile && !(failure instanceof ServiceError)
+          ? "Could not save the FLAC. Check your connection and try again."
+          : errorMessage(failure),
+        { id: `download-${id}` },
+      );
       backoff(failure);
     }
   }

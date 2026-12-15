@@ -400,7 +400,7 @@ function Workspace({
                           variant="outline"
                           disabled={state.retrying}
                           aria-label={`Download FLAC for ${track.filename}`}
-                          onClick={() => void state.download(job.id, track.id)}
+                          onClick={() => void state.download(job.id, track.id, track.filename)}
                         >
                           <Download aria-hidden="true" /> <span>FLAC</span>
                         </Button>
