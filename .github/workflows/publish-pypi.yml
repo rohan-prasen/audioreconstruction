@@ -113,6 +113,7 @@ jobs:
             tar --no-same-owner -xf /tmp/libsndfile-1.2.2.tar.xz -C /tmp
             cmake -S /tmp/libsndfile-1.2.2 -B /tmp/libsndfile-build \
               -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
               -DCMAKE_INSTALL_PREFIX=/usr \
               -DCMAKE_INSTALL_LIBDIR=lib64 \
               -DBUILD_SHARED_LIBS=ON \
