@@ -13,7 +13,7 @@ Pick a track you haven’t played in years. `audioreconstruction` uses a trained
 
 Try it for free in your browser or run it locally from the command line.
 
-**[Try in your browser](https://audioreconstruction.vercel.app)** · **[Run locally with the CLI](#quick-start-cli)**
+**[Try in your browser](https://app.audioreconstruction.dev)** · **[Run locally with the CLI](#quick-start-cli)**
 
 **Input:** MP3 (128 / 256 / 320 kbps) &nbsp;|&nbsp; **Output:** FLAC &nbsp;|&nbsp; **Audio:** stereo, 44.1 kHz
 
