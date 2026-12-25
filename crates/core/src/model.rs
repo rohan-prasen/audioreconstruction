@@ -177,9 +177,10 @@ impl ReconstructionModel {
         // Anchor both paths before calling user progress code.
         let destination = directory.join(filename);
         check_destination(&identity, &destination).map_err(output_error)?;
-        let mut channels = audio::prepare(&input, self.config)
+        let (mut channels, input_peak) = audio::prepare(&input, self.config)
             .map_err(|error| ReconstructionError::Input(format!("{}: {error}", input.display())))?;
         self.reconstruct_prepared(&mut channels, progress)?;
+        audio::restore_level(&mut channels, input_peak);
         let metadata_warning = publish_output(&identity, &destination, |staged| {
             audio::write_flac(staged, &channels, self.config)?;
             metadata::copy(&input, staged)

@@ -74,7 +74,7 @@ def _reconstruct_sf(
     waveform = _load_audio_sf(
         input_path, target_sr=sr, channels=generator.cfg.in_channels
     )
-    peak = waveform.abs().max()
+    peak = float(waveform.abs().max())
     if peak > 0:
         waveform = waveform / peak
     seg_len = generator.cfg.segment_length
@@ -85,21 +85,25 @@ def _reconstruct_sf(
         inp = padded.unsqueeze(0).to(device)
         with torch.amp.autocast("cuda"):
             out = generator(inp)
-        return out.squeeze(0).cpu()[:, :length]
+        result = out.squeeze(0).cpu()[:, :length]
+    else:
+        chunks = []
+        for start in range(0, length, seg_len):
+            end = min(start + seg_len, length)
+            chunk = waveform[:, start:end]
+            if chunk.shape[-1] < seg_len:
+                chunk = torch.nn.functional.pad(chunk, (0, seg_len - chunk.shape[-1]))
+            inp = chunk.unsqueeze(0).to(device)
+            with torch.amp.autocast("cuda"):
+                out = generator(inp)
+            actual_len = min(seg_len, length - start)
+            chunks.append(out.squeeze(0).cpu()[:, :actual_len])
+        result = torch.cat(chunks, dim=-1)
 
-    chunks = []
-    for start in range(0, length, seg_len):
-        end = min(start + seg_len, length)
-        chunk = waveform[:, start:end]
-        if chunk.shape[-1] < seg_len:
-            chunk = torch.nn.functional.pad(chunk, (0, seg_len - chunk.shape[-1]))
-        inp = chunk.unsqueeze(0).to(device)
-        with torch.amp.autocast("cuda"):
-            out = generator(inp)
-        actual_len = min(seg_len, length - start)
-        chunks.append(out.squeeze(0).cpu()[:, :actual_len])
-
-    return torch.cat(chunks, dim=-1)
+    # Restore the input level the peak normalisation removed.
+    if peak > 0:
+        result = result * peak
+    return result
 
 
 app = FastAPI(

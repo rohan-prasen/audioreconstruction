@@ -53,7 +53,9 @@ class Reconstructor:
         Raises AudioRejected for unusable audio and TimeoutError when
         inference exceeds `timeout` seconds.
         """
-        segments = await asyncio.to_thread(self._segment, mp3_path, max_duration_s)
+        segments, input_peak = await asyncio.to_thread(
+            self._segment, mp3_path, max_duration_s
+        )
         results = await asyncio.wait_for(
             self._infer(segments),
             timeout=timeout,
@@ -66,6 +68,10 @@ class Reconstructor:
             axis=-1,
         )
         del segments, results
+        # Undo the peak normalisation the model needed; no limiter, the
+        # FLAC writer's PCM16 clipping remains the final guard.
+        if input_peak > 0:
+            combined = combined * input_peak
         await asyncio.to_thread(self._encode, combined, mp3_path, flac_path)
 
     async def _infer(self, segments):
@@ -77,7 +83,11 @@ class Reconstructor:
             )
         return results
 
-    def _segment(self, path: Path, max_duration_s: int) -> list[tuple[np.ndarray, int]]:
+    def _segment(
+        self, path: Path, max_duration_s: int
+    ) -> tuple[list[tuple[np.ndarray, int]], float]:
+        """Segment peak-normalised audio; also return the original peak
+        so the caller can restore the input level."""
         cfg = self._cfg
         info = sf.info(str(path))
         if info.frames / info.samplerate > max_duration_s:
@@ -88,7 +98,7 @@ class Reconstructor:
         waveform = load_audio_sf(
             path, target_sr=cfg.sample_rate, channels=cfg.in_channels
         )
-        peak = np.abs(waveform).max()
+        peak = float(np.abs(waveform).max())
         if peak > 0:
             waveform /= peak
 
@@ -100,7 +110,7 @@ class Reconstructor:
             if actual_len < seg_len:
                 chunk = np.pad(chunk, ((0, 0), (0, seg_len - actual_len)))
             segments.append((chunk, actual_len))
-        return segments
+        return segments, peak
 
     def _encode(self, audio: np.ndarray, src_mp3: Path, flac_path: Path) -> None:
         write_flac(audio, flac_path, self._cfg.sample_rate)

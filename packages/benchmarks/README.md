@@ -1,41 +1,54 @@
-# Test — Audio Similarity Evaluation
+# Benchmarks — audio similarity evaluation
 
-Scripts for comparing audio signal similarity between file pairs. Useful for evaluating reconstruction quality against original lossless sources.
+Scripts for comparing audio against a lossless reference, with
+**sample-accurate time alignment before every metric** (MP3 encoder
+delay and model offsets otherwise destroy SNR). Shared code lives in
+[`metrics.py`](metrics.py); it needs only `numpy` + `soundfile`.
 
-> Requires all Python dependencies installed. See the [root README](../README.md) for setup.
+The rule these scripts enforce: **a reconstruction only counts as an
+improvement on a metric if it beats the MP3 it started from.** Always
+run the MP3 baseline next to the reconstruction. There are no
+"near-identical / transparent / high fidelity" verdicts — those labels
+were removed because the old spectrogram-similarity metric behind them
+flattened stereo channels together and reported >99% for audibly
+different audio.
 
-## FLAC-to-FLAC Comparison
-
-Compare an original FLAC against a reconstructed FLAC:
-
-```bash
-uv run python -m benchmarks.eval_flac "path/to/original.flac" "path/to/reconstructed.flac"
-```
-
-### Sample Output
-
-```
-                  Comparison Results
-┏━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━━━━┓
-┃ Metric                 ┃    Value ┃ Interpretation ┃
-┡━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━━━┩
-│ SNR                    │ 12.29 dB │ Moderate       │
-│ Spectrogram Similarity │   99.68% │ Near-identical │
-│ Duration               │   203.8s │ 2ch @ 44100 Hz │
-└────────────────────────┴──────────┴────────────────┘
-```
-
-## FLAC-to-MP3 Comparison
-
-Compare a FLAC reference against an MP3 (measures compression loss):
+## Reproduce the README benchmark
 
 ```bash
-uv run python -m benchmarks.eval_mp3 "path/to/reference.flac" "path/to/compressed.mp3"
+uv run python -m benchmarks.run_benchmark --workdir /tmp/audio-bench
 ```
 
-## Metrics
+Downloads three rights-cleared lossless tracks (SHA-256 verified),
+cuts fixed 30 s excerpts, encodes MP3 at 128/256/320 kbps with
+ffmpeg/libmp3lame, reconstructs with the published `audioreconstructor`
+CLI, and writes `results/results.json` + `results/results.md`.
+Method, sources and licences are documented in
+[`run_benchmark.py`](run_benchmark.py). All three tracks are classical —
+a stated limitation, not a hidden one.
 
-| Metric | What it measures |
-|--------|-----------------|
-| SNR | Signal-to-noise ratio in dB |
-| Spectrogram Similarity | Frequency-domain similarity (%) |
+## Compare a file pair
+
+```bash
+# Reconstruction vs original
+uv run python -m benchmarks.eval_flac original.flac reconstructed.flac
+# The MP3 baseline it must beat (decode first if your libsndfile
+# cannot read MP3: ffmpeg -i input.mp3 input.wav)
+uv run python -m benchmarks.eval_mp3 original.flac input.mp3
+```
+
+Both print aligned lag, SNR (no gain adjustment), SI-SDR (gain-free),
+log-spectral distance, and per-band energy error / band SNR
+(0–12, 12–16, 16–20, 20–22.05 kHz). The high bands are where MP3
+lowpass removes content and where the model estimates it back, so they
+are the most informative part of the report.
+
+## Lower-level metrics
+
+| Module | Metric | Notes |
+|---|---|---|
+| `snr.py` | SNR (dB) | No gain adjustment. Higher = closer. |
+| `si_sdr.py` | SI-SDR (dB) | Gain-free. Report next to SNR, not instead. |
+| `lsd.py` | Log-spectral distance (dB) | Per channel. Lower = closer. Values from the old implementation (mono, unaligned, missing ×10) are not comparable. |
+| `mel_ssim.py` | Mel-spectrogram SSIM | Custom metric, kept for continuity. Not used in the README benchmark. |
+| `pesq.py` | PESQ | **Speech metric** (16 kHz mono max, range −0.5…4.5). Not meaningful as a music headline and not used in the README benchmark; kept for speech experiments. Optional dependency. |

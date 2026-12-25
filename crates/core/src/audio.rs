@@ -4,7 +4,10 @@ use sndfile_sys as sf;
 
 use crate::{ModelConfig, resample};
 
-pub(crate) fn prepare(path: &Path, config: ModelConfig) -> io::Result<Vec<Vec<f32>>> {
+/// Loads, resamples and peak-normalises input for the model (which was
+/// trained on peak-normalised pairs), returning the channels and the
+/// original peak so the caller can restore the input level afterwards.
+pub(crate) fn prepare(path: &Path, config: ModelConfig) -> io::Result<(Vec<Vec<f32>>, f32)> {
     let mut info = sf::SF_INFO {
         frames: 0,
         samplerate: 0,
@@ -49,11 +52,12 @@ pub(crate) fn prepare(path: &Path, config: ModelConfig) -> io::Result<Vec<Vec<f3
         return Err(invalid("input audio contains no frames"));
     }
     resample::polyphase(&mut audio, rate, config.sample_rate())?;
-    normalize(&mut audio)?;
-    Ok(audio)
+    let peak = normalize(&mut audio)?;
+    Ok((audio, peak))
 }
 
-fn normalize(audio: &mut [Vec<f32>]) -> io::Result<()> {
+/// Peak-normalises in place, returning the original peak (0.0 for silence).
+fn normalize(audio: &mut [Vec<f32>]) -> io::Result<f32> {
     let mut peak = 0.0_f32;
     for sample in audio.iter().flatten() {
         if !sample.is_finite() {
@@ -66,7 +70,19 @@ fn normalize(audio: &mut [Vec<f32>]) -> io::Result<()> {
             *sample /= peak;
         }
     }
-    Ok(())
+    Ok(peak)
+}
+
+/// Scales a reconstruction made from peak-normalised input back to the
+/// input's original level. Silence (peak 0) is left untouched. No limiter:
+/// if the model overshoots and the input peak was near 1.0, write_flac's
+/// libsndfile clipping to PCM16 remains the final guard, as before.
+pub(crate) fn restore_level(audio: &mut [Vec<f32>], peak: f32) {
+    if peak > 0.0 {
+        for sample in audio.iter_mut().flatten() {
+            *sample *= peak;
+        }
+    }
 }
 
 pub(crate) fn write_flac(path: &Path, audio: &[Vec<f32>], config: ModelConfig) -> io::Result<()> {

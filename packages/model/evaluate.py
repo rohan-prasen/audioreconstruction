@@ -41,6 +41,7 @@ def reconstruct(
 ) -> torch.Tensor:
     sr = generator.cfg.sample_rate
     waveform = load_audio(input_path, target_sr=sr, channels=generator.cfg.in_channels)
+    input_peak = float(waveform.abs().max())
     waveform = normalize_audio(waveform)
     seg_len = generator.cfg.segment_length
     length = waveform.shape[-1]
@@ -50,21 +51,26 @@ def reconstruct(
         inp = padded.unsqueeze(0).to(device)
         with torch.amp.autocast("cuda"):
             out = generator(inp)
-        return out.squeeze(0).cpu()[:, :length]
+        result = out.squeeze(0).cpu()[:, :length]
+    else:
+        chunks = []
+        for start in range(0, length, seg_len):
+            end = min(start + seg_len, length)
+            chunk = waveform[:, start:end]
+            if chunk.shape[-1] < seg_len:
+                chunk = torch.nn.functional.pad(chunk, (0, seg_len - chunk.shape[-1]))
+            inp = chunk.unsqueeze(0).to(device)
+            with torch.amp.autocast("cuda"):
+                out = generator(inp)
+            actual_len = min(seg_len, length - start)
+            chunks.append(out.squeeze(0).cpu()[:, :actual_len])
+        result = torch.cat(chunks, dim=-1)
 
-    chunks = []
-    for start in range(0, length, seg_len):
-        end = min(start + seg_len, length)
-        chunk = waveform[:, start:end]
-        if chunk.shape[-1] < seg_len:
-            chunk = torch.nn.functional.pad(chunk, (0, seg_len - chunk.shape[-1]))
-        inp = chunk.unsqueeze(0).to(device)
-        with torch.amp.autocast("cuda"):
-            out = generator(inp)
-        actual_len = min(seg_len, length - start)
-        chunks.append(out.squeeze(0).cpu()[:, :actual_len])
-
-    return torch.cat(chunks, dim=-1)
+    # Restore the input level the peak normalisation removed, so files
+    # written from this result match the source level.
+    if input_peak > 0:
+        result = result * input_peak
+    return result
 
 
 def compute_metrics(
@@ -154,7 +160,11 @@ def main(
                     channels=generator.cfg.in_channels,
                 )
                 ref_audio = normalize_audio(ref_audio)
-                metrics = compute_metrics(result, ref_audio, generator.cfg.sample_rate)
+                # Metrics compare peak-normalised signals (as before);
+                # the file written above keeps the restored input level.
+                metrics = compute_metrics(
+                    normalize_audio(result), ref_audio, generator.cfg.sample_rate
+                )
                 table.add_row(
                     f.name, f"{metrics['snr_db']:.2f}", f"{metrics['pesq']:.3f}"
                 )
