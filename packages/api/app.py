@@ -93,7 +93,9 @@ class ServeRequest(BaseModel):
 def _preprocess_audio(
     input_path: Path,
     cfg,
-) -> list[tuple[torch.Tensor, int]]:
+) -> tuple[list[tuple[torch.Tensor, int]], float]:
+    """Segment peak-normalised audio for the model; also return the
+    original peak so the caller can restore the input level."""
     info = sf.info(str(input_path))
     duration = info.frames / info.samplerate
     if duration > 360:
@@ -103,7 +105,7 @@ def _preprocess_audio(
         input_path, target_sr=cfg.sample_rate, channels=cfg.in_channels
     )
 
-    peak = waveform.abs().max()
+    peak = float(waveform.abs().max())
     if peak > 0:
         waveform = waveform / peak
 
@@ -123,7 +125,7 @@ def _preprocess_audio(
             segments.append((chunk, min(seg_len, length - start)))
 
     del waveform
-    return segments
+    return segments, peak
 
 
 def _encode_flac(
@@ -264,7 +266,7 @@ async def model_serve(request: Request, body: ServeRequest):
         await loop.run_in_executor(None, download_to_path, blob_name, mp3_path)
 
         try:
-            segments = await loop.run_in_executor(
+            segments, input_peak = await loop.run_in_executor(
                 None, _preprocess_audio, mp3_path, cfg
             )
         except ValueError as exc:
@@ -283,6 +285,10 @@ async def model_serve(request: Request, body: ServeRequest):
 
         combined = torch.cat(trimmed, dim=-1) if len(trimmed) > 1 else trimmed[0]
         del trimmed
+        # Undo the peak normalisation the model needed; no limiter, the
+        # FLAC writer's PCM16 clipping remains the final guard.
+        if input_peak > 0:
+            combined = combined * input_peak
 
         if torch.cuda.is_available():
             torch.cuda.empty_cache()

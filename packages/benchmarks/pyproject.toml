@@ -4,15 +4,12 @@ version = "1.0.0"
 description = "Benchmarks for the audioreconstruction project."
 requires-python = ">=3.12"
 dependencies = [
-    "click>=8.4.0",
     "numpy>=1.26",
-    "pesq>=0.0.4",
-    "rich>=15.0.0",
     "soundfile>=0.13.1",
-    "torch>=2.12.0",
-    "torchaudio>=2.11.0",
-    "torchcodec>=0.12.0",
 ]
+
+[project.optional-dependencies]
+pesq = ["pesq>=0.0.4"]
 
 [build-system]
 requires = ["setuptools>=77"]

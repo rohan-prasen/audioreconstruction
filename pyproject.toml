@@ -1,7 +1,7 @@
 [project]
 name = "audioreconstruction"
 version = "2.0.1"
-description = "An adversarial neural network that restores the high fidelity audio lost during lossy compression"
+description = "A GAN that estimates detail lost in MP3 compression and exports FLAC (browser demo + pip CLI)"
 license = "MIT AND GPL-2.0-or-later"
 readme = "README.md"
 requires-python = ">=3.12"

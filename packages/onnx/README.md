@@ -128,11 +128,13 @@ What it does, matching `packages/model/evaluate.py`'s pipeline exactly:
 2. Coerces to the model's channel count (mono → stereo duplication, extra channels dropped).
 3. Resamples to 44100 Hz with `scipy.signal.resample_poly` if needed (most MP3s are
    already 44100 Hz, so this path rarely triggers).
-4. Peak-normalizes (divides by max absolute sample).
+4. Peak-normalizes (divides by max absolute sample), remembering the
+   original peak.
 5. Splits into non-overlapping 131072-sample chunks (last chunk zero-padded), runs each
    through the ONNX session, truncates padding, concatenates — **no overlap-add/crossfade**,
    same as the reference PyTorch implementation.
-6. Writes the result as FLAC via `soundfile`.
+6. Rescales the result by the original input peak, restoring the input
+   level, then writes it as FLAC via `soundfile`.
 7. Copies ID3 tags (title/artist/album/genre/etc.) and cover art from the source MP3
    onto the output FLAC's Vorbis comments via `mutagen` — without this step every
    enhanced track would lose its metadata in a music player's library view.

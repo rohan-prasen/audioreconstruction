@@ -15,43 +15,112 @@ Try it for free in your browser or run it locally from the command line.
 
 **[Try in your browser](https://audioreconstruction.vercel.app)** · **[Run locally with the CLI](#quick-start-cli)**
 
-**Input:** MP3 (128 / 256 / 320 kbps) &nbsp;|&nbsp; **Output:** FLAC (~800+ kbps effective bitrate) &nbsp;|&nbsp; **Audio:** stereo, 44.1 kHz
+**Input:** MP3 (128 / 256 / 320 kbps) &nbsp;|&nbsp; **Output:** FLAC &nbsp;|&nbsp; **Audio:** stereo, 44.1 kHz
 
-## Reconstruction quality
+> FLAC is just the container. A bigger file is not recovered quality — the
+> model *estimates* detail MP3 discarded; it cannot get the original back.
+> The benchmark below shows exactly where that estimate helps and where it
+> doesn't. (The published 2.0.1 CLI also failed to restore the input
+> level after peak-normalising for the model, so quiet tracks came out
+> louder; that is fixed in source for the next release — see below.)
 
-The model reconstructed MP3 encodes of a lossless FLAC at three bitrates. Each reconstruction was scored against the original with [`packages/benchmarks/eval_flac.py`](packages/benchmarks/eval_flac.py).
+## Hear it first
 
-**Results from one 30-second demo track**
+12-second excerpts from the benchmark tracks below: 128 kbps MP3 in,
+reconstruction out, gain-matched to the original level for a fair listen.
 
-| Source MP3 | SNR vs. original | Spectrogram similarity |
-| ---------- | ---------------: | ---------------------: |
-| 128 kbps   | 16.78 dB         | 99.56 %                |
-| 256 kbps   | 22.62 dB         | 99.96 %                |
-| 320 kbps   | 20.46 dB         | 99.98 %                |
+| Track | MP3 input (128 kbps) | Reconstructed FLAC |
+| ----- | -------------------- | ------------------ |
+| Mozart — Symphony No. 40, I. Molto allegro (Musopen Symphony, public domain) | [MP3](media/samples/clips/mozart40_128_before.mp3) | [FLAC](media/samples/clips/mozart40_128_after.flac) |
+| Bach — Goldberg Variations, Aria (Kimiko Ishizaka, CC0) | [MP3](media/samples/clips/goldberg_128_before.mp3) | [FLAC](media/samples/clips/goldberg_128_after.flac) |
 
-**Full-track comparison on “Thriller” (128 kbps)**
+Then try your own file: **[in the browser](https://audioreconstruction.vercel.app)**
+or `pip install audioreconstructor` ([Quick Start](#quick-start-cli)).
 
-| Metric vs. the original FLAC | MP3 input | Reconstructed FLAC |
-| ---------------------------- | --------: | -----------------: |
-| SNR                          |  17.53 dB |           12.01 dB |
-| Wideband PESQ                |      4.58 |               4.58 |
+## Reconstruction quality — the honest numbers
 
-SNR changed by **−5.52 dB** across the aligned recording, with no gain adjustment. Wideband PESQ is a speech-quality metric shown here as a supplementary score on 16 kHz mono audio.
+Short version: **on fidelity metrics, the reconstruction does not beat the
+MP3 it started from.** At 128 kbps it comes close; at 256/320 kbps the MP3
+is already so close to the original on these tracks that the model only
+moves away from it. What the model demonstrably does at 128 kbps is put
+high-frequency *energy* back where MP3 lowpass removed it — plausible
+energy, not the original signal. Whether that sounds better is a listening
+question, which is why the clips above come before the table.
 
-> **Reproduce the FLAC comparison:** transcode any lossless FLAC to MP3, reconstruct it, then run
-> `uv run python -m benchmarks.eval_flac original.flac reconstructed.flac`.
+Mean over three 30-second excerpts (per-track values in
+[`packages/benchmarks/results/results.md`](packages/benchmarks/results/results.md),
+raw data in `results.json` next to it). SI-SDR is gain-free waveform
+closeness (higher = closer); LSD is log-spectral distance after gain
+matching (lower = closer). Every number is scored against the lossless
+excerpt after sample-accurate time alignment, with the MP3 baseline beside
+the reconstruction — the comparison the old version of this section omitted.
 
-### Hear it (before / after)
+| Source MP3 | MP3 SI-SDR | Recon SI-SDR | MP3 LSD | Recon LSD |
+| ---------- | ---------: | -----------: | ------: | --------: |
+| 128 kbps   |   34.21 dB |     33.38 dB | 1.31 dB |   1.36 dB |
+| 256 kbps   |   49.94 dB |     41.35 dB | 0.38 dB |   0.56 dB |
+| 320 kbps   |   54.68 dB |     41.93 dB | 0.23 dB |   0.46 dB |
 
-Three excerpts from Michael Jackson’s “Bad,” each comparing the 128 kbps MP3 input with the reconstructed FLAC.
+Plain SNR (no gain adjustment) tells the level story instead: mean MP3 SNR
+24.52 / 49.94 / 54.68 dB at 128/256/320 kbps vs reconstruction
+−0.31 / −0.42 / −0.41 dB. Those reconstruction numbers were measured on
+`audioreconstructor` 2.0.1, which peak-normalised its input for the model
+and never restored the original level, so quiet tracks came out much
+louder. That bug is fixed in source (every inference path now rescales
+the output by the input peak; it ships with the next release), and plain
+SNR will improve once a fixed version is benchmarked. The gain-free
+metrics above (SI-SDR, gain-matched LSD, high-frequency energy) are
+unaffected by the fix, which is why they are the headline.
 
-| Excerpt | MP3 input | Reconstructed FLAC |
-| ------- | --------- | ------------------ |
-| 1:00–1:12 | [MP3](https://raw.githubusercontent.com/rohan-prasen/audioreconstruction/main/media/samples/clips/sample1_before.mp3) | [FLAC](https://raw.githubusercontent.com/rohan-prasen/audioreconstruction/main/media/samples/clips/sample1_after.flac) |
-| 1:50–2:02 | [MP3](https://raw.githubusercontent.com/rohan-prasen/audioreconstruction/main/media/samples/clips/sample2_before.mp3) | [FLAC](https://raw.githubusercontent.com/rohan-prasen/audioreconstruction/main/media/samples/clips/sample2_after.flac) |
-| 3:10–3:22 | [MP3](https://raw.githubusercontent.com/rohan-prasen/audioreconstruction/main/media/samples/clips/sample3_before.mp3) | [FLAC](https://raw.githubusercontent.com/rohan-prasen/audioreconstruction/main/media/samples/clips/sample3_after.flac) |
+**Where the estimate does something measurable — 16–20 kHz energy at
+128 kbps** (gain-matched, dB relative to the lossless excerpt; 0 = same
+energy as the original):
 
-Browse all six files in [`media/samples/clips/`](media/samples/clips/).
+| Track | MP3 input | Reconstructed |
+| ----- | --------: | ------------: |
+| Goldberg Variations (piano) | −6.48 dB | −1.45 dB |
+| Mozart Symphony No. 40 (orchestra) | −18.10 dB | −7.17 dB |
+| Palestrina, Missa Papae Marcelli (choir) | −6.49 dB | −5.85 dB |
+
+But band SNR in that range gets *worse* (mean −0.17 dB for the MP3 vs
+−0.96 dB reconstructed, gain-matched): the added high frequencies have
+roughly the right amount of energy, not the right waveform. Estimated,
+not recovered — exactly what the first line of this README says.
+
+<details>
+<summary>Methodology (reproduce it yourself)</summary>
+
+- **Sources (rights-cleared, SHA-256 verified):**
+  [Goldberg Variations Aria, Kimiko Ishizaka, CC0](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_01_Aria.flac),
+  [Mozart Symphony No. 40 I, Musopen Symphony, public domain](https://commons.wikimedia.org/wiki/File:Mozart_-_Symphony_No._40_in_G_minor,_K550_-_I._Molto_allegro_(Musopen_Symphony).flac),
+  [Palestrina Missa Papae Marcelli Kyrie, CC0](https://commons.wikimedia.org/wiki/File:Missa_Papae_Marcelli_-_I._Kyrie.flac).
+  Fixed 30 s excerpt from 1:00 in each, resampled to 44.1 kHz stereo
+  (the mono Palestrina recording is duplicated to both channels).
+- **Encode:** ffmpeg/libmp3lame CBR 128/256/320 kbps, 44.1 kHz stereo.
+  **Decode:** ffmpeg to WAV, then reconstruct with the published
+  `audioreconstructor` 2.0.1 CLI — the same ONNX model users get. (The
+  2.0.1 Linux wheel cannot decode MP3 itself due to an old bundled
+  libsndfile, so the benchmark feeds it the decoded WAV; see
+  `packages/benchmarks/run_benchmark.py`.)
+- **Scoring:** FFT cross-correlation alignment (±100 ms) before every
+  metric; SNR, SI-SDR, LSD and per-band energy/error from
+  [`packages/benchmarks/metrics.py`](packages/benchmarks/metrics.py).
+  No PESQ headline: PESQ is a 16 kHz mono *speech* metric and discards
+  the frequencies this project estimates. No "spectrogram similarity %":
+  the old metric flattened stereo channels together and reported >99%
+  for audibly different audio, so it was removed.
+- **Reproduce:**
+  `uv run python -m benchmarks.run_benchmark --workdir /tmp/audio-bench`
+  regenerates the table and `results.json` from the source files.
+
+</details>
+
+**Limitations, plainly:** three classical excerpts only (piano, orchestra,
+choir — no pop, jazz or electronic material, where MP3 artefacts and this
+model may behave differently); no controlled listening test, so "sounds
+better" is unproven either way; the benchmarked 2.0.1 output level was
+peak-normalised rather than preserved (fixed in source, pending release);
+and at 256 kbps and above these results say keep your MP3.
 
 ---
 
@@ -81,7 +150,7 @@ There are **three independent ways** to use this project. Choose by how much you
 
 | Path | For whom | What you run | Needs a GPU? |
 | ---- | -------- | ------------ | ------------ |
-| **1. CLI (pip)** | Anyone who just wants better audio | `pip install audioreconstructor` → runs a downloaded ONNX model locally | No |
+| **1. CLI (pip)** | Anyone who wants to run it locally | `pip install audioreconstructor` → runs a downloaded ONNX model locally | No |
 | **2. Hosted web app** | Non-technical users | Open the site, drop an MP3, download the FLAC | No (runs on our GPU) |
 | **3. Self-host / develop** | Contributors & tinkerers | Clone the repo, run the FastAPI server + React frontend, or train the model | Training: yes. Inference: optional |
 
@@ -144,7 +213,7 @@ audioreconstruction/
 ├── packages/
 │   ├── api/               # Production FastAPI app, Azure uploads and CUDA image
 │   ├── backend/           # Local multipart inference server
-│   ├── benchmarks/        # PESQ, SNR, LSD, SI-SDR and Mel-SSIM evaluation
+│   ├── benchmarks/        # Aligned SNR, SI-SDR, LSD, per-band evaluation + reproducible benchmark
 │   ├── model/             # PyTorch model, data prep, training and checkpoint export
 │   └── onnx/              # ONNX export, torch-free inference and PyInstaller spec
 ├── crates/                # Rust CLI, core, TUI and PyO3 bindings
@@ -258,7 +327,7 @@ uv run python -m model.evaluate --checkpoint packages/model/checkpoints/best \
   --input data/lossy/128/ --output output/ --reference data/lossless/
 ```
 
-`evaluate` computes **PESQ** and **SNR** when references are supplied. The `packages/benchmarks/`
+`evaluate` computes **PESQ** (a speech metric — supplementary only) and **SNR** when references are supplied. The `packages/benchmarks/`
 directory holds standalone similarity CLIs (not a pytest suite) for comparing file pairs:
 
 ```bash
@@ -315,7 +384,7 @@ cargo test --workspace --locked
 | Deployment | Google Cloud Run (NVIDIA L4), Azure Blob      |
 | Frontend   | React 19, Vite 8, Tailwind CSS 4, Framer Motion |
 | CLI        | Rust (ONNX Runtime, Ratatui), Maturin + PyO3    |
-| Metrics    | PESQ, SNR, LSD, SI-SDR, Mel-SSIM                 |
+| Metrics    | SNR, SI-SDR, LSD, per-band error (aligned)       |
 | Tooling    | uv (Python), pnpm (JS), Cargo (Rust), Ruff      |
 
 ## Key Constraints

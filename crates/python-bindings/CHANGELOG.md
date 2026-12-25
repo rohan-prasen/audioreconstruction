@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fix output level: reconstruction now restores the input's original peak
+  after peak-normalising for the model, so quiet tracks no longer come
+  out much louder than the source.
+
 ## 2.0.1
 
 - Fix TUI banner spacing so the full frame remains visible.

@@ -332,27 +332,22 @@ name = "audioreconstruction-benchmarks"
 version = "1.0.0"
 source = { editable = "packages/benchmarks" }
 dependencies = [
-    { name = "click" },
     { name = "numpy" },
-    { name = "pesq" },
-    { name = "rich" },
     { name = "soundfile" },
-    { name = "torch" },
-    { name = "torchaudio" },
-    { name = "torchcodec" },
+]
+
+[package.optional-dependencies]
+pesq = [
+    { name = "pesq" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "click", specifier = ">=8.4.0" },
     { name = "numpy", specifier = ">=1.26" },
-    { name = "pesq", specifier = ">=0.0.4" },
-    { name = "rich", specifier = ">=15.0.0" },
+    { name = "pesq", marker = "extra == 'pesq'", specifier = ">=0.0.4" },
     { name = "soundfile", specifier = ">=0.13.1" },
-    { name = "torch", specifier = ">=2.12.0" },
-    { name = "torchaudio", specifier = ">=2.11.0" },
-    { name = "torchcodec", specifier = ">=0.12.0" },
 ]
+provides-extras = ["pesq"]
 
 [[package]]
 name = "audioreconstruction-gcp"

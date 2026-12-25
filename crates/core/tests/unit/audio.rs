@@ -35,10 +35,26 @@ fn writes_clipped_pcm16_flac() {
 #[test]
 fn normalization_preserves_balance_and_handles_silence() {
     let mut audio = [vec![0.0, -0.5], vec![0.0, 0.25]];
-    normalize(&mut audio).unwrap();
+    assert_eq!(normalize(&mut audio).unwrap(), 0.5);
     assert_eq!(audio, [vec![0.0, -1.0], vec![0.0, 0.5]]);
     let mut silence = [vec![0.0], vec![0.0]];
-    normalize(&mut silence).unwrap();
+    assert_eq!(normalize(&mut silence).unwrap(), 0.0);
     assert_eq!(silence, [vec![0.0], vec![0.0]]);
     assert!(normalize(&mut [vec![f32::INFINITY]]).is_err());
+}
+
+#[test]
+fn restore_level_preserves_input_peak_and_balance() {
+    // Quiet input (peak 0.1): reconstruction must come back quiet, with
+    // the channel balance of the normalised model output intact.
+    let mut quiet = [vec![0.0, -1.0], vec![0.0, 0.5]];
+    restore_level(&mut quiet, 0.1);
+    assert_eq!(quiet, [vec![0.0, -0.1], vec![0.0, 0.05]]);
+    // Full-scale input is unchanged; silence stays silent.
+    let mut loud = [vec![1.0, -0.5], vec![0.25, 0.0]];
+    restore_level(&mut loud, 1.0);
+    assert_eq!(loud, [vec![1.0, -0.5], vec![0.25, 0.0]]);
+    let mut silence = [vec![0.0], vec![0.0]];
+    restore_level(&mut silence, 0.0);
+    assert_eq!(silence, [vec![0.0], vec![0.0]]);
 }

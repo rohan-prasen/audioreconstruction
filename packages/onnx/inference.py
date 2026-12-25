@@ -85,11 +85,13 @@ def load_audio(path: Path, target_sr: int, channels: int) -> np.ndarray:
     return waveform.astype(np.float32)
 
 
-def normalize_audio(waveform: np.ndarray) -> np.ndarray:
-    peak = np.abs(waveform).max()
+def normalize_audio(waveform: np.ndarray) -> tuple[np.ndarray, float]:
+    """Peak-normalise for the model, returning the original peak so the
+    caller can restore the input level on the reconstruction."""
+    peak = float(np.abs(waveform).max())
     if peak > 0:
         waveform = waveform / peak
-    return waveform
+    return waveform, peak
 
 
 def read_id3v1(path: Path) -> dict[str, str] | None:
@@ -210,7 +212,7 @@ def convert(
     channels = cfg["in_channels"]
 
     waveform = load_audio(input_path, sample_rate, channels)
-    waveform = normalize_audio(waveform)
+    waveform, input_peak = normalize_audio(waveform)
     length = waveform.shape[-1]
 
     session = create_session(model_path, resolve_providers(provider))
@@ -229,6 +231,10 @@ def convert(
         print(f"PROGRESS {int((i + 1) / total_chunks * 100)}", flush=True)
 
     result = np.concatenate(chunks_out, axis=-1)
+    # Undo the peak normalisation the model needed; no limiter, the FLAC
+    # writer's PCM16 clipping remains the final guard.
+    if input_peak > 0:
+        result = result * input_peak
     sf.write(str(output_path), result.T, sample_rate, format="FLAC")
     copy_metadata(input_path, output_path)
     print(f"DONE {output_path}", flush=True)
