@@ -20,9 +20,9 @@ Try it for free in your browser or run it locally from the command line.
 > FLAC is just the container. A bigger file is not recovered quality — the
 > model *estimates* detail MP3 discarded; it cannot get the original back.
 > The benchmark below shows exactly where that estimate helps and where it
-> doesn't. (The published 2.0.1 CLI also failed to restore the input
+> doesn't. (The benchmarked 2.0.1 CLI also failed to restore the input
 > level after peak-normalising for the model, so quiet tracks came out
-> louder; that is fixed in source for the next release — see below.)
+> louder; that is fixed in 2.0.2 — see below.)
 
 ## Hear it first
 
@@ -66,8 +66,8 @@ Plain SNR (no gain adjustment) tells the level story instead: mean MP3 SNR
 −0.31 / −0.42 / −0.41 dB. Those reconstruction numbers were measured on
 `audioreconstructor` 2.0.1, which peak-normalised its input for the model
 and never restored the original level, so quiet tracks came out much
-louder. That bug is fixed in source (every inference path now rescales
-the output by the input peak; it ships with the next release), and plain
+louder. That bug is fixed in 2.0.2 (every inference path now rescales
+the output by the input peak), and plain
 SNR will improve once a fixed version is benchmarked. The gain-free
 metrics above (SI-SDR, gain-matched LSD, high-frequency energy) are
 unaffected by the fix, which is why they are the headline.
@@ -99,8 +99,9 @@ not recovered — exactly what the first line of this README says.
 - **Encode:** ffmpeg/libmp3lame CBR 128/256/320 kbps, 44.1 kHz stereo.
   **Decode:** ffmpeg to WAV, then reconstruct with the published
   `audioreconstructor` 2.0.1 CLI — the same ONNX model users get. (The
-  2.0.1 Linux wheel cannot decode MP3 itself due to an old bundled
-  libsndfile, so the benchmark feeds it the decoded WAV; see
+  2.0.1 Linux wheel could not decode MP3 itself due to an old bundled
+  libsndfile — fixed in 2.0.2 — so the benchmark feeds it the decoded
+  WAV; see
   `packages/benchmarks/run_benchmark.py`.)
 - **Scoring:** FFT cross-correlation alignment (±100 ms) before every
   metric; SNR, SI-SDR, LSD and per-band energy/error from
@@ -119,7 +120,7 @@ not recovered — exactly what the first line of this README says.
 choir — no pop, jazz or electronic material, where MP3 artefacts and this
 model may behave differently); no controlled listening test, so "sounds
 better" is unproven either way; the benchmarked 2.0.1 output level was
-peak-normalised rather than preserved (fixed in source, pending release);
+peak-normalised rather than preserved (fixed in 2.0.2);
 and at 256 kbps and above these results say keep your MP3.
 
 ---

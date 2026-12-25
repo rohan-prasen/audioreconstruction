@@ -130,7 +130,7 @@ dependencies = [
 
 [[package]]
 name = "audioreconstructor-native"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "audioreconstructor",
  "audioreconstructor-core",

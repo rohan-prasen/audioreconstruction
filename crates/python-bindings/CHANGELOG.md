@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 2.0.2
 
+- Fix MP3 decoding on Linux: the wheel now bundles libsndfile 1.2.2 built
+  from source instead of AlmaLinux 8's 1.0.28, which predates MP3 support
+  and made every MP3 input fail to open. The publish smoke test now runs a
+  real MP3 through `setup`, `doctor` and `enhance` on every OS, `doctor`
+  reports MP3 decode support explicitly, and file-open errors now include
+  libsndfile's own explanation.
 - Fix output level: reconstruction now restores the input's original peak
   after peak-normalising for the model, so quiet tracks no longer come
   out much louder than the source.

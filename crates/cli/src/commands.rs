@@ -217,6 +217,22 @@ pub fn run_doctor(args: &DoctorArgs, tui: &Tui, engine: &dyn Engine) -> i32 {
         }
     };
 
+    let mp3_supported = audioreconstructor_core::mp3_decode_supported();
+    let _ = checklist.commit(CheckRow::new(
+        "mp3-decode",
+        "MP3 decode (libsndfile)",
+        if mp3_supported {
+            CheckKind::Pass
+        } else {
+            CheckKind::Fail
+        },
+        Some(if mp3_supported {
+            "supported".into()
+        } else {
+            "not supported by the bundled libsndfile (needs >= 1.1.0)".into()
+        }),
+    ));
+
     let cache_root = match resolve_cache_root(args.assets.cache_dir.as_deref()) {
         Ok(root) => root,
         Err(err) => {
@@ -233,7 +249,7 @@ pub fn run_doctor(args: &DoctorArgs, tui: &Tui, engine: &dyn Engine) -> i32 {
     let paths = CachePaths::new(cache_root, CLI_VERSION, &target);
     let assets = resolve_assets(&args.assets, &paths);
     let required = [MODEL_NAME, CONFIG_NAME, target.ort_asset];
-    let mut healthy = true;
+    let mut healthy = mp3_supported;
 
     if assets.all_overridden() {
         let _ = checklist.commit(CheckRow::new(

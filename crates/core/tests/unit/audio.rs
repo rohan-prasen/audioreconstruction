@@ -58,3 +58,25 @@ fn restore_level_preserves_input_peak_and_balance() {
     restore_level(&mut silence, 0.0);
     assert_eq!(silence, [vec![0.0], vec![0.0]]);
 }
+
+#[test]
+fn open_error_surfaces_libsndfile_detail() {
+    let directory = tempfile::tempdir().unwrap();
+    let missing = directory.path().join("missing.mp3");
+    let mut info = sf::SF_INFO {
+        frames: 0,
+        samplerate: 0,
+        channels: 0,
+        format: 0,
+        sections: 0,
+        seekable: 0,
+    };
+    let error = match SoundFile::open(&missing, sf::SFM_READ, &mut info) {
+        Ok(_) => panic!("missing file must not open"),
+        Err(error) => error,
+    };
+    let message = error.to_string();
+    assert!(message.contains("missing.mp3"), "{message}");
+    // libsndfile's own explanation, not just the generic prefix.
+    assert!(message.len() > "libsndfile could not open 'missing.mp3': ".len());
+}

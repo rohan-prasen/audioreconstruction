@@ -116,6 +116,41 @@ pub(crate) fn write_flac(path: &Path, audio: &[Vec<f32>], config: ModelConfig) -
     file.finish()
 }
 
+/// Whether the linked libsndfile can decode MP3 (MPEG major format).
+///
+/// MP3 support arrived in libsndfile 1.1.0; older builds (e.g. the 1.0.28
+/// once bundled into the Linux wheel) silently cannot open the headline
+/// input format, so `doctor` reports this explicitly.
+pub fn mp3_decode_supported() -> bool {
+    let mut count: i32 = 0;
+    // SFC_GET_FORMAT_MAJOR_COUNT writes the format count into `count`.
+    unsafe {
+        sf::sf_command(
+            std::ptr::null_mut(),
+            sf::SFC_GET_FORMAT_MAJOR_COUNT,
+            std::ptr::addr_of_mut!(count).cast(),
+            std::mem::size_of::<i32>() as i32,
+        );
+    }
+    (0..count).any(|index| {
+        let mut info = sf::SF_FORMAT_INFO {
+            format: index,
+            name: std::ptr::null(),
+            extension: std::ptr::null(),
+        };
+        // SFC_GET_FORMAT_MAJOR fills `info` for the format at `index`.
+        unsafe {
+            sf::sf_command(
+                std::ptr::null_mut(),
+                sf::SFC_GET_FORMAT_MAJOR,
+                std::ptr::addr_of_mut!(info).cast(),
+                std::mem::size_of::<sf::SF_FORMAT_INFO>() as i32,
+            );
+        }
+        info.format == sf::SF_FORMAT_MPEG
+    })
+}
+
 struct SoundFile(Option<NonNull<sf::SNDFILE>>);
 
 impl SoundFile {
@@ -138,8 +173,23 @@ impl SoundFile {
             // The UTF-16 path is NUL-terminated and the descriptor is writable.
             unsafe { sf::sf_wchar_open(native_path.as_ptr(), mode, info) }
         };
-        let pointer =
-            NonNull::new(pointer).ok_or_else(|| invalid("libsndfile could not open the file"))?;
+        let pointer = NonNull::new(pointer).ok_or_else(|| {
+            // sf_open failed; libsndfile's own explanation is available via
+            // sf_strerror(NULL). Surfacing it distinguishes "unsupported
+            // format" (e.g. MP3 on libsndfile < 1.1) from a missing file.
+            let detail = unsafe { sf::sf_strerror(std::ptr::null_mut()) };
+            let detail = if detail.is_null() {
+                "unknown error".to_owned()
+            } else {
+                unsafe { std::ffi::CStr::from_ptr(detail) }
+                    .to_string_lossy()
+                    .into_owned()
+            };
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("libsndfile could not open '{}': {detail}", path.display()),
+            )
+        })?;
         // SoundFile's reference path enables clipping on the open stream.
         unsafe {
             sf::sf_command(
