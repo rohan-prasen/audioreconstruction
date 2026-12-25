@@ -20,7 +20,8 @@ What it does, for each rights-cleared source below:
 
 Why decode MP3 to WAV before reconstructing? The audioreconstructor
 2.0.1 Linux wheel bundles libsndfile 1.0.28, which cannot decode MP3
-at all, so `enhance song.mp3` fails on Linux. Feeding the ffmpeg-decoded
+at all, so `enhance song.mp3` fails on Linux (fixed in 2.0.2, which
+bundles libsndfile 1.2.2; the WAV feed keeps results comparable). Feeding the ffmpeg-decoded
 WAV gives the model the same samples a correct MP3 decoder would
 produce (ffmpeg's decoder applies the LAME gapless trim; remaining
 offset is removed by alignment before scoring). On platforms where MP3

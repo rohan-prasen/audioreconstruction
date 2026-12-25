@@ -16,6 +16,8 @@ mod segments;
 
 pub use config::{ConfigError, ModelConfig};
 #[cfg(feature = "onnx")]
+pub use audio::mp3_decode_supported;
+#[cfg(feature = "onnx")]
 pub use model::{ReconstructionError, ReconstructionModel, ReconstructionReport, Runtime};
 #[cfg(feature = "onnx")]
 pub use provider::{Provider, ProviderFallback, ProviderPreference};
