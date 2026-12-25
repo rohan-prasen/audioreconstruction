@@ -20,7 +20,7 @@ pub const ENHANCE_PHRASES: [&str; 5] = [
     "Rebuilding high-frequency detail…",
     "Shaping stereo depth…",
     "Refining transient clarity…",
-    "Polishing lossless output…",
+    "Polishing the reconstruction…",
 ];
 
 /// Returns the active spinner glyph for `frame`, or a calm static dot when motion is off.

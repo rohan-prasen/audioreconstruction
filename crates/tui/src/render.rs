@@ -30,8 +30,8 @@ pub const BANNER_LOGO_MIN_WIDTH: u16 = 62;
 
 const BANNER_LOGO_GAP: usize = 3;
 const BANNER_TITLE: &str = "audioreconstructor";
-const BANNER_SUBTITLE: &str = "Lossy MP3 → lossless FLAC";
-const BANNER_COMPACT_SUBTITLE: &str = "restore lossy audio to lossless FLAC";
+const BANNER_SUBTITLE: &str = "MP3 in → reconstructed FLAC out";
+const BANNER_COMPACT_SUBTITLE: &str = "estimate the detail MP3 threw away";
 
 /// Immutable snapshot rendered into the live enhancement inline viewport.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

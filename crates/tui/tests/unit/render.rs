@@ -90,7 +90,7 @@ fn banner_and_error_panel_render_with_semantic_colors_and_no_color() {
     });
     assert!(banner_text.contains("audioreconstructor"));
     assert!(banner_text.contains("v2.0.0"));
-    assert!(banner_text.contains("restore lossy audio to lossless FLAC"));
+    assert!(banner_text.contains("estimate the detail MP3 threw away"));
     assert!(banner_text.contains('╭'));
     // Green indicator dot inside the compact narrow banner
     assert_eq!(banner_buf[(2, 1)].symbol(), "●");
@@ -125,7 +125,7 @@ fn wide_banner_renders_braille_logo_reset_bg_shimmer_and_narrow_fallbacks() {
     assert!(wide_text.contains('╰'));
     assert!(wide_text.contains("audioreconstructor"));
     assert!(wide_text.contains("v2.0.0"));
-    assert!(wide_text.contains("Lossy MP3 → lossless FLAC"));
+    assert!(wide_text.contains("MP3 in → reconstructed FLAC out"));
     assert!(
         wide_text.contains(crate::logo::LOGO_ROWS[1]),
         "wide banner missing Braille emblem row: {wide_text}"
