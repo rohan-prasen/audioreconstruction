@@ -12,7 +12,7 @@ use crate::render::{format_audio_meta, format_bytes, format_duration, format_ver
 pub fn write_banner(out: &mut dyn Write, version: &str) -> io::Result<()> {
     writeln!(
         out,
-        "audioreconstructor {} — restore lossy audio to lossless FLAC",
+        "audioreconstructor {} — estimate the detail MP3 threw away",
         format_version_tag(version)
     )?;
     out.flush()

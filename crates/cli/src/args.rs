@@ -14,7 +14,7 @@ use crate::{CLI_VERSION, CliError};
 #[command(
     name = "audioreconstructor",
     version = CLI_VERSION,
-    about = "Restore lossy audio into high-fidelity lossless FLAC using ONNX.",
+    about = "Estimate the detail MP3 compression threw away; save as FLAC. Runs locally with ONNX.",
     propagate_version = false
 )]
 pub struct Cli {
@@ -29,7 +29,7 @@ pub enum Command {
     Setup(SetupArgs),
     /// Verify cached assets and run an in-process reconstruction self-test.
     Doctor(DoctorArgs),
-    /// Reconstruct lossy audio into high-fidelity lossless FLAC.
+    /// Estimate missing detail in lossy audio and save the reconstruction as FLAC.
     Enhance(EnhanceArgs),
     /// Print the CLI version.
     Version,
