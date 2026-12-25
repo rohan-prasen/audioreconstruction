@@ -449,7 +449,7 @@ provides-extras = ["export"]
 
 [[package]]
 name = "audioreconstructor"
-version = "2.0.1"
+version = "2.0.2"
 source = { editable = "crates/python-bindings" }
 
 [[package]]
