@@ -56,7 +56,21 @@ uv run --locked --package audioreconstruction-model python -m model.train --trac
 
 The separate checkpoint directory protects the original v1 weights. Runs record configuration, epoch losses, validation loss and failure tracebacks. On resume, `resumed_lr_*` records the rates restored from the optimizers. Without `--track`, training does not import MLflow.
 
-Use `model.tracking.gan_run("v2", "train")` as a context manager for future v2 runs. Both versions share the local SQLite database and artifacts under `packages/model/.mlflow/`. This directory is ignored by Git and specific to this checkout. Copy it before deleting the worktree. Colab does not sync to it automatically.
+Use `model.tracking.gan_run("v2", "train")` as a context manager for future v2 runs. Both versions share the local SQLite database and artifacts under `packages/model/.mlflow/`. This directory is ignored by Git and specific to this checkout. Copy it before deleting the worktree.
+
+### Live tracking from Colab
+
+Use an existing Colab session with this version of the model package installed, the training dependencies available and the paired data on the VM. From the local repository root, replace `trainer` with the session name and pass paths on the VM.
+
+```bash
+uv run --locked --package audioreconstruction-model python -m model.colab_sync trainer model.train \
+  --epochs 10 --data-lossless /content/data/lossless --data-lossy /content/data/lossy \
+  --checkpoint-dir /content/checkpoints/experiment
+```
+
+The launcher adds `--track` and streams one `gan_run` over the authenticated Colab CLI connection. Parameters, epoch metrics and training errors appear in the local experiment with a `colab_session` tag. The VM needs no MLflow installation. Checkpoints and audio stay on the VM.
+
+Keep the local command connected. A broken stream can leave training running remotely. Already recorded metrics remain local, and missed events are not replayed. Check `colab status -s trainer` before restarting. Save any checkpoints you need before stopping the session with `colab stop -s trainer`.
 
 ### 2. Train
 

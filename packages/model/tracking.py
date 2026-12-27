@@ -1,15 +1,42 @@
 """Local GAN experiment tracking shared by model versions."""
 
+import json
 import logging
+import os
 import traceback
 from contextlib import contextmanager
 from pathlib import Path
 
 STORE = Path(__file__).resolve().parent / ".mlflow"
+PREFIX = "GAN_MLFLOW:"
+
+
+def emit(event, **data):
+    print(PREFIX + json.dumps({"event": event, **data}, default=str), flush=True)
+
+
+class StreamTracker:
+    @staticmethod
+    def log_params(params):
+        emit("params", params=params)
+
+    @staticmethod
+    def log_metrics(metrics, step):
+        emit("metrics", metrics=metrics, step=step)
 
 
 @contextmanager
 def gan_run(version: str, name: str):
+    if os.environ.get("GAN_COLAB_STREAM") == "1":
+        emit("start", version=version, name=name)
+        try:
+            yield StreamTracker
+        except Exception:
+            emit("error", traceback=traceback.format_exc())
+            raise
+        emit("end")
+        return
+
     import mlflow
 
     STORE.mkdir(exist_ok=True)
