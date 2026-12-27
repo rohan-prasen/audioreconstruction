@@ -45,7 +45,7 @@ high-frequency *energy* back where MP3 lowpass removed it — plausible
 energy, not the original signal. Whether that sounds better is a listening
 question, which is why the clips above come before the table.
 
-Mean over three 30-second excerpts (per-track values in
+Mean over six 30-second excerpts (classical piano/orchestra/choir, jazz, chiptune/electronic, modern orchestral) (per-track values in
 [`packages/benchmarks/results/results.md`](packages/benchmarks/results/results.md),
 raw data in `results.json` next to it). SI-SDR is gain-free waveform
 closeness (higher = closer); LSD is log-spectral distance after gain
@@ -55,19 +55,19 @@ the reconstruction — the comparison the old version of this section omitted.
 
 | Source MP3 | MP3 SI-SDR | Recon SI-SDR | MP3 LSD | Recon LSD |
 | ---------- | ---------: | -----------: | ------: | --------: |
-| 128 kbps   |   34.21 dB |     33.38 dB | 1.31 dB |   1.36 dB |
-| 256 kbps   |   49.94 dB |     41.34 dB | 0.38 dB |   0.56 dB |
-| 320 kbps   |   54.68 dB |     41.92 dB | 0.23 dB |   0.46 dB |
+| 128 kbps   |   28.53 dB |     27.98 dB | 4.02 dB |   3.75 dB |
+| 256 kbps   |   41.85 dB |     36.17 dB | 2.10 dB |   2.02 dB |
+| 320 kbps   |   46.50 dB |     37.42 dB | 1.58 dB |   1.61 dB |
 
-Plain SNR (no gain adjustment, measured on `audioreconstructor` 2.0.2
-fed the MP3 files directly): mean MP3 SNR 24.52 / 49.94 / 54.68 dB at
-128/256/320 kbps vs reconstruction 26.53 / 34.00 / 34.19 dB — a
-+2.01 dB mean delta at 128 kbps, but −15.94 / −20.48 dB at 256/320 kbps.
-Level is preserved (peak/RMS and quiet-passage noise floor are in
-`results.json`; no clipped samples), so these deltas are the model, not
-a level artefact. The do-no-harm gate for the next model version —
-mean SI-SDR delta ≥ 0 at 256/320 kbps — currently **fails**; see
-[issue #191](https://github.com/rohan-prasen/audioreconstruction/issues/191).
+Plain SNR (no gain adjustment, `audioreconstructor` 2.0.2 fed the MP3
+files directly): mean MP3 SNR 22.93 / 41.93 / 46.58 dB at 128/256/320
+kbps vs reconstruction 24.49 / 30.79 / 31.34 dB — +1.56 dB mean delta
+at 128 kbps, −11.14 / −15.24 dB at 256/320 kbps. Residual analysis
+(`results.json`): at 128 kbps the predicted residual correlates 0.61
+with the true lossless-minus-MP3 residual; at 256/320 kbps correlation
+is ~0.00 — the model adds uncorrelated detail to near-transparent
+inputs. Level is preserved, no clipped samples, quiet-passage noise
+floor within −0.33…+0.42 dB of the reference.
 
 **Where the estimate does something measurable — 16–20 kHz energy at
 128 kbps** (gain-matched, dB relative to the lossless excerpt; 0 = same
@@ -79,10 +79,11 @@ energy as the original):
 | Mozart Symphony No. 40 (orchestra) | −18.10 dB | −7.16 dB |
 | Palestrina, Missa Papae Marcelli (choir) | −6.49 dB | −5.84 dB |
 
-But band SNR in that range gets *worse* (mean −0.17 dB for the MP3 vs
-−1.11 dB reconstructed, gain-matched): the added high frequencies have
-roughly the right amount of energy, not the right waveform. Estimated,
-not recovered — exactly what the first line of this README says.
+But 16–20 kHz residual coherence is only 0.05 at 128 kbps: the added
+high frequencies have roughly the right amount of energy, not the right
+waveform (and on the jazz track the model overshoots HF energy badly —
+per-track band data in `results.json`). Estimated, not recovered —
+exactly what the first line of this README says.
 
 <details>
 <summary>Methodology (reproduce it yourself)</summary>
@@ -90,7 +91,10 @@ not recovered — exactly what the first line of this README says.
 - **Sources (rights-cleared, SHA-256 verified):**
   [Goldberg Variations Aria, Kimiko Ishizaka, CC0](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_01_Aria.flac),
   [Mozart Symphony No. 40 I, Musopen Symphony, public domain](https://commons.wikimedia.org/wiki/File:Mozart_-_Symphony_No._40_in_G_minor,_K550_-_I._Molto_allegro_(Musopen_Symphony).flac),
-  [Palestrina Missa Papae Marcelli Kyrie, CC0](https://commons.wikimedia.org/wiki/File:Missa_Papae_Marcelli_-_I._Kyrie.flac).
+  [Palestrina Missa Papae Marcelli Kyrie, CC0](https://commons.wikimedia.org/wiki/File:Missa_Papae_Marcelli_-_I._Kyrie.flac),
+  [Speakeasy jazz, CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Speakeasy.flac),
+  [Drozerix chiptune, CC0](https://commons.wikimedia.org/wiki/File:Drozerix_-_4_RNDD!.flac),
+  [Scott Buckley — Song Of The Forge, CC BY 4.0](https://commons.wikimedia.org/wiki/File:Scott_Buckley_-_Song_Of_The_Forge.oga).
   Fixed 30 s excerpt from 1:00 in each, resampled to 44.1 kHz stereo
   (the mono Palestrina recording is duplicated to both channels).
 - **Encode:** ffmpeg/libmp3lame CBR 128/256/320 kbps, 44.1 kHz stereo.
@@ -106,15 +110,19 @@ not recovered — exactly what the first line of this README says.
   for audibly different audio, so it was removed.
 - **Reproduce:**
   `uv run python -m benchmarks.run_benchmark --workdir /tmp/audio-bench`
-  regenerates the table and `results.json` from the source files.
+  regenerates the table and `results.json` (reconstructions are cached
+  in the workdir; add `--mlflow` to log the run to local MLflow).
+  `uv run python -m benchmarks.make_listening_test --excerpts
+  /tmp/audio-bench/excerpts --out /tmp/listening-test` builds a blind
+  ABX kit from the same excerpts.
 
 </details>
 
-**Limitations, plainly:** three classical excerpts only (piano, orchestra,
-choir — no pop, jazz or electronic material, where MP3 artefacts and this
-model may behave differently); no controlled listening test, so "sounds
-better" is unproven either way; and at 256 kbps and above these
-results say keep your MP3.
+**Limitations, plainly:** six excerpts, one per track, still no
+pop/rock vocals; whether any source was in the training set is unknown
+(treat as not held out); no controlled listening test yet (kit above),
+so "sounds better" is unproven either way; and at 256 kbps and above
+these results say keep your MP3.
 
 ---
 

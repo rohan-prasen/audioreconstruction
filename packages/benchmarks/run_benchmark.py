@@ -25,9 +25,10 @@ CLI, exactly as a user would. (Before 2.0.2 the Linux wheel could not
 decode MP3, so older results fed the CLI a decoded WAV instead.)
 
 Requires: ffmpeg on PATH, numpy, soundfile, audioreconstructor CLI.
-No copyrighted audio is used. All three sources are classical; that is
-a real limitation of this benchmark (no pop/jazz/electronic material),
-stated in the README rather than hidden.
+No copyrighted audio is used. Sources span classical, jazz,
+chiptune/electronic and modern orchestral; still no pop/rock vocals,
+stated in the README rather than hidden. Whether any source was in the
+model training set is unknown -- treat as not-held-out until proven.
 """
 
 from __future__ import annotations
@@ -42,13 +43,13 @@ from datetime import date
 from pathlib import Path
 
 try:
-    from benchmarks.metrics import compare_files
+    from benchmarks.metrics import compare_files, load_audio, residual_analysis
 except ImportError:
-    from metrics import compare_files
+    from metrics import compare_files, load_audio, residual_analysis
 
 SOURCES = [
     {
-        "id": "goldberg",
+        "id": "goldberg", "genre": "classical piano",
         "title": "Bach — Goldberg Variations BWV 988, Aria (Kimiko Ishizaka, piano)",
         "licence": "CC0 1.0",
         "page": "https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_01_Aria.flac",
@@ -57,7 +58,7 @@ SOURCES = [
         "source_format": "96 kHz / 24-bit stereo FLAC",
     },
     {
-        "id": "mozart40",
+        "id": "mozart40", "genre": "classical orchestra",
         "title": "Mozart — Symphony No. 40 in G minor K.550, I. Molto allegro (Musopen Symphony)",
         "licence": "Public domain (Musopen)",
         "page": "https://commons.wikimedia.org/wiki/File:Mozart_-_Symphony_No._40_in_G_minor,_K550_-_I._Molto_allegro_(Musopen_Symphony).flac",
@@ -66,13 +67,41 @@ SOURCES = [
         "source_format": "48 kHz / 24-bit stereo FLAC",
     },
     {
-        "id": "palestrina",
+        "id": "palestrina", "genre": "classical choir",
         "title": "Palestrina — Missa Papae Marcelli, I. Kyrie (European Archive Music, choir)",
         "licence": "CC0 1.0",
         "page": "https://commons.wikimedia.org/wiki/File:Missa_Papae_Marcelli_-_I._Kyrie.flac",
         "url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Missa_Papae_Marcelli_-_I._Kyrie.flac",
         "sha256": "9701182b8ddcd6172c00a5c67f5866ee3e5e5866298000a8241d815a0daf7380",
         "source_format": "44.1 kHz / 16-bit mono FLAC (duplicated to stereo)",
+    },
+    {
+        "id": "speakeasy", "genre": "jazz",
+        "title": "Speakeasy (Peeeeet, jazz piano/bass/drums/horns)",
+        "licence": "CC BY-SA 4.0",
+        "page": "https://commons.wikimedia.org/wiki/File:Speakeasy.flac",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Speakeasy.flac",
+        "sha256": "35c339a64930f03168068b01332cd78cf41f88f2f2368640fe838817936be0f1",
+        "source_format": "48 kHz stereo FLAC",
+    },
+    {
+        "id": "drozerix", "genre": "chiptune/electronic",
+        "title": "Drozerix — 4 RNDD! (chiptune)",
+        "licence": "CC0 1.0",
+        "page": "https://commons.wikimedia.org/wiki/File:Drozerix_-_4_RNDD!.flac",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Drozerix_-_4_RNDD%21.flac",
+        "sha256": "35134532e4bc260d2461c60ed7cdac23cb9a68fc127b844226e2b310138175cc",
+        "source_format": "44.1 kHz stereo FLAC",
+    },
+    {
+        "id": "forge", "genre": "modern orchestral",
+        "title": "Scott Buckley — Song Of The Forge (orchestra/choir)",
+        "licence": "CC BY 4.0",
+        "page": "https://commons.wikimedia.org/wiki/File:Scott_Buckley_-_Song_Of_The_Forge.oga",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/f/f6/Scott_Buckley_-_Song_Of_The_Forge.oga",
+        "sha256": "512d888235382823318e22d0ead17c4d5b827377b77ab3b1ee28bf627dbde3ee",
+        "source_format": "44.1 kHz stereo FLAC (Ogg container)",
+        "filename": "forge.oga",
     },
 ]
 BITRATES = (128, 256, 320)
@@ -94,7 +123,7 @@ def sha256(path: Path) -> str:
 
 
 def fetch(source: dict, workdir: Path) -> Path:
-    path = workdir / f"{source['id']}.flac"
+    path = workdir / source.get("filename", f"{source['id']}.flac")
     if not path.exists():
         print(f"Downloading {source['url']}")
         request = urllib.request.Request(
@@ -112,6 +141,45 @@ def fetch(source: dict, workdir: Path) -> Path:
     return path
 
 
+def log_mlflow(payload: dict, args) -> None:
+    """Log one benchmark run to local MLflow: params, per-bitrate delta
+    metrics, gate, and results artifacts. Local tracking only."""
+    import os
+
+    import mlflow
+
+    if not os.environ.get("MLFLOW_TRACKING_URI"):
+        mlflow.set_tracking_uri("sqlite:///mlflow.db")
+
+    mlflow.set_experiment(args.mlflow_experiment)
+    with mlflow.start_run():
+        mlflow.log_params({
+            "reconstruction": payload["method"]["reconstruction"],
+            "encoder": payload["method"]["encoder"],
+            "excerpt": payload["method"]["excerpt"],
+            "tracks": ",".join(s["id"] for s in payload["sources"]),
+        })
+        for bitrate, d in payload["delta_vs_mp3_baseline"].items():
+            for metric, vals in d.items():
+                mlflow.log_metric(f"delta_{metric}_{bitrate}k", vals["mean"])
+        for bitrate in ("256", "320"):
+            mlflow.log_metric(
+                f"gate_do_no_harm_{bitrate}k",
+                float(payload["gate_do_no_harm_256_320"][bitrate]),
+            )
+        for row in payload["rows"]:
+            tag = f"{row['track']}_{row['bitrate_kbps']}k"
+            mlflow.log_metric(f"residual_corr_{tag}",
+                              row["residual"]["residual_correlation"])
+            mlflow.log_metric(f"hf_coherence_{tag}",
+                              row["residual"]["hf_residual_coherence"])
+            mlflow.log_metric(f"quiet_delta_{tag}",
+                              row["reconstructed"]["quiet_rms_delta_db"])
+        mlflow.log_artifact(str(args.out / "results.json"))
+        mlflow.log_artifact(str(args.out / "results.md"))
+    print("Logged to MLflow experiment", args.mlflow_experiment)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workdir", type=Path, default=Path("/tmp/audio-bench"))
@@ -122,6 +190,11 @@ def main() -> None:
         help="Score existing *_recon.flac files in --workdir/excerpts instead "
         "of running the audioreconstructor CLI.",
     )
+    parser.add_argument(
+        "--mlflow", action="store_true",
+        help="Log params/metrics/artifacts to local MLflow (needs mlflow installed).",
+    )
+    parser.add_argument("--mlflow-experiment", default="audioreconstruction-benchmark")
     args = parser.parse_args()
     excerpts = args.workdir / "excerpts"
     excerpts.mkdir(parents=True, exist_ok=True)
@@ -199,7 +272,7 @@ def main() -> None:
                     str(decoded),
                 ]
             )
-            if not args.skip_reconstruct:
+            if not args.skip_reconstruct and not recon.exists():
                 run(
                     [
                         "audioreconstructor",
@@ -214,8 +287,12 @@ def main() -> None:
                 {
                     "track": source["id"],
                     "bitrate_kbps": bitrate,
+                    "genre": source["genre"],
                     "mp3_baseline": compare_files(ref, decoded),
                     "reconstructed": compare_files(ref, recon),
+                    "residual": residual_analysis(
+                        load_audio(ref), load_audio(decoded), load_audio(recon)
+                    ),
                 }
             )
             print(
@@ -234,10 +311,11 @@ def main() -> None:
                 metric: {
                     "mean": statistics.mean(r[side][metric] for r in subset),
                     "median": statistics.median(r[side][metric] for r in subset),
+                    "stdev": statistics.pstdev([r[side][metric] for r in subset]),
                 }
                 for metric in ("snr_db", "si_sdr_db", "lsd_db", "lsd_gain_matched_db")
             }
-            for band_idx in range(4):
+            for band_idx in range(7):
                 key = f"band{band_idx}_snr_db"
                 values = [
                     r[side]["bands_gain_matched"][band_idx]["band_snr_db"]
@@ -359,6 +437,8 @@ def main() -> None:
     ]
     (args.out / "results.md").write_text("\n".join(lines))
     print(f"Wrote {args.out / 'results.json'} and {args.out / 'results.md'}")
+    if args.mlflow:
+        log_mlflow(payload, args)
 
 
 if __name__ == "__main__":

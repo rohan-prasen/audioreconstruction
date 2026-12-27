@@ -13,6 +13,15 @@ Generated 2026-12-27 by `benchmarks/run_benchmark.py`. See that file for method,
 | palestrina | 128 | 25.92 | 29.11 | 42.10 | 40.48 | 1.28 | 1.35 |
 | palestrina | 256 | 56.04 | 34.81 | 56.04 | 45.27 | 0.29 | 0.52 |
 | palestrina | 320 | 59.49 | 34.82 | 59.49 | 45.46 | 0.17 | 0.46 |
+| speakeasy | 128 | 23.15 | 24.90 | 25.97 | 25.49 | 2.90 | 2.95 |
+| speakeasy | 256 | 40.41 | 29.41 | 40.41 | 34.59 | 0.89 | 1.04 |
+| speakeasy | 320 | 46.87 | 29.69 | 46.87 | 35.56 | 0.47 | 0.69 |
+| drozerix | 128 | 20.40 | 21.37 | 21.01 | 20.84 | 12.05 | 10.31 |
+| drozerix | 256 | 28.34 | 23.79 | 27.83 | 26.70 | 7.97 | 6.84 |
+| drozerix | 320 | 30.98 | 24.59 | 30.47 | 28.56 | 6.68 | 5.88 |
+| forge | 128 | 20.45 | 21.04 | 21.55 | 21.40 | 5.23 | 5.16 |
+| forge | 256 | 33.03 | 29.55 | 33.03 | 31.69 | 2.61 | 2.60 |
+| forge | 320 | 37.63 | 31.19 | 37.63 | 34.64 | 1.65 | 1.71 |
 
 SNR/SI-SDR in dB, higher = closer to the lossless excerpt. LSD is gain-matched (raw LSD is in results.json), in dB, lower = closer. SNR has no gain adjustment. All values after sample-accurate alignment.
 
@@ -21,8 +30,8 @@ SNR/SI-SDR in dB, higher = closer to the lossless excerpt. LSD is gain-matched (
 
 | kbps | SNR delta | SI-SDR delta | LSD delta (gain-matched) |
 |---:|---:|---:|---:|
-| 128 | +2.01 dB | -0.83 dB | +0.05 dB |
-| 256 | -15.94 dB | -8.59 dB | +0.17 dB |
-| 320 | -20.48 dB | -12.76 dB | +0.22 dB |
+| 128 | +1.56 dB | -0.55 dB | -0.27 dB |
+| 256 | -11.14 dB | -5.68 dB | -0.08 dB |
+| 320 | -15.24 dB | -9.08 dB | +0.03 dB |
 
 Positive SNR/SI-SDR delta = reconstruction closer than the MP3; negative LSD delta = closer. Do-no-harm gate (mean SI-SDR delta >= 0 at 256/320k): 256k FAIL, 320k FAIL.

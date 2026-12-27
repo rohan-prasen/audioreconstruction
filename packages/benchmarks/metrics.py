@@ -33,7 +33,8 @@ SAMPLE_RATE = 44100
 # MP3 encoder delay is ~1105 samples; model offsets are smaller. 100 ms of
 # search range is generous without risking a false lock on a repeated beat.
 MAX_LAG_SAMPLES = SAMPLE_RATE // 10
-BANDS_HZ = ((0, 12_000), (12_000, 16_000), (16_000, 20_000), (20_000, 22_050))
+BANDS_HZ = ((0, 4_000), (4_000, 8_000), (8_000, 12_000), (12_000, 16_000),
+            (16_000, 18_000), (18_000, 20_000), (20_000, 22_050))
 
 
 def _resample_fft(x: np.ndarray, sr_in: int, sr_out: int) -> np.ndarray:
@@ -255,6 +256,13 @@ def compare(ref: np.ndarray, deg: np.ndarray, sr: int = SAMPLE_RATE) -> dict:
         quiet_deg_rms = float(np.sqrt((deg_frames[:, quiet] ** 2).mean()))
     else:
         quiet_ref_rms = quiet_deg_rms = 0.0
+    # Per-5s segment SI-SDR spread: within-track variance, so a mean
+    # over few tracks is not the only evidence.
+    seg = 5 * sr
+    seg_scores = [
+        si_sdr_db(ref_a[:, i:i + seg], deg_a[:, i:i + seg])
+        for i in range(0, ref_a.shape[-1] - seg + 1, seg)
+    ]
     peak = float(np.abs(deg_a).max()) if deg_a.size else 0.0
     ref_peak = float(np.abs(ref_a).max()) if ref_a.size else 0.0
     rms = float(np.sqrt((deg_a**2).mean())) if deg_a.size else 0.0
@@ -281,6 +289,45 @@ def compare(ref: np.ndarray, deg: np.ndarray, sr: int = SAMPLE_RATE) -> dict:
         "lsd_gain_matched_db": lsd_db(ref_a, deg_gm),
         "bands": band_analysis(ref_a, deg_a, sr),
         "bands_gain_matched": band_analysis(ref_a, deg_gm, sr),
+        "segment_si_sdr_db": seg_scores,
+        "segment_si_sdr_stdev_db": float(np.std(seg_scores)) if seg_scores else 0.0,
+    }
+
+
+def residual_analysis(ref: np.ndarray, mp3: np.ndarray, recon: np.ndarray,
+                      sr: int = SAMPLE_RATE) -> dict:
+    """How well does the reconstruction predict the true residual?
+
+    True residual = lossless - MP3-decoded. Predicted residual =
+    reconstruction - MP3-decoded. Correlation near 1 = the model adds
+    the right waveform; near 0 = energy-matched invention. Also HF
+    (16-20 kHz) band correlation, where MP3 loss concentrates.
+    """
+    ref_a, mp3_a, _ = align_pair(ref, mp3)
+    _, recon_a, _ = align_pair(ref, recon)
+    n = min(ref_a.shape[-1], mp3_a.shape[-1], recon_a.shape[-1])
+    ref_a, mp3_a, recon_a = ref_a[:, :n], mp3_a[:, :n], recon_a[:, :n]
+    true_res = (ref_a - mp3_a).ravel()
+    pred_res = (recon_a - mp3_a).ravel()
+    denom = float(np.sqrt((true_res**2).sum() * (pred_res**2).sum()))
+    corr = float((true_res * pred_res).sum() / denom) if denom > 0 else 0.0
+    # HF correlation via STFT bins 16-20 kHz, complex coherence magnitude
+    freqs = np.fft.rfftfreq(2048, 1 / sr)
+    mask = (freqs >= 16_000) & (freqs < 20_000)
+    num = den_t = den_p = 0.0
+    for ch in range(ref_a.shape[0]):
+        t = (_stft(ref_a[ch]) - _stft(mp3_a[ch]))[mask]
+        q = (_stft(recon_a[ch]) - _stft(mp3_a[ch]))[mask]
+        num += float(np.abs((t * np.conj(q)).sum()))
+        den_t += float((np.abs(t) ** 2).sum())
+        den_p += float((np.abs(q) ** 2).sum())
+    hf = num / float(np.sqrt(den_t * den_p)) if den_t > 0 and den_p > 0 else 0.0
+    return {
+        "residual_correlation": corr,
+        "hf_residual_coherence": float(hf),
+        "residual_energy_ratio": float(
+            (pred_res**2).sum() / max(float((true_res**2).sum()), 1e-20)
+        ),
     }
 
 
