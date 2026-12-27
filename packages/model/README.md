@@ -68,9 +68,13 @@ uv run --locked --package audioreconstruction-model python -m model.colab_sync t
   --checkpoint-dir /content/checkpoints/experiment
 ```
 
-The launcher adds `--track` and streams one `gan_run` over the authenticated Colab CLI connection. Parameters, epoch metrics and training errors appear in the local experiment with a `colab_session` tag. The VM needs no MLflow installation. Checkpoints and audio stay on the VM.
+The launcher adds `--track` and streams one `gan_run` over the authenticated Colab CLI connection. Parameters, epoch metrics and training errors appear in the local experiment with a `colab_session` tag. The VM needs no MLflow installation. Audio stays on the VM.
 
-Keep the local command connected. A broken stream can leave training running remotely. Already recorded metrics remain local, and missed events are not replayed. Check `colab status -s trainer` before restarting. Save any checkpoints you need before stopping the session with `colab stop -s trainer`.
+The launcher automatically downloads snapshots from `model.utils.save_checkpoint` in the background. In the MLflow run, open **Artifacts → checkpoints**. Each run keeps at most one verified directory of each kind, named `best-<epoch>`, `latest-<epoch>` (periodic) and `final-<epoch>`. Each contains both networks, optimizer states, epoch and model config. Pass the printed local directory to `model.train --resume` to resume locally.
+
+The launcher verifies SHA-256 checksums before replacing the previous snapshot of the same kind. Wait for the local command to exit successfully before stopping the VM with `colab stop -s trainer`. A failed transfer marks the run failed when the launcher closes. The original remote checkpoint remains available.
+
+Keep the launcher connected. A disconnect can leave training running remotely. Missed events are not replayed. Check `colab status -s trainer` before restarting. Pending transfers use extra space under `/content` until verified and cleaned up. If space runs low, staging stops with an error after saving the remote checkpoint. Recover any unsynced checkpoints before releasing the VM.
 
 ### 2. Train
 

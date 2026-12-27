@@ -2,10 +2,15 @@
 
 import json
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 import click
 
+from model.checkpoint_sync import receive
 from model.tracking import PREFIX, gan_run
 
 
@@ -21,6 +26,7 @@ def sync(lines, session):
             event = data["event"]
             if event == "start" and tracker is None:
                 tracker = stack.enter_context(gan_run(data["version"], data["name"]))
+                transfers = stack.enter_context(ThreadPoolExecutor(max_workers=1))
                 tracker.set_tag("colab_session", session)
                 click.echo(f"MLflow run {tracker.active_run().info.run_id}")
             elif tracker is None or finished:
@@ -29,6 +35,15 @@ def sync(lines, session):
                 tracker.log_params(data["params"])
             elif event == "metrics":
                 tracker.log_metrics(data["metrics"], step=data["step"])
+            elif event == "checkpoint":
+                uri = urlsplit(tracker.get_artifact_uri())
+                if uri.scheme != "file" or uri.netloc:
+                    raise ValueError(
+                        "Checkpoint sync requires a local MLflow artifact store"
+                    )
+                dest = Path(url2pathname(uri.path)) / "checkpoints"
+                # Drain transfers and surface failures before MLflow closes the run.
+                stack.callback(transfers.submit(receive, data, session, dest).result)
             elif event == "error":
                 raise RuntimeError(data["traceback"])
             elif event == "end":
