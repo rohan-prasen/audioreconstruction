@@ -39,6 +39,25 @@ This transcodes every FLAC to MP3 at 128, 256, and 320 kbps into root `data/loss
 uv run python -m model.prepare_data --input /path/to/flacs --output /path/to/lossy
 ```
 
+### Local GAN tracking
+
+From the repository root, install the model dev group and start the local dashboard.
+
+```bash
+uv sync --locked --package audioreconstruction-model
+uv run --locked --package audioreconstruction-model mlflow ui --backend-store-uri "sqlite:///$PWD/packages/model/.mlflow/runs.db" --port 5051
+```
+
+Open http://127.0.0.1:5051 and select `audio-reconstruction-gan`. To track a training run in another terminal, use
+
+```bash
+uv run --locked --package audioreconstruction-model python -m model.train --track --checkpoint-dir packages/model/checkpoints/experiment
+```
+
+The separate checkpoint directory protects the original v1 weights. Runs record configuration, epoch losses, validation loss and failure tracebacks. On resume, `resumed_lr_*` records the rates restored from the optimizers. Without `--track`, training does not import MLflow.
+
+Use `model.tracking.gan_run("v2", "train")` as a context manager for future v2 runs. Both versions share the local SQLite database and artifacts under `packages/model/.mlflow/`. This directory is ignored by Git and specific to this checkout. Copy it before deleting the worktree. Colab does not sync to it automatically.
+
 ### 2. Train
 
 ```bash

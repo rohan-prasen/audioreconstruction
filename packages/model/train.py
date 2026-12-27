@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import asdict
 from pathlib import Path
 
 import click
@@ -25,6 +26,7 @@ from model.losses import (
     feature_matching_loss,
     generator_adversarial_loss,
 )
+from model.tracking import gan_run
 from model.utils import load_checkpoint, save_checkpoint, set_seed
 
 console = Console()
@@ -125,6 +127,9 @@ def validate(
 
 
 @click.command()
+@click.option(
+    "--track", is_flag=True, help="Log GAN metrics and errors to local MLflow."
+)
 @click.option("--epochs", default=200, type=int)
 @click.option("--batch-size", default=4, type=int)
 @click.option("--lr", default=1e-4, type=float)
@@ -145,6 +150,7 @@ def validate(
     default=Path("data/lossy"),
 )
 def main(
+    track: bool,
     epochs: int,
     batch_size: int,
     lr: float,
@@ -158,6 +164,15 @@ def main(
         epochs=epochs, batch_size=batch_size, lr_generator=lr, lr_discriminator=lr
     )
     data_cfg = DataConfig(lossless_dir=data_lossless, lossy_dir=data_lossy)
+
+    tracker = None
+    if track:
+        tracker = click.get_current_context().with_resource(gan_run("v1", "train"))
+        tracker.log_params(
+            asdict(model_cfg)
+            | asdict(train_cfg)
+            | {"bitrates": data_cfg.bitrates, "resume": resume}
+        )
 
     set_seed(train_cfg.seed)
     device = get_device()
@@ -209,6 +224,15 @@ def main(
         start_epoch = load_checkpoint(resume, generator, discriminator, opt_g, opt_d)
         console.print(f"Resumed from epoch {start_epoch}")
 
+    if tracker and resume is not None:
+        tracker.log_params(
+            {
+                "resumed_lr_generator": opt_g.param_groups[0]["lr"],
+                "resumed_lr_discriminator": opt_d.param_groups[0]["lr"],
+                "start_epoch": start_epoch,
+            }
+        )
+
     best_val_loss = float("inf")
 
     for epoch in range(start_epoch, train_cfg.epochs):
@@ -245,6 +269,7 @@ def main(
 
         if (epoch + 1) % train_cfg.val_interval == 0:
             val_loss = validate(generator, spectral_loss_fn, val_loader, device)
+            metrics["val_loss"] = val_loss
             line += f" | Val: {val_loss:.4f}"
             if val_loss < best_val_loss:
                 best_val_loss = val_loss
@@ -258,6 +283,8 @@ def main(
                 )
                 line += " [green]*best*[/green]"
 
+        if tracker:
+            tracker.log_metrics(metrics, step=epoch + 1)
         console.print(line)
 
         if (epoch + 1) % train_cfg.checkpoint_interval == 0:
