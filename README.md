@@ -111,7 +111,7 @@ exactly what the first line of this README says.
 - **Reproduce:**
   `uv run python -m benchmarks.run_benchmark --workdir /tmp/audio-bench`
   regenerates the table and `results.json` (reconstructions are cached
-  in the workdir; add `--mlflow` to log the run to local MLflow).
+  in the workdir; add `--mlflow` (needs `pip install mlflow`) to log the run locally).
   `uv run python -m benchmarks.make_listening_test --excerpts
   /tmp/audio-bench/excerpts --out /tmp/listening-test` builds a blind
   ABX kit from the same excerpts.

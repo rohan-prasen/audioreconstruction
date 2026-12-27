@@ -10,7 +10,6 @@ dependencies = [
 
 [project.optional-dependencies]
 pesq = ["pesq>=0.0.4"]
-mlflow = ["mlflow>=2.14"]
 
 [build-system]
 requires = ["setuptools>=77"]
