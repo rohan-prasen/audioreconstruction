@@ -21,6 +21,12 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["model"]
+packages = ["model", "model.v2"]
 package-dir = { model = "." }
 include-package-data = false
+
+[dependency-groups]
+dev = [
+    "google-colab-cli>=0.8.1",
+    "mlflow>=3.19.0",
+]

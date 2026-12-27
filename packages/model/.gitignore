@@ -2,3 +2,5 @@ __pycache__/
 /checkpoints/*
 !/checkpoints/best/
 !/checkpoints/config.json
+
+/.mlflow/
