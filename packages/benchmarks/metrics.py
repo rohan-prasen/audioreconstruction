@@ -238,11 +238,38 @@ def compare(ref: np.ndarray, deg: np.ndarray, sr: int = SAMPLE_RATE) -> dict:
     ref_a, deg_a, lag = align_pair(ref, deg)
     gain = optimal_gain(ref_a, deg_a)
     # Gain-matched variants separate "wrong level" from "wrong shape".
-    # They matter here because the audioreconstructor CLI peak-normalises
-    # its input and does not restore the original level, so raw SNR/LSD
-    # mostly measure that level change on quiet recordings.
+    # They separate level errors from shape errors; raw SNR/LSD plus
+    # peak/RMS below catch level bugs (2.0.1 peak-normalised output).
     deg_gm = deg_a * gain
+    # Noise floor: RMS of the degraded signal in the quietest decile of
+    # reference frames. Added hiss/white noise shows up here even when
+    # overall metrics look fine.
+    frame = 2048
+    n_frames = ref_a.shape[-1] // frame
+    if n_frames >= 10:
+        ref_frames = ref_a[:, : n_frames * frame].reshape(ref_a.shape[0], n_frames, frame)
+        deg_frames = deg_a[:, : n_frames * frame].reshape(deg_a.shape[0], n_frames, frame)
+        ref_frame_rms = np.sqrt((ref_frames**2).mean(axis=(0, 2)))
+        quiet = ref_frame_rms <= np.percentile(ref_frame_rms, 10)
+        quiet_ref_rms = float(np.sqrt((ref_frames[:, quiet] ** 2).mean()))
+        quiet_deg_rms = float(np.sqrt((deg_frames[:, quiet] ** 2).mean()))
+    else:
+        quiet_ref_rms = quiet_deg_rms = 0.0
+    peak = float(np.abs(deg_a).max()) if deg_a.size else 0.0
+    ref_peak = float(np.abs(ref_a).max()) if ref_a.size else 0.0
+    rms = float(np.sqrt((deg_a**2).mean())) if deg_a.size else 0.0
+    ref_rms = float(np.sqrt((ref_a**2).mean())) if ref_a.size else 0.0
     return {
+        "peak_dbfs": float(20 * np.log10(max(peak, 1e-20))),
+        "ref_peak_dbfs": float(20 * np.log10(max(ref_peak, 1e-20))),
+        "rms_dbfs": float(20 * np.log10(max(rms, 1e-20))),
+        "ref_rms_dbfs": float(20 * np.log10(max(ref_rms, 1e-20))),
+        "clipped_samples": int((np.abs(deg_a) >= 1.0).sum()),
+        "quiet_rms_dbfs": float(20 * np.log10(max(quiet_deg_rms, 1e-20))),
+        "ref_quiet_rms_dbfs": float(20 * np.log10(max(quiet_ref_rms, 1e-20))),
+        "quiet_rms_delta_db": float(
+            20 * np.log10(max(quiet_deg_rms, 1e-20) / max(quiet_ref_rms, 1e-20))
+        ),
         "lag_samples": lag,
         "lag_ms": 1000.0 * lag / sr,
         "duration_s": ref_a.shape[-1] / sr,

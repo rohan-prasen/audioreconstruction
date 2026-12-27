@@ -10,22 +10,19 @@ What it does, for each rights-cleared source below:
      both channels by ffmpeg's -ac 2),
   3. encodes MP3 with ffmpeg/libmp3lame CBR at 128/256/320 kbps and
      decodes it back to WAV with ffmpeg,
-  4. reconstructs the decoded WAV with the published
+  4. reconstructs the MP3 itself with the published
      `audioreconstructor` CLI (must be on PATH; run
-     `audioreconstructor setup` once first),
+     `audioreconstructor setup` once first) -- the exact path a user
+     runs, not a pre-decoded WAV,
   5. scores MP3 baseline and reconstruction against the excerpt with
      sample-accurate alignment (benchmarks.metrics) and writes
      results.json + results.md into --out (default: results/ next to
      this file).
 
-Why decode MP3 to WAV before reconstructing? The audioreconstructor
-2.0.1 Linux wheel bundles libsndfile 1.0.28, which cannot decode MP3
-at all, so `enhance song.mp3` fails on Linux (fixed in 2.0.2, which
-bundles libsndfile 1.2.2; the WAV feed keeps results comparable). Feeding the ffmpeg-decoded
-WAV gives the model the same samples a correct MP3 decoder would
-produce (ffmpeg's decoder applies the LAME gapless trim; remaining
-offset is removed by alignment before scoring). On platforms where MP3
-input works, results should match to within decoder rounding.
+The MP3 baseline is scored from an ffmpeg decode of the same MP3;
+the reconstruction is produced by feeding the MP3 file itself to the
+CLI, exactly as a user would. (Before 2.0.2 the Linux wheel could not
+decode MP3, so older results fed the CLI a decoded WAV instead.)
 
 Requires: ffmpeg on PATH, numpy, soundfile, audioreconstructor CLI.
 No copyrighted audio is used. All three sources are classical; that is
@@ -100,7 +97,12 @@ def fetch(source: dict, workdir: Path) -> Path:
     path = workdir / f"{source['id']}.flac"
     if not path.exists():
         print(f"Downloading {source['url']}")
-        urllib.request.urlretrieve(source["url"], path)
+        request = urllib.request.Request(
+            source["url"],
+            headers={"User-Agent": "audioreconstruction-benchmark/1.0"},
+        )
+        with urllib.request.urlopen(request) as response, open(path, "wb") as out:
+            out.write(response.read())
     actual = sha256(path)
     if actual != source["sha256"]:
         raise SystemExit(
@@ -203,7 +205,7 @@ def main() -> None:
                         "audioreconstructor",
                         "enhance",
                         "--input",
-                        str(decoded),
+                        str(mp3),
                         "--output",
                         str(recon),
                     ]
@@ -255,13 +257,36 @@ def main() -> None:
                     "median": statistics.median(values),
                 }
 
+    delta = {}
+    for bitrate in BITRATES:
+        subset = [r for r in rows if r["bitrate_kbps"] == bitrate]
+        delta[str(bitrate)] = {
+            metric: {
+                "mean": statistics.mean(
+                    r["reconstructed"][metric] - r["mp3_baseline"][metric]
+                    for r in subset
+                ),
+                "per_track": {
+                    r["track"]: r["reconstructed"][metric]
+                    - r["mp3_baseline"][metric]
+                    for r in subset
+                },
+            }
+            for metric in ("snr_db", "si_sdr_db", "lsd_gain_matched_db")
+        }
+    # Acceptance gate (issue #191): at 256/320k the reconstruction must
+    # not be worse than the MP3 baseline (mean SI-SDR delta >= 0).
+    gate = {
+        str(b): delta[str(b)]["si_sdr_db"]["mean"] >= 0 for b in (256, 320)
+    }
+
     payload = {
         "generated": date.today().isoformat(),
         "method": {
             "excerpt": f"{EXCERPT_LEN_S}s starting at {EXCERPT_START_S}s, "
             "44.1 kHz stereo float WAV reference",
             "encoder": "ffmpeg libmp3lame CBR, 44.1 kHz stereo",
-            "mp3_decode": "ffmpeg to float WAV (see module docstring for why)",
+            "mp3_decode": "baseline scored from ffmpeg decode; reconstruction fed the MP3 file directly",
             "reconstruction": cli_version or "audioreconstructor (version unknown)",
             "ffmpeg": ffmpeg_version,
             "alignment": "FFT cross-correlation, +/-100 ms, before all metrics",
@@ -271,6 +296,8 @@ def main() -> None:
         "sources": SOURCES,
         "rows": rows,
         "summary_by_bitrate": summary,
+        "delta_vs_mp3_baseline": delta,
+        "gate_do_no_harm_256_320": gate,
     }
     (args.out / "results.json").write_text(json.dumps(payload, indent=2) + "\n")
 
@@ -303,6 +330,30 @@ def main() -> None:
             "SNR/SI-SDR in dB, higher = closer to the lossless excerpt. "
             "LSD is gain-matched (raw LSD is in results.json), in dB, lower = closer. "
             "SNR has no gain adjustment. All values after sample-accurate alignment."
+        ),
+        "",
+    ]
+    lines += [
+        "",
+        "## Delta vs MP3 baseline (reconstruction - MP3, mean over tracks)",
+        "",
+        "| kbps | SNR delta | SI-SDR delta | LSD delta (gain-matched) |",
+        "|---:|---:|---:|---:|",
+    ]
+    for bitrate in BITRATES:
+        d = delta[str(bitrate)]
+        lines.append(
+            f"| {bitrate} | {d['snr_db']['mean']:+.2f} dB | "
+            f"{d['si_sdr_db']['mean']:+.2f} dB | "
+            f"{d['lsd_gain_matched_db']['mean']:+.2f} dB |"
+        )
+    lines += [
+        "",
+        (
+            "Positive SNR/SI-SDR delta = reconstruction closer than the MP3; "
+            "negative LSD delta = closer. Do-no-harm gate (mean SI-SDR delta "
+            f">= 0 at 256/320k): 256k {'PASS' if gate['256'] else 'FAIL'}, "
+            f"320k {'PASS' if gate['320'] else 'FAIL'}."
         ),
         "",
     ]

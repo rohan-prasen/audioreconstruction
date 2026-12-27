@@ -1,10 +1,10 @@
 {
-  "generated": "2026-12-25",
+  "generated": "2026-12-27",
   "method": {
     "excerpt": "30s starting at 60s, 44.1 kHz stereo float WAV reference",
     "encoder": "ffmpeg libmp3lame CBR, 44.1 kHz stereo",
-    "mp3_decode": "ffmpeg to float WAV (see module docstring for why)",
-    "reconstruction": "audioreconstructor 2.0.1",
+    "mp3_decode": "baseline scored from ffmpeg decode; reconstruction fed the MP3 file directly",
+    "reconstruction": "audioreconstructor 2.0.2",
     "ffmpeg": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
     "alignment": "FFT cross-correlation, +/-100 ms, before all metrics",
     "metrics": "SNR (no gain adj.), SI-SDR, LSD raw + gain-matched, per-band energy error + band SNR; see benchmarks/metrics.py"
@@ -43,6 +43,14 @@
       "track": "goldberg",
       "bitrate_kbps": 128,
       "mp3_baseline": {
+        "peak_dbfs": -13.042144115269762,
+        "ref_peak_dbfs": -12.634226130410667,
+        "rms_dbfs": -31.307239567848868,
+        "ref_rms_dbfs": -30.860354596128605,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -57.87004842362435,
+        "ref_quiet_rms_dbfs": -57.424695983399644,
+        "quiet_rms_delta_db": -0.4453524402247081,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
@@ -130,15 +138,23 @@
         ]
       },
       "reconstructed": {
+        "peak_dbfs": -12.891560797839503,
+        "ref_peak_dbfs": -12.634226130410667,
+        "rms_dbfs": -31.20770661116358,
+        "ref_rms_dbfs": -30.860354596128605,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -57.70468125063522,
+        "ref_quiet_rms_dbfs": -57.424695983399644,
+        "quiet_rms_delta_db": -0.2799852672355787,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
         "channels": 2,
-        "snr_db": -10.40380961115104,
-        "si_sdr_db": 36.1319710600825,
-        "optimal_gain": 0.23184931624604593,
-        "lsd_db": 4.615200893570674,
-        "lsd_gain_matched_db": 0.6258759638141793,
+        "snr_db": 27.493783434419875,
+        "si_sdr_db": 36.13013831647278,
+        "optimal_gain": 1.040668556489104,
+        "lsd_db": 0.6175382348665612,
+        "lsd_gain_matched_db": 0.6263254493289425,
         "bands": [
           {
             "band_hz": [
@@ -146,8 +162,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.9999628469441,
-            "deg_vs_ref_energy_db": 12.694851053866095,
-            "band_snr_db": -10.403914271510864
+            "deg_vs_ref_energy_db": -0.3472818576602932,
+            "band_snr_db": 27.477455833486026
           },
           {
             "band_hz": [
@@ -155,8 +171,8 @@
               16000
             ],
             "ref_energy_share_pct": 2.575926069256787e-05,
-            "deg_vs_ref_energy_db": 11.545426921406143,
-            "band_snr_db": -10.342754444667488
+            "deg_vs_ref_energy_db": -1.129438877999336,
+            "band_snr_db": 1.0825571924452162
           },
           {
             "band_hz": [
@@ -164,8 +180,8 @@
               20000
             ],
             "ref_energy_share_pct": 9.670315870930587e-06,
-            "deg_vs_ref_energy_db": 11.243532721971699,
-            "band_snr_db": -11.555804574790642
+            "deg_vs_ref_energy_db": -0.814200419915931,
+            "band_snr_db": -2.6161274499891802
           },
           {
             "band_hz": [
@@ -173,8 +189,8 @@
               22050
             ],
             "ref_energy_share_pct": 1.7234793380083015e-06,
-            "deg_vs_ref_energy_db": 20.227094962939937,
-            "band_snr_db": -20.27621157378914
+            "deg_vs_ref_energy_db": 7.572184864702857,
+            "band_snr_db": -8.30033534643635
           }
         ],
         "bands_gain_matched": [
@@ -184,8 +200,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.9999628469441,
-            "deg_vs_ref_energy_db": -0.001032557284119096,
-            "band_snr_db": 35.823965687267645
+            "deg_vs_ref_energy_db": -0.0010332041999219894,
+            "band_snr_db": 35.82299508523027
           },
           {
             "band_hz": [
@@ -193,8 +209,8 @@
               16000
             ],
             "ref_energy_share_pct": 2.575926069256787e-05,
-            "deg_vs_ref_energy_db": -1.1504566897440722,
-            "band_snr_db": 1.337568921642219
+            "deg_vs_ref_energy_db": -0.7831902245389649,
+            "band_snr_db": 0.9526867428383367
           },
           {
             "band_hz": [
@@ -202,8 +218,8 @@
               20000
             ],
             "ref_energy_share_pct": 9.670315870930587e-06,
-            "deg_vs_ref_energy_db": -1.4523508891785222,
-            "band_snr_db": -2.3402565220563227
+            "deg_vs_ref_energy_db": -0.4679517664555563,
+            "band_snr_db": -2.7764808629752076
           },
           {
             "band_hz": [
@@ -211,8 +227,8 @@
               22050
             ],
             "ref_energy_share_pct": 1.7234793380083015e-06,
-            "deg_vs_ref_energy_db": 7.531211351789713,
-            "band_snr_db": -8.267210794369916
+            "deg_vs_ref_energy_db": 7.918433518163209,
+            "band_snr_db": -8.595971796422964
           }
         ]
       }
@@ -221,6 +237,14 @@
       "track": "goldberg",
       "bitrate_kbps": 256,
       "mp3_baseline": {
+        "peak_dbfs": -12.635558218051113,
+        "ref_peak_dbfs": -12.634226130410667,
+        "rms_dbfs": -30.86028690036938,
+        "ref_rms_dbfs": -30.860354596128605,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -57.42524692534819,
+        "ref_quiet_rms_dbfs": -57.424695983399644,
+        "quiet_rms_delta_db": -0.0005509419485587567,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
@@ -308,15 +332,23 @@
         ]
       },
       "reconstructed": {
+        "peak_dbfs": -12.48605809021894,
+        "ref_peak_dbfs": -12.634226130410667,
+        "rms_dbfs": -30.760629652689282,
+        "ref_rms_dbfs": -30.860354596128605,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -57.26016875097402,
+        "ref_quiet_rms_dbfs": -57.424695983399644,
+        "quiet_rms_delta_db": 0.16452723242561562,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
         "channels": 2,
-        "snr_db": -10.456113917450743,
-        "si_sdr_db": 45.64791092419357,
-        "optimal_gain": 0.230796064290003,
-        "lsd_db": 4.466029377243228,
-        "lsd_gain_matched_db": 0.28738977086575634,
+        "snr_db": 37.661585426113334,
+        "si_sdr_db": 45.634002106688754,
+        "optimal_gain": 0.9885658358053907,
+        "lsd_db": 0.2943047331488962,
+        "lsd_gain_matched_db": 0.28815550366907944,
         "bands": [
           {
             "band_hz": [
@@ -324,8 +356,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.9999628469441,
-            "deg_vs_ref_energy_db": 12.73531549890659,
-            "band_snr_db": -10.45618618416781
+            "deg_vs_ref_energy_db": 0.09977094199257909,
+            "band_snr_db": 37.47826449758676
           },
           {
             "band_hz": [
@@ -333,8 +365,8 @@
               16000
             ],
             "ref_energy_share_pct": 2.575926069256787e-05,
-            "deg_vs_ref_energy_db": 13.201522460068283,
-            "band_snr_db": -11.344193318041295
+            "deg_vs_ref_energy_db": 0.798429763626932,
+            "band_snr_db": 5.6826928023991545
           },
           {
             "band_hz": [
@@ -342,8 +374,8 @@
               20000
             ],
             "ref_energy_share_pct": 9.670315870930587e-06,
-            "deg_vs_ref_energy_db": 13.961923931370892,
-            "band_snr_db": -13.36440338659807
+            "deg_vs_ref_energy_db": 1.8287419932574378,
+            "band_snr_db": -1.882074397018594
           },
           {
             "band_hz": [
@@ -351,8 +383,8 @@
               22050
             ],
             "ref_energy_share_pct": 1.7234793380083015e-06,
-            "deg_vs_ref_energy_db": 20.59933964144922,
-            "band_snr_db": -20.649594021191536
+            "deg_vs_ref_energy_db": 8.293337840179097,
+            "band_snr_db": -8.936032432048222
           }
         ],
         "bands_gain_matched": [
@@ -362,8 +394,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.9999628469441,
-            "deg_vs_ref_energy_db": -0.00011652855192115746,
-            "band_snr_db": 43.49867902324973
+            "deg_vs_ref_energy_db": -0.0001171090420738062,
+            "band_snr_db": 43.49340621816984
           },
           {
             "band_hz": [
@@ -371,8 +403,8 @@
               16000
             ],
             "ref_energy_share_pct": 2.575926069256787e-05,
-            "deg_vs_ref_energy_db": 0.46609043260977046,
-            "band_snr_db": 6.903953912254172
+            "deg_vs_ref_energy_db": 0.6985417125922802,
+            "band_snr_db": 5.76774169581717
           },
           {
             "band_hz": [
@@ -380,8 +412,8 @@
               20000
             ],
             "ref_energy_share_pct": 9.670315870930587e-06,
-            "deg_vs_ref_energy_db": 1.2264919039123792,
-            "band_snr_db": -1.3253105496853563
+            "deg_vs_ref_energy_db": 1.7288539422227887,
+            "band_snr_db": -1.8156139891955054
           },
           {
             "band_hz": [
@@ -389,8 +421,8 @@
               22050
             ],
             "ref_energy_share_pct": 1.7234793380083015e-06,
-            "deg_vs_ref_energy_db": 7.863907613990726,
-            "band_snr_db": -8.568792740766444
+            "deg_vs_ref_energy_db": 8.193449789144443,
+            "band_snr_db": -8.849525474314323
           }
         ]
       }
@@ -399,6 +431,14 @@
       "track": "goldberg",
       "bitrate_kbps": 320,
       "mp3_baseline": {
+        "peak_dbfs": -12.630422794900602,
+        "ref_peak_dbfs": -12.634226130410667,
+        "rms_dbfs": -30.86031705163293,
+        "ref_rms_dbfs": -30.860354596128605,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -57.42489020625597,
+        "ref_quiet_rms_dbfs": -57.424695983399644,
+        "quiet_rms_delta_db": -0.00019422285632711485,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
@@ -486,15 +526,23 @@
         ]
       },
       "reconstructed": {
+        "peak_dbfs": -12.480479842234477,
+        "ref_peak_dbfs": -12.634226130410667,
+        "rms_dbfs": -30.760675172264147,
+        "ref_rms_dbfs": -30.860354596128605,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -57.25944511257255,
+        "ref_quiet_rms_dbfs": -57.424695983399644,
+        "quiet_rms_delta_db": 0.1652508708270836,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
         "channels": 2,
-        "snr_db": -10.449375127047686,
-        "si_sdr_db": 45.91613833178371,
-        "optimal_gain": 0.23093395869771816,
-        "lsd_db": 4.45497784463543,
-        "lsd_gain_matched_db": 0.2682811457829942,
+        "snr_db": 37.70696381614525,
+        "si_sdr_db": 45.90131167547334,
+        "optimal_gain": 0.9885718268670186,
+        "lsd_db": 0.27551234603170527,
+        "lsd_gain_matched_db": 0.2691845603274679,
         "bands": [
           {
             "band_hz": [
@@ -502,8 +550,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.9999628469441,
-            "deg_vs_ref_energy_db": 12.730133767478069,
-            "band_snr_db": -10.449446458788438
+            "deg_vs_ref_energy_db": 0.09972466646459398,
+            "band_snr_db": 37.52042376737855
           },
           {
             "band_hz": [
@@ -511,8 +559,8 @@
               16000
             ],
             "ref_energy_share_pct": 2.575926069256787e-05,
-            "deg_vs_ref_energy_db": 13.036518103723083,
-            "band_snr_db": -11.03192252657135
+            "deg_vs_ref_energy_db": 0.6471633551310987,
+            "band_snr_db": 7.235558332048736
           },
           {
             "band_hz": [
@@ -520,8 +568,8 @@
               20000
             ],
             "ref_energy_share_pct": 9.670315870930587e-06,
-            "deg_vs_ref_energy_db": 14.294904560191533,
-            "band_snr_db": -13.156397843544106
+            "deg_vs_ref_energy_db": 2.1236976159919165,
+            "band_snr_db": 0.2196739997243927
           },
           {
             "band_hz": [
@@ -529,8 +577,8 @@
               22050
             ],
             "ref_energy_share_pct": 1.7234793380083015e-06,
-            "deg_vs_ref_energy_db": 20.527818717348275,
-            "band_snr_db": -20.574358518335654
+            "deg_vs_ref_energy_db": 8.223220098435421,
+            "band_snr_db": -8.859953283565599
           }
         ],
         "bands_gain_matched": [
@@ -540,8 +588,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.9999628469441,
-            "deg_vs_ref_energy_db": -0.00011022548799907647,
-            "band_snr_db": 43.65517099681641
+            "deg_vs_ref_energy_db": -0.00011074513973782935,
+            "band_snr_db": 43.649915861990735
           },
           {
             "band_hz": [
@@ -549,8 +597,8 @@
               16000
             ],
             "ref_energy_share_pct": 2.575926069256787e-05,
-            "deg_vs_ref_energy_db": 0.30627411075701283,
-            "band_snr_db": 9.057978416955347
+            "deg_vs_ref_energy_db": 0.547327943526766,
+            "band_snr_db": 7.324817222797351
           },
           {
             "band_hz": [
@@ -558,8 +606,8 @@
               20000
             ],
             "ref_energy_share_pct": 9.670315870930587e-06,
-            "deg_vs_ref_energy_db": 1.5646605672254639,
-            "band_snr_db": 1.1288479281076693
+            "deg_vs_ref_energy_db": 2.023862204387586,
+            "band_snr_db": 0.30203515298381567
           },
           {
             "band_hz": [
@@ -567,8 +615,8 @@
               22050
             ],
             "ref_energy_share_pct": 1.7234793380083015e-06,
-            "deg_vs_ref_energy_db": 7.797574724382198,
-            "band_snr_db": -8.495578695792762
+            "deg_vs_ref_energy_db": 8.123384686831091,
+            "band_snr_db": -8.7735468634887
           }
         ]
       }
@@ -577,6 +625,14 @@
       "track": "mozart40",
       "bitrate_kbps": 128,
       "mp3_baseline": {
+        "peak_dbfs": -3.307402372882935,
+        "ref_peak_dbfs": -2.9580164066042816,
+        "rms_dbfs": -22.757900712458238,
+        "ref_rms_dbfs": -22.316057177328226,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -38.29191243344009,
+        "ref_quiet_rms_dbfs": -37.86404386837763,
+        "quiet_rms_delta_db": -0.4278685650624623,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
@@ -664,15 +720,23 @@
         ]
       },
       "reconstructed": {
+        "peak_dbfs": -3.038639367543048,
+        "ref_peak_dbfs": -2.9580164066042816,
+        "rms_dbfs": -22.548268971021017,
+        "ref_rms_dbfs": -22.316057177328226,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -38.101312675079534,
+        "ref_quiet_rms_dbfs": -37.86404386837763,
+        "quiet_rms_delta_db": -0.23726880670190698,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
         "channels": 2,
-        "snr_db": 7.28612219080936,
-        "si_sdr_db": 23.518857446375204,
-        "optimal_gain": 0.7002845425684037,
-        "lsd_db": 2.9466186168227804,
-        "lsd_gain_matched_db": 2.104786252435846,
+        "snr_db": 22.988042018695204,
+        "si_sdr_db": 23.518827812267048,
+        "optimal_gain": 1.0248111467732832,
+        "lsd_db": 2.0946830924655355,
+        "lsd_gain_matched_db": 2.104875394300132,
         "bands": [
           {
             "band_hz": [
@@ -680,8 +744,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.99790958928085,
-            "deg_vs_ref_energy_db": 3.074917507252483,
-            "band_snr_db": 7.286841024793665
+            "deg_vs_ref_energy_db": -0.23246863437613025,
+            "band_snr_db": 22.98384759546635
           },
           {
             "band_hz": [
@@ -689,8 +753,8 @@
               16000
             ],
             "ref_energy_share_pct": 0.0017018407794599363,
-            "deg_vs_ref_energy_db": 2.917064927076205,
-            "band_snr_db": 1.2144666199158891
+            "deg_vs_ref_energy_db": -0.39054267229025497,
+            "band_snr_db": 3.8768452606897204
           },
           {
             "band_hz": [
@@ -698,8 +762,8 @@
               20000
             ],
             "ref_energy_share_pct": 0.00036074060027955704,
-            "deg_vs_ref_energy_db": -4.075965179392203,
-            "band_snr_db": -1.417138833056387
+            "deg_vs_ref_energy_db": -7.376846760791997,
+            "band_snr_db": -0.7165656731984695
           },
           {
             "band_hz": [
@@ -707,8 +771,8 @@
               22050
             ],
             "ref_energy_share_pct": 2.782933939240256e-05,
-            "deg_vs_ref_energy_db": 1.1058148581826648,
-            "band_snr_db": -3.5530027442183747
+            "deg_vs_ref_energy_db": -2.184947641238025,
+            "band_snr_db": -2.0099278573664066
           }
         ],
         "bands_gain_matched": [
@@ -718,8 +782,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.99790958928085,
-            "deg_vs_ref_energy_db": -0.019591687944913512,
-            "band_snr_db": 23.52063347645892
+            "deg_vs_ref_energy_db": -0.01959182353501611,
+            "band_snr_db": 23.520598546143468
           },
           {
             "band_hz": [
@@ -727,8 +791,8 @@
               16000
             ],
             "ref_energy_share_pct": 0.0017018407794599363,
-            "deg_vs_ref_energy_db": -0.17744426812119068,
-            "band_snr_db": 3.784991449204356
+            "deg_vs_ref_energy_db": -0.17766586144914057,
+            "band_snr_db": 3.786694249852144
           },
           {
             "band_hz": [
@@ -736,8 +800,8 @@
               20000
             ],
             "ref_energy_share_pct": 0.00036074060027955704,
-            "deg_vs_ref_energy_db": -7.170474374589599,
-            "band_snr_db": -0.7484979221246333
+            "deg_vs_ref_energy_db": -7.163969949950882,
+            "band_snr_db": -0.7499556073527608
           },
           {
             "band_hz": [
@@ -745,8 +809,8 @@
               22050
             ],
             "ref_energy_share_pct": 2.782933939240256e-05,
-            "deg_vs_ref_energy_db": -1.988694337014731,
-            "band_snr_db": -2.0843055140160964
+            "deg_vs_ref_energy_db": -1.9720708303969061,
+            "band_snr_db": -2.0911177684697377
           }
         ]
       }
@@ -755,6 +819,14 @@
       "track": "mozart40",
       "bitrate_kbps": 256,
       "mp3_baseline": {
+        "peak_dbfs": -2.9789147506543143,
+        "ref_peak_dbfs": -2.9580164066042816,
+        "rms_dbfs": -22.316116733219737,
+        "ref_rms_dbfs": -22.316057177328226,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -37.865373204454954,
+        "ref_quiet_rms_dbfs": -37.86404386837763,
+        "quiet_rms_delta_db": -0.001329336077326733,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
@@ -842,15 +914,23 @@
         ]
       },
       "reconstructed": {
+        "peak_dbfs": -2.708031684455852,
+        "ref_peak_dbfs": -2.9580164066042816,
+        "rms_dbfs": -22.10547884738677,
+        "ref_rms_dbfs": -22.316057177328226,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -37.67514777913968,
+        "ref_quiet_rms_dbfs": -37.86404386837763,
+        "quiet_rms_delta_db": 0.18889608923794446,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
         "channels": 2,
-        "snr_db": 7.042518591756927,
-        "si_sdr_db": 33.12963584902756,
-        "optimal_gain": 0.692496550342253,
-        "lsd_db": 2.153532355898454,
-        "lsd_gain_matched_db": 0.8572210717043276,
+        "snr_db": 29.52874635600786,
+        "si_sdr_db": 33.129920500108135,
+        "optimal_gain": 0.9758037161689922,
+        "lsd_db": 0.8716771502844152,
+        "lsd_gain_matched_db": 0.8571811595525215,
         "bands": [
           {
             "band_hz": [
@@ -858,8 +938,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.99790958928085,
-            "deg_vs_ref_energy_db": 3.1891575835204073,
-            "band_snr_db": 7.0434212968079155
+            "deg_vs_ref_energy_db": 0.2102606686812195,
+            "band_snr_db": 29.519894260656443
           },
           {
             "band_hz": [
@@ -867,8 +947,8 @@
               16000
             ],
             "ref_energy_share_pct": 0.0017018407794599363,
-            "deg_vs_ref_energy_db": 3.266065323011304,
-            "band_snr_db": 5.44611006438253
+            "deg_vs_ref_energy_db": 0.286596683162024,
+            "band_snr_db": 12.545510000101478
           },
           {
             "band_hz": [
@@ -876,8 +956,8 @@
               20000
             ],
             "ref_energy_share_pct": 0.00036074060027955704,
-            "deg_vs_ref_energy_db": 0.6795103572907524,
-            "band_snr_db": -1.1645413387063095
+            "deg_vs_ref_energy_db": -2.297331642393944,
+            "band_snr_db": 0.09816150110869672
           },
           {
             "band_hz": [
@@ -885,8 +965,8 @@
               22050
             ],
             "ref_energy_share_pct": 2.782933939240256e-05,
-            "deg_vs_ref_energy_db": 1.4236633106638894,
-            "band_snr_db": -3.710672804965637
+            "deg_vs_ref_energy_db": -1.5468680677691582,
+            "band_snr_db": -2.2379460303354146
           }
         ],
         "bands_gain_matched": [
@@ -896,8 +976,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.99790958928085,
-            "deg_vs_ref_energy_db": -0.0024901302280081563,
-            "band_snr_db": 32.974610127412085
+            "deg_vs_ref_energy_db": -0.0024899771175866804,
+            "band_snr_db": 32.97482403875178
           },
           {
             "band_hz": [
@@ -905,8 +985,8 @@
               16000
             ],
             "ref_energy_share_pct": 0.0017018407794599363,
-            "deg_vs_ref_energy_db": 0.07441760926288915,
-            "band_snr_db": 12.72561345100476
+            "deg_vs_ref_energy_db": 0.07384603736321896,
+            "band_snr_db": 12.734663917927428
           },
           {
             "band_hz": [
@@ -914,8 +994,8 @@
               20000
             ],
             "ref_energy_share_pct": 0.00036074060027955704,
-            "deg_vs_ref_energy_db": -2.5121373564576643,
-            "band_snr_db": 0.15942088757575296
+            "deg_vs_ref_energy_db": -2.51008228819275,
+            "band_snr_db": 0.15796779310393255
           },
           {
             "band_hz": [
@@ -923,8 +1003,8 @@
               22050
             ],
             "ref_energy_share_pct": 2.782933939240256e-05,
-            "deg_vs_ref_energy_db": -1.7679844030845313,
-            "band_snr_db": -2.1466271455320958
+            "deg_vs_ref_energy_db": -1.7596187135679686,
+            "band_snr_db": -2.151888151433276
           }
         ]
       }
@@ -933,6 +1013,14 @@
       "track": "mozart40",
       "bitrate_kbps": 320,
       "mp3_baseline": {
+        "peak_dbfs": -2.967701897552724,
+        "ref_peak_dbfs": -2.9580164066042816,
+        "rms_dbfs": -22.31621417132708,
+        "ref_rms_dbfs": -22.316057177328226,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -37.86435703831674,
+        "ref_quiet_rms_dbfs": -37.86404386837763,
+        "quiet_rms_delta_db": -0.0003131699391168907,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
@@ -1020,15 +1108,23 @@
         ]
       },
       "reconstructed": {
+        "peak_dbfs": -2.696815446512116,
+        "ref_peak_dbfs": -2.9580164066042816,
+        "rms_dbfs": -22.10557585033073,
+        "ref_rms_dbfs": -22.316057177328226,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -37.67412094821211,
+        "ref_quiet_rms_dbfs": -37.86404386837763,
+        "quiet_rms_delta_db": 0.18992292016551626,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
         "channels": 2,
-        "snr_db": 7.083184964411241,
-        "si_sdr_db": 34.39439853433201,
-        "optimal_gain": 0.6934414334862709,
-        "lsd_db": 2.056568290693141,
-        "lsd_gain_matched_db": 0.6351588036356164,
+        "snr_db": 30.051141841280938,
+        "si_sdr_db": 34.39464472819572,
+        "optimal_gain": 0.9758745170947755,
+        "lsd_db": 0.650831067690846,
+        "lsd_gain_matched_db": 0.6350238173497447,
         "bands": [
           {
             "band_hz": [
@@ -1036,8 +1132,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.99790958928085,
-            "deg_vs_ref_energy_db": 3.1778451878359615,
-            "band_snr_db": 7.084046355947912
+            "deg_vs_ref_energy_db": 0.21016146491476675,
+            "band_snr_db": 30.034013752131923
           },
           {
             "band_hz": [
@@ -1045,8 +1141,8 @@
               16000
             ],
             "ref_energy_share_pct": 0.0017018407794599363,
-            "deg_vs_ref_energy_db": 3.253621299954586,
-            "band_snr_db": 5.91786725240625
+            "deg_vs_ref_energy_db": 0.2849345787886729,
+            "band_snr_db": 14.421128307737643
           },
           {
             "band_hz": [
@@ -1054,8 +1150,8 @@
               20000
             ],
             "ref_energy_share_pct": 0.00036074060027955704,
-            "deg_vs_ref_energy_db": 3.292604112646535,
-            "band_snr_db": -0.24990909511152834
+            "deg_vs_ref_energy_db": 0.3254833864363574,
+            "band_snr_db": 2.1948408470228293
           },
           {
             "band_hz": [
@@ -1063,8 +1159,8 @@
               22050
             ],
             "ref_energy_share_pct": 2.782933939240256e-05,
-            "deg_vs_ref_energy_db": 1.5496359533550563,
-            "band_snr_db": -3.7732801411550723
+            "deg_vs_ref_energy_db": -1.4102129227368878,
+            "band_snr_db": -2.281668330489085
           }
         ],
         "bands_gain_matched": [
@@ -1074,8 +1170,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.99790958928085,
-            "deg_vs_ref_energy_db": -0.001959063828089993,
-            "band_snr_db": 34.16805627615155
+            "deg_vs_ref_energy_db": -0.001958985785877228,
+            "band_snr_db": 34.168214122178384
           },
           {
             "band_hz": [
@@ -1083,8 +1179,8 @@
               16000
             ],
             "ref_energy_share_pct": 0.0017018407794599363,
-            "deg_vs_ref_energy_db": 0.07381704829053498,
-            "band_snr_db": 14.633468003307101
+            "deg_vs_ref_energy_db": 0.07281412808802809,
+            "band_snr_db": 14.65396562771164
           },
           {
             "band_hz": [
@@ -1092,8 +1188,8 @@
               20000
             ],
             "ref_energy_share_pct": 0.00036074060027955704,
-            "deg_vs_ref_energy_db": 0.11279986098248443,
-            "band_snr_db": 2.3109705813274335
+            "deg_vs_ref_energy_db": 0.11336293573571408,
+            "band_snr_db": 2.3101337461564913
           },
           {
             "band_hz": [
@@ -1101,8 +1197,8 @@
               22050
             ],
             "ref_energy_share_pct": 2.782933939240256e-05,
-            "deg_vs_ref_energy_db": -1.6301682983090062,
-            "band_snr_db": -2.190803638684833
+            "deg_vs_ref_energy_db": -1.6223333734375371,
+            "band_snr_db": -2.1942782925172475
           }
         ]
       }
@@ -1111,6 +1207,14 @@
       "track": "palestrina",
       "bitrate_kbps": 128,
       "mp3_baseline": {
+        "peak_dbfs": -5.2904591540025265,
+        "ref_peak_dbfs": -4.860611095262419,
+        "rms_dbfs": -19.20926370757443,
+        "ref_rms_dbfs": -18.763668626584543,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -33.337326486511365,
+        "ref_quiet_rms_dbfs": -32.89147520021241,
+        "quiet_rms_delta_db": -0.44585128629895365,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
@@ -1198,15 +1302,23 @@
         ]
       },
       "reconstructed": {
+        "peak_dbfs": -5.029653017314695,
+        "ref_peak_dbfs": -4.860611095262419,
+        "rms_dbfs": -19.06132707705467,
+        "ref_rms_dbfs": -18.763668626584543,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -33.21650488868417,
+        "ref_quiet_rms_dbfs": -32.89147520021241,
+        "quiet_rms_delta_db": -0.32502968847175995,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
         "channels": 2,
-        "snr_db": 2.1925710365106608,
-        "si_sdr_db": 40.47926428184912,
-        "optimal_gain": 0.5627819076941373,
-        "lsd_db": 4.236883550323023,
-        "lsd_gain_matched_db": 1.3480930487632572,
+        "snr_db": 29.114865817386107,
+        "si_sdr_db": 40.478750788621625,
+        "optimal_gain": 1.0348143474133682,
+        "lsd_db": 1.3379454350223725,
+        "lsd_gain_matched_db": 1.348096395484511,
         "bands": [
           {
             "band_hz": [
@@ -1214,8 +1326,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.99866991191966,
-            "deg_vs_ref_energy_db": 4.992823557351642,
-            "band_snr_db": 2.1925082616582614
+            "deg_vs_ref_energy_db": -0.29762280194950297,
+            "band_snr_db": 29.12085925742835
           },
           {
             "band_hz": [
@@ -1223,8 +1335,8 @@
               16000
             ],
             "ref_energy_share_pct": 0.0009464738532715971,
-            "deg_vs_ref_energy_db": 5.3436813349873855,
-            "band_snr_db": 0.06520995891974656
+            "deg_vs_ref_energy_db": 0.0536201545981687,
+            "band_snr_db": 8.450401392253873
           },
           {
             "band_hz": [
@@ -1232,8 +1344,8 @@
               20000
             ],
             "ref_energy_share_pct": 0.00031867317592285897,
-            "deg_vs_ref_energy_db": -0.8534019460657509,
-            "band_snr_db": -1.0698066755971014
+            "deg_vs_ref_energy_db": -6.1393797810147275,
+            "band_snr_db": 0.2305978288810576
           },
           {
             "band_hz": [
@@ -1241,8 +1353,8 @@
               22050
             ],
             "ref_energy_share_pct": 6.494105112216924e-05,
-            "deg_vs_ref_energy_db": -3.9567717811079217,
-            "band_snr_db": -1.4191268286642498
+            "deg_vs_ref_energy_db": -9.22381841776081,
+            "band_snr_db": -0.458091235680972
           }
         ],
         "bands_gain_matched": [
@@ -1252,8 +1364,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.99866991191966,
-            "deg_vs_ref_energy_db": -0.00037389677939000064,
-            "band_snr_db": 40.323020481325685
+            "deg_vs_ref_energy_db": -0.0003739727783721745,
+            "band_snr_db": 40.32261341587213
           },
           {
             "band_hz": [
@@ -1261,8 +1373,8 @@
               16000
             ],
             "ref_energy_share_pct": 0.0009464738532715971,
-            "deg_vs_ref_energy_db": 0.35048388085635473,
-            "band_snr_db": 8.25562100087929
+            "deg_vs_ref_energy_db": 0.3508689837692983,
+            "band_snr_db": 8.253299705141576
           },
           {
             "band_hz": [
@@ -1270,8 +1382,8 @@
               20000
             ],
             "ref_energy_share_pct": 0.00031867317592285897,
-            "deg_vs_ref_energy_db": -5.8465994001967845,
-            "band_snr_db": 0.19979631593677638
+            "deg_vs_ref_energy_db": -5.842130951843597,
+            "band_snr_db": 0.19882408661760845
           },
           {
             "band_hz": [
@@ -1279,8 +1391,8 @@
               22050
             ],
             "ref_energy_share_pct": 6.494105112216924e-05,
-            "deg_vs_ref_energy_db": -8.949969235238957,
-            "band_snr_db": -0.48661130941776815
+            "deg_vs_ref_energy_db": -8.926569588589684,
+            "band_snr_db": -0.48994502407557494
           }
         ]
       }
@@ -1289,6 +1401,14 @@
       "track": "palestrina",
       "bitrate_kbps": 256,
       "mp3_baseline": {
+        "peak_dbfs": -4.862437769734963,
+        "ref_peak_dbfs": -4.860611095262419,
+        "rms_dbfs": -18.763625044678417,
+        "ref_rms_dbfs": -18.763668626584543,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -32.89200130527306,
+        "ref_quiet_rms_dbfs": -32.89147520021241,
+        "quiet_rms_delta_db": -0.0005261050606506019,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
@@ -1376,15 +1496,23 @@
         ]
       },
       "reconstructed": {
+        "peak_dbfs": -4.601003413145754,
+        "ref_peak_dbfs": -4.860611095262419,
+        "rms_dbfs": -18.6155907210643,
+        "ref_rms_dbfs": -18.763668626584543,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -32.77117603865672,
+        "ref_quiet_rms_dbfs": -32.89147520021241,
+        "quiet_rms_delta_db": 0.12029916155568612,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
         "channels": 2,
-        "snr_db": 2.1528696313704043,
-        "si_sdr_db": 45.267847194217836,
-        "optimal_gain": 0.561652001748532,
-        "lsd_db": 4.065628343301832,
-        "lsd_gain_matched_db": 0.5213993218301383,
+        "snr_db": 34.80565408311423,
+        "si_sdr_db": 45.26704170983372,
+        "optimal_gain": 0.9830794561653706,
+        "lsd_db": 0.5417884309185224,
+        "lsd_gain_matched_db": 0.5215074507103932,
         "bands": [
           {
             "band_hz": [
@@ -1392,8 +1520,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.99866991191966,
-            "deg_vs_ref_energy_db": 5.010536256588306,
-            "band_snr_db": 2.1527726054144254
+            "deg_vs_ref_energy_db": 0.14811002713524204,
+            "band_snr_db": 34.77910396157336
           },
           {
             "band_hz": [
@@ -1401,8 +1529,8 @@
               16000
             ],
             "ref_energy_share_pct": 0.0009464738532715971,
-            "deg_vs_ref_energy_db": 5.016817350057087,
-            "band_snr_db": 2.0185895982495006
+            "deg_vs_ref_energy_db": 0.15450176783152778,
+            "band_snr_db": 19.91947664954108
           },
           {
             "band_hz": [
@@ -1410,8 +1538,8 @@
               20000
             ],
             "ref_energy_share_pct": 0.00031867317592285897,
-            "deg_vs_ref_energy_db": 4.511678309043428,
-            "band_snr_db": 0.812170618784293
+            "deg_vs_ref_energy_db": -0.3504408321906112,
+            "band_snr_db": 6.765475733213123
           },
           {
             "band_hz": [
@@ -1419,8 +1547,8 @@
               22050
             ],
             "ref_energy_share_pct": 6.494105112216924e-05,
-            "deg_vs_ref_energy_db": -2.4934431649274287,
-            "band_snr_db": -1.8732540229882744
+            "deg_vs_ref_energy_db": -7.342679742664242,
+            "band_snr_db": -0.6847124450365684
           }
         ],
         "bands_gain_matched": [
@@ -1430,8 +1558,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.99866991191966,
-            "deg_vs_ref_energy_db": -0.00011752212674348954,
-            "band_snr_db": 44.39756531159503
+            "deg_vs_ref_energy_db": -0.00011756170264698901,
+            "band_snr_db": 44.39716142892373
           },
           {
             "band_hz": [
@@ -1439,8 +1567,8 @@
               16000
             ],
             "ref_energy_share_pct": 0.0009464738532715971,
-            "deg_vs_ref_energy_db": 0.006163571342036328,
-            "band_snr_db": 20.1581204232301
+            "deg_vs_ref_energy_db": 0.006274178993638788,
+            "band_snr_db": 20.132885654999683
           },
           {
             "band_hz": [
@@ -1448,8 +1576,8 @@
               20000
             ],
             "ref_energy_share_pct": 0.00031867317592285897,
-            "deg_vs_ref_energy_db": -0.4989754696716203,
-            "band_snr_db": 6.809961841908697
+            "deg_vs_ref_energy_db": -0.49866842102850023,
+            "band_snr_db": 6.806658563576415
           },
           {
             "band_hz": [
@@ -1457,8 +1585,8 @@
               22050
             ],
             "ref_energy_share_pct": 6.494105112216924e-05,
-            "deg_vs_ref_energy_db": -7.504096943642474,
-            "band_snr_db": -0.6604479160433032
+            "deg_vs_ref_energy_db": -7.490907331502134,
+            "band_snr_db": -0.6625599476756262
           }
         ]
       }
@@ -1467,6 +1595,14 @@
       "track": "palestrina",
       "bitrate_kbps": 320,
       "mp3_baseline": {
+        "peak_dbfs": -4.865059755207849,
+        "ref_peak_dbfs": -4.860611095262419,
+        "rms_dbfs": -18.76367504493534,
+        "ref_rms_dbfs": -18.763668626584543,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -32.89165746462765,
+        "ref_quiet_rms_dbfs": -32.89147520021241,
+        "quiet_rms_delta_db": -0.00018226441523761227,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
@@ -1554,15 +1690,23 @@
         ]
       },
       "reconstructed": {
+        "peak_dbfs": -4.604155450686058,
+        "ref_peak_dbfs": -4.860611095262419,
+        "rms_dbfs": -18.61561542821462,
+        "ref_rms_dbfs": -18.763668626584543,
+        "clipped_samples": 0,
+        "quiet_rms_dbfs": -32.77084753037404,
+        "ref_quiet_rms_dbfs": -32.89147520021241,
+        "quiet_rms_delta_db": 0.12062766983837178,
         "lag_samples": 0,
         "lag_ms": 0.0,
         "duration_s": 30.0,
         "channels": 2,
-        "snr_db": 2.1469622231997834,
-        "si_sdr_db": 45.46450897373611,
-        "optimal_gain": 0.5614844375200487,
-        "lsd_db": 4.078981640181681,
-        "lsd_gain_matched_db": 0.46377314257119984,
+        "snr_db": 34.82463642550171,
+        "si_sdr_db": 45.46367160931031,
+        "optimal_gain": 0.9830829014005473,
+        "lsd_db": 0.4862028947293889,
+        "lsd_gain_matched_db": 0.46395037592302657,
         "bands": [
           {
             "band_hz": [
@@ -1570,8 +1714,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.99866991191966,
-            "deg_vs_ref_energy_db": 5.013131812759192,
-            "band_snr_db": 2.1468633912018715
+            "deg_vs_ref_energy_db": 0.14808339261470435,
+            "band_snr_db": 34.79148978956289
           },
           {
             "band_hz": [
@@ -1579,8 +1723,8 @@
               16000
             ],
             "ref_energy_share_pct": 0.0009464738532715971,
-            "deg_vs_ref_energy_db": 5.010445750580317,
-            "band_snr_db": 2.0778671034051124
+            "deg_vs_ref_energy_db": 0.14574354947165472,
+            "band_snr_db": 21.90965265427524
           },
           {
             "band_hz": [
@@ -1588,8 +1732,8 @@
               20000
             ],
             "ref_energy_share_pct": 0.00031867317592285897,
-            "deg_vs_ref_energy_db": 5.005496090626763,
-            "band_snr_db": 1.4416073556227273
+            "deg_vs_ref_energy_db": 0.14104129249865502,
+            "band_snr_db": 11.98849064443699
           },
           {
             "band_hz": [
@@ -1597,8 +1741,8 @@
               22050
             ],
             "ref_energy_share_pct": 6.494105112216924e-05,
-            "deg_vs_ref_energy_db": -1.5714716388315062,
-            "band_snr_db": -2.05030256295373
+            "deg_vs_ref_energy_db": -6.422544227849586,
+            "band_snr_db": -0.6997370592786247
           }
         ],
         "bands_gain_matched": [
@@ -1608,8 +1752,8 @@
               12000
             ],
             "ref_energy_share_pct": 99.99866991191966,
-            "deg_vs_ref_energy_db": -0.00011371590858951511,
-            "band_snr_db": 44.49758119404538
+            "deg_vs_ref_energy_db": -0.00011375628275385569,
+            "band_snr_db": 44.497033662413486
           },
           {
             "band_hz": [
@@ -1617,8 +1761,8 @@
               16000
             ],
             "ref_energy_share_pct": 0.0009464738532715971,
-            "deg_vs_ref_energy_db": -0.0027997780874626918,
-            "band_snr_db": 22.21631465244772
+            "deg_vs_ref_energy_db": -0.0024535994258034917,
+            "band_snr_db": 22.181132340421826
           },
           {
             "band_hz": [
@@ -1626,8 +1770,8 @@
               20000
             ],
             "ref_energy_share_pct": 0.00031867317592285897,
-            "deg_vs_ref_energy_db": -0.007749438041017003,
-            "band_snr_db": 12.090408379081035
+            "deg_vs_ref_energy_db": -0.007155856398801526,
+            "band_snr_db": 12.080978244023
           },
           {
             "band_hz": [
@@ -1635,8 +1779,8 @@
               22050
             ],
             "ref_energy_share_pct": 6.494105112216924e-05,
-            "deg_vs_ref_energy_db": -6.584717167499291,
-            "band_snr_db": -0.6718642238436402
+            "deg_vs_ref_energy_db": -6.570741376747041,
+            "band_snr_db": -0.6747209436868379
           }
         ]
       }
@@ -1696,52 +1840,52 @@
       },
       "reconstructed": {
         "snr_db": {
-          "mean": -0.308372127943673,
-          "median": 2.1925710365106608
+          "mean": 26.532230423500394,
+          "median": 27.493783434419875
         },
         "si_sdr_db": {
-          "mean": 33.376697596102275,
-          "median": 36.1319710600825
+          "mean": 33.37590563912048,
+          "median": 36.13013831647278
         },
         "lsd_db": {
-          "mean": 3.932901020238826,
-          "median": 4.236883550323023
+          "mean": 1.3500555874514897,
+          "median": 1.3379454350223725
         },
         "lsd_gain_matched_db": {
-          "mean": 1.3595850883377607,
-          "median": 1.3480930487632572
+          "mean": 1.3597657463711952,
+          "median": 1.348096395484511
         },
         "band0_snr_db": {
-          "mean": 33.222539881684085,
-          "median": 35.823965687267645
+          "mean": 33.22206901574862,
+          "median": 35.82299508523027
         },
         "band0_energy_db": {
-          "mean": -0.006999380669474203,
-          "median": -0.001032557284119096
+          "mean": -0.006999666837770091,
+          "median": -0.0010332041999219894
         },
         "band1_snr_db": {
-          "mean": 4.459393790575288,
-          "median": 3.784991449204356
+          "mean": 4.330893565944018,
+          "median": 3.786694249852144
         },
         "band1_energy_db": {
-          "mean": -0.32580569233630274,
-          "median": -0.17744426812119068
+          "mean": -0.20332903407293573,
+          "median": -0.17766586144914057
         },
         "band2_snr_db": {
-          "mean": -0.9629860427480599,
-          "median": -0.7484979221246333
+          "mean": -1.1092041279034532,
+          "median": -0.7499556073527608
         },
         "band2_energy_db": {
-          "mean": -4.823141554654969,
-          "median": -5.8465994001967845
+          "mean": -4.491350889416679,
+          "median": -5.842130951843597
         },
         "band3_snr_db": {
-          "mean": -3.6127092059345935,
-          "median": -2.0843055140160964
+          "mean": -3.7256781963227588,
+          "median": -2.0911177684697377
         },
         "band3_energy_db": {
-          "mean": -1.135817406821325,
-          "median": -1.988694337014731
+          "mean": -0.9934023002744606,
+          "median": -1.9720708303969061
         }
       }
     },
@@ -1798,52 +1942,52 @@
       },
       "reconstructed": {
         "snr_db": {
-          "mean": -0.4202418981078038,
-          "median": 2.1528696313704043
+          "mean": 33.998661955078475,
+          "median": 34.80565408311423
         },
         "si_sdr_db": {
-          "mean": 41.34846465581299,
-          "median": 45.267847194217836
+          "mean": 41.3436547722102,
+          "median": 45.26704170983372
         },
         "lsd_db": {
-          "mean": 3.5617300254811712,
-          "median": 4.065628343301832
+          "mean": 0.5692567714506113,
+          "median": 0.5417884309185224
         },
         "lsd_gain_matched_db": {
-          "mean": 0.5553367214667407,
-          "median": 0.5213993218301383
+          "mean": 0.5556147046439981,
+          "median": 0.5215074507103932
         },
         "band0_snr_db": {
-          "mean": 40.290284820752284,
-          "median": 43.49867902324973
+          "mean": 40.28846389528178,
+          "median": 43.49340621816984
         },
         "band0_energy_db": {
-          "mean": -0.0009080603022242678,
-          "median": -0.00011752212674348954
+          "mean": -0.0009082159541024919,
+          "median": -0.00011756170264698901
         },
         "band1_snr_db": {
-          "mean": 13.262562595496343,
-          "median": 12.72561345100476
+          "mean": 12.87843042291476,
+          "median": 12.734663917927428
         },
         "band1_energy_db": {
-          "mean": 0.18222387107156532,
-          "median": 0.07441760926288915
+          "mean": 0.2595539763163793,
+          "median": 0.07384603736321896
         },
         "band2_snr_db": {
-          "mean": 1.8813573932663645,
-          "median": 0.15942088757575296
+          "mean": 1.716337455828281,
+          "median": 0.15796779310393255
         },
         "band2_energy_db": {
-          "mean": -0.5948736407389685,
-          "median": -0.4989754696716203
+          "mean": -0.4266322556661538,
+          "median": -0.49866842102850023
         },
         "band3_snr_db": {
-          "mean": -3.7919559341139477,
-          "median": -2.1466271455320958
+          "mean": -3.887991191141075,
+          "median": -2.151888151433276
         },
         "band3_energy_db": {
-          "mean": -0.46939124424542644,
-          "median": -1.7679844030845313
+          "mean": -0.3523587519752198,
+          "median": -1.7596187135679686
         }
       }
     },
@@ -1900,54 +2044,138 @@
       },
       "reconstructed": {
         "snr_db": {
-          "mean": -0.40640931314555395,
-          "median": 2.1469622231997834
+          "mean": 34.194247360975965,
+          "median": 34.82463642550171
         },
         "si_sdr_db": {
-          "mean": 41.925015279950614,
-          "median": 45.46450897373611
+          "mean": 41.919876004326454,
+          "median": 45.46367160931031
         },
         "lsd_db": {
-          "mean": 3.530175925170084,
-          "median": 4.078981640181681
+          "mean": 0.47084876948398,
+          "median": 0.4862028947293889
         },
         "lsd_gain_matched_db": {
-          "mean": 0.4557376973299368,
-          "median": 0.46377314257119984
+          "mean": 0.4560529178667464,
+          "median": 0.46395037592302657
         },
         "band0_snr_db": {
-          "mean": 40.77360282233778,
-          "median": 43.65517099681641
+          "mean": 40.771721215527535,
+          "median": 43.649915861990735
         },
         "band0_energy_db": {
-          "mean": -0.0007276684082261948,
-          "median": -0.00011371590858951511
+          "mean": -0.0007278290694563045,
+          "median": -0.00011375628275385569
         },
         "band1_snr_db": {
-          "mean": 15.302587024236724,
-          "median": 14.633468003307101
+          "mean": 14.719971730310272,
+          "median": 14.65396562771164
         },
         "band1_energy_db": {
-          "mean": 0.1257637936533617,
-          "median": 0.07381704829053498
+          "mean": 0.2058961573963302,
+          "median": 0.07281412808802809
         },
         "band2_snr_db": {
-          "mean": 5.176742296172046,
-          "median": 2.3109705813274335
+          "mean": 4.897715714387768,
+          "median": 2.3101337461564913
         },
         "band2_energy_db": {
-          "mean": 0.5565703300556437,
-          "median": 0.11279986098248443
+          "mean": 0.7100230945748328,
+          "median": 0.11336293573571408
         },
         "band3_snr_db": {
-          "mean": -3.7860821861070786,
-          "median": -2.190803638684833
+          "mean": -3.8808486998975953,
+          "median": -2.1942782925172475
         },
         "band3_energy_db": {
-          "mean": -0.13910358047536656,
-          "median": -1.6301682983090062
+          "mean": -0.02323002111782883,
+          "median": -1.6223333734375371
         }
       }
     }
+  },
+  "delta_vs_mp3_baseline": {
+    "128": {
+      "snr_db": {
+        "mean": 2.010849769877943,
+        "per_track": {
+          "goldberg": 1.8413216359515587,
+          "mozart40": 0.9950432624982355,
+          "palestrina": 3.196184411184035
+        }
+      },
+      "si_sdr_db": {
+        "mean": -0.8331051661003196,
+        "per_track": {
+          "goldberg": -0.5008350387344862,
+          "mozart40": -0.38125866963957833,
+          "palestrina": -1.6172217899268944
+        }
+      },
+      "lsd_gain_matched_db": {
+        "mean": 0.052175954011864624,
+        "per_track": {
+          "goldberg": 0.06901440257698721,
+          "mozart40": 0.02179329125091911,
+          "palestrina": 0.06572016820768756
+        }
+      }
+    },
+    "256": {
+      "snr_db": {
+        "mean": -15.93831134212279,
+        "per_track": {
+          "goldberg": -18.550137949086135,
+          "mozart40": -8.026272225608718,
+          "palestrina": -21.238523851673513
+        }
+      },
+      "si_sdr_db": {
+        "mean": -8.593188555015333,
+        "per_track": {
+          "goldberg": -10.577866575532383,
+          "mozart40": -4.424503935811636,
+          "palestrina": -10.777195153701982
+        }
+      },
+      "lsd_gain_matched_db": {
+        "mean": 0.17129447683164803,
+        "per_track": {
+          "goldberg": 0.17180173058934994,
+          "mozart40": 0.11246371751220863,
+          "palestrina": 0.2296179823933855
+        }
+      }
+    },
+    "320": {
+      "snr_db": {
+        "mean": -20.48368965109857,
+        "per_track": {
+          "goldberg": -23.649700166614508,
+          "mozart40": -13.137461806646101,
+          "palestrina": -24.663906980035094
+        }
+      },
+      "si_sdr_db": {
+        "mean": -12.758040052912031,
+        "per_track": {
+          "goldberg": -15.455498730955924,
+          "mozart40": -8.793754632281626,
+          "palestrina": -14.024866795498546
+        }
+      },
+      "lsd_gain_matched_db": {
+        "mean": 0.2229848673742633,
+        "per_track": {
+          "goldberg": 0.2034081061729791,
+          "mozart40": 0.17077336954920436,
+          "palestrina": 0.29477312640060643
+        }
+      }
+    }
+  },
+  "gate_do_no_harm_256_320": {
+    "256": false,
+    "320": false
   }
 }

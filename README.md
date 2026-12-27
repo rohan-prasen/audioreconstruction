@@ -20,9 +20,7 @@ Try it for free in your browser or run it locally from the command line.
 > FLAC is just the container. A bigger file is not recovered quality — the
 > model *estimates* detail MP3 discarded; it cannot get the original back.
 > The benchmark below shows exactly where that estimate helps and where it
-> doesn't. (The benchmarked 2.0.1 CLI also failed to restore the input
-> level after peak-normalising for the model, so quiet tracks came out
-> louder; that is fixed in 2.0.2 — see below.)
+> doesn't.
 
 ## Hear it first
 
@@ -58,19 +56,18 @@ the reconstruction — the comparison the old version of this section omitted.
 | Source MP3 | MP3 SI-SDR | Recon SI-SDR | MP3 LSD | Recon LSD |
 | ---------- | ---------: | -----------: | ------: | --------: |
 | 128 kbps   |   34.21 dB |     33.38 dB | 1.31 dB |   1.36 dB |
-| 256 kbps   |   49.94 dB |     41.35 dB | 0.38 dB |   0.56 dB |
-| 320 kbps   |   54.68 dB |     41.93 dB | 0.23 dB |   0.46 dB |
+| 256 kbps   |   49.94 dB |     41.34 dB | 0.38 dB |   0.56 dB |
+| 320 kbps   |   54.68 dB |     41.92 dB | 0.23 dB |   0.46 dB |
 
-Plain SNR (no gain adjustment) tells the level story instead: mean MP3 SNR
-24.52 / 49.94 / 54.68 dB at 128/256/320 kbps vs reconstruction
-−0.31 / −0.42 / −0.41 dB. Those reconstruction numbers were measured on
-`audioreconstructor` 2.0.1, which peak-normalised its input for the model
-and never restored the original level, so quiet tracks came out much
-louder. That bug is fixed in 2.0.2 (every inference path now rescales
-the output by the input peak), and plain
-SNR will improve once a fixed version is benchmarked. The gain-free
-metrics above (SI-SDR, gain-matched LSD, high-frequency energy) are
-unaffected by the fix, which is why they are the headline.
+Plain SNR (no gain adjustment, measured on `audioreconstructor` 2.0.2
+fed the MP3 files directly): mean MP3 SNR 24.52 / 49.94 / 54.68 dB at
+128/256/320 kbps vs reconstruction 26.53 / 34.00 / 34.19 dB — a
++2.01 dB mean delta at 128 kbps, but −15.94 / −20.48 dB at 256/320 kbps.
+Level is preserved (peak/RMS and quiet-passage noise floor are in
+`results.json`; no clipped samples), so these deltas are the model, not
+a level artefact. The do-no-harm gate for the next model version —
+mean SI-SDR delta ≥ 0 at 256/320 kbps — currently **fails**; see
+[issue #191](https://github.com/rohan-prasen/audioreconstruction/issues/191).
 
 **Where the estimate does something measurable — 16–20 kHz energy at
 128 kbps** (gain-matched, dB relative to the lossless excerpt; 0 = same
@@ -78,12 +75,12 @@ energy as the original):
 
 | Track | MP3 input | Reconstructed |
 | ----- | --------: | ------------: |
-| Goldberg Variations (piano) | −6.48 dB | −1.45 dB |
-| Mozart Symphony No. 40 (orchestra) | −18.10 dB | −7.17 dB |
-| Palestrina, Missa Papae Marcelli (choir) | −6.49 dB | −5.85 dB |
+| Goldberg Variations (piano) | −6.48 dB | −0.47 dB |
+| Mozart Symphony No. 40 (orchestra) | −18.10 dB | −7.16 dB |
+| Palestrina, Missa Papae Marcelli (choir) | −6.49 dB | −5.84 dB |
 
 But band SNR in that range gets *worse* (mean −0.17 dB for the MP3 vs
-−0.96 dB reconstructed, gain-matched): the added high frequencies have
+−1.11 dB reconstructed, gain-matched): the added high frequencies have
 roughly the right amount of energy, not the right waveform. Estimated,
 not recovered — exactly what the first line of this README says.
 
@@ -97,12 +94,9 @@ not recovered — exactly what the first line of this README says.
   Fixed 30 s excerpt from 1:00 in each, resampled to 44.1 kHz stereo
   (the mono Palestrina recording is duplicated to both channels).
 - **Encode:** ffmpeg/libmp3lame CBR 128/256/320 kbps, 44.1 kHz stereo.
-  **Decode:** ffmpeg to WAV, then reconstruct with the published
-  `audioreconstructor` 2.0.1 CLI — the same ONNX model users get. (The
-  2.0.1 Linux wheel could not decode MP3 itself due to an old bundled
-  libsndfile — fixed in 2.0.2 — so the benchmark feeds it the decoded
-  WAV; see
-  `packages/benchmarks/run_benchmark.py`.)
+  **Reconstruct:** the published `audioreconstructor` 2.0.2 CLI fed the
+  MP3 files directly, exactly as a user runs it; the MP3 baseline is
+  scored from an ffmpeg decode of the same files.
 - **Scoring:** FFT cross-correlation alignment (±100 ms) before every
   metric; SNR, SI-SDR, LSD and per-band energy/error from
   [`packages/benchmarks/metrics.py`](packages/benchmarks/metrics.py).
@@ -119,9 +113,8 @@ not recovered — exactly what the first line of this README says.
 **Limitations, plainly:** three classical excerpts only (piano, orchestra,
 choir — no pop, jazz or electronic material, where MP3 artefacts and this
 model may behave differently); no controlled listening test, so "sounds
-better" is unproven either way; the benchmarked 2.0.1 output level was
-peak-normalised rather than preserved (fixed in 2.0.2);
-and at 256 kbps and above these results say keep your MP3.
+better" is unproven either way; and at 256 kbps and above these
+results say keep your MP3.
 
 ---
 
