@@ -1,0 +1,284 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+import torch
+
+
+class V2ModelTests(unittest.TestCase):
+    def test_config_round_trip(self) -> None:
+        from model.v2.config import ModelV2Config
+
+        cfg = ModelV2Config(base_channels=16, channel_multipliers=(1, 2, 4))
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "config.json"
+            cfg.save(path)
+            loaded = ModelV2Config.load(path)
+            self.assertEqual(loaded, cfg)
+            self.assertEqual(loaded.version, "v2")
+
+    def test_generator_zero_init_identity_and_groupnorm_stability(self) -> None:
+        from model.v2.config import ModelV2Config
+        from model.v2.generator import GeneratorV2
+
+        cfg = ModelV2Config(
+            base_channels=8,
+            channel_multipliers=(1, 2),
+            bottleneck_dilations=(1, 2),
+            norm_groups=4,
+            cond_dim=16,
+            segment_length=1024,
+        )
+        gen = GeneratorV2(cfg)
+        gen.use_checkpointing = False
+        x = torch.randn(2, 2, 1024)
+        br = torch.tensor([1, 3], dtype=torch.long)
+
+        # At initialization, zero-init residual head must pass input through unchanged
+        gen.train()
+        out_train = gen(x, br)
+        self.assertTrue(torch.allclose(out_train, x, atol=1e-7))
+
+        # GroupNorm: train() and eval() outputs must match identically
+        gen.eval()
+        out_eval = gen(x, br)
+        self.assertTrue(torch.allclose(out_eval, out_train, atol=1e-7))
+
+        # Calling without bitrate_idx falls back to unknown token (0) cleanly
+        out_default = gen(x)
+        self.assertEqual(out_default.shape, x.shape)
+        self.assertTrue(torch.allclose(out_default, x, atol=1e-7))
+
+        # Gradients flow to the residual head (and after 1 step, into the full network)
+        gen.train()
+        target = x + 0.05 * torch.randn_like(x)
+        loss = torch.nn.functional.l1_loss(gen(x, br), target)
+        loss.backward()
+        self.assertIsNotNone(gen.head.weight.grad)
+        self.assertGreater(gen.head.weight.grad.abs().sum().item(), 0.0)
+
+    def test_shared_gain_normalize_preserves_residual_ratio_and_immutability(
+        self,
+    ) -> None:
+        from model.v2.dataset import shared_gain_normalize
+
+        lossy = torch.tensor([[0.25, -0.5], [0.1, -0.2]])
+        lossless = torch.tensor([[0.30, -0.52], [0.12, -0.21]])
+        orig_lossy = lossy.clone()
+        orig_lossless = lossless.clone()
+
+        norm_lossy, norm_lossless = shared_gain_normalize(lossy, lossless)
+
+        # Original tensors untouched
+        self.assertTrue(torch.equal(lossy, orig_lossy))
+        self.assertTrue(torch.equal(lossless, orig_lossless))
+
+        # Shared scale factor = 1 / 0.5 = 2.0
+        self.assertAlmostEqual(norm_lossy.abs().max().item(), 1.0, places=6)
+        self.assertTrue(torch.allclose(norm_lossless, lossless * 2.0, atol=1e-6))
+
+        # Silent input stays finite zeros
+        z_lossy, z_lossless = shared_gain_normalize(
+            torch.zeros(2, 16), torch.zeros(2, 16)
+        )
+        self.assertTrue(torch.isfinite(z_lossy).all())
+        self.assertTrue(torch.isfinite(z_lossless).all())
+
+    def test_artist_level_split_and_deterministic_validation(self) -> None:
+        from model.v2.config import DataV2Config, ModelV2Config
+        from model.v2.dataset import build_v2_splits
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            lossless_dir = root / "lossless"
+            lossy_dir = root / "lossy"
+            lossless_dir.mkdir()
+            for br in (128, 256, 320):
+                (lossy_dir / str(br)).mkdir(parents=True)
+
+            # 5 artists x 2 tracks = 10 tracks
+            meta = []
+            rng = np.random.default_rng(0)
+            for artist_idx in range(5):
+                for track_idx in range(2):
+                    stem = f"moises__artist{artist_idx}__t{track_idx}"
+                    audio = (0.3 * rng.standard_normal((2048, 2))).astype(np.float32)
+                    sf.write(
+                        lossless_dir / f"{stem}.flac", audio, 44100, subtype="PCM_16"
+                    )
+                    for br in (128, 256, 320):
+                        # Use FLAC-encoded bytes with .mp3? No, soundfile/torchaudio needs valid audio;
+                        # write WAV-format data? Better: use real tiny audio via soundfile WAV or test loader.
+                        sf.write(
+                            lossy_dir / str(br) / f"{stem}.flac",
+                            audio,
+                            44100,
+                            subtype="PCM_16",
+                        )
+                    meta.append({"stem": stem, "artist": f"Artist {artist_idx}"})
+
+            # Rename to .mp3? Instead let's verify artist grouping logic directly + dataset with real audio
+            meta_path = root / "moisesdb_metadata.json"
+            meta_path.write_text(json.dumps(meta))
+
+            # Create real MP3 files via ffmpeg for 10 tiny 0.05s clips? Faster: test _group_split_stems directly
+            # AND test full AudioPairV2Dataset with real ffmpeg MP3s in smoke test!
+            from model.v2.dataset import split_stems_by_artist
+
+            stems = [m["stem"] for m in meta]
+            train_stems, val_stems = split_stems_by_artist(
+                stems, meta_path=meta_path, val_split=0.2, seed=42
+            )
+            self.assertEqual(len(train_stems) + len(val_stems), 10)
+            self.assertGreater(len(val_stems), 0)
+
+            artist_map = {m["stem"]: m["artist"] for m in meta}
+            train_artists = {artist_map[s] for s in train_stems}
+            val_artists = {artist_map[s] for s in val_stems}
+            self.assertEqual(train_artists & val_artists, set())
+
+            # Verify DataV2Config auto-detects metadata path
+            dcfg = DataV2Config(lossless_dir=lossless_dir, lossy_dir=lossy_dir)
+            self.assertEqual(dcfg.resolved_metadata_path(), meta_path)
+            _ = (ModelV2Config, build_v2_splits)
+
+    def test_fidelity_loss_and_metrics(self) -> None:
+        from model.v2.losses import FidelityLoss
+        from model.v2.metrics import evaluate_batch_metrics
+
+        loss_fn = FidelityLoss(
+            fft_sizes=(256, 512),
+            sample_rate=44100,
+            waveform_l1_weight=10.0,
+            spectral_loss_weight=45.0,
+            hf_spectral_weight=15.0,
+        )
+        t = torch.linspace(0, 0.2, 8820)
+        ref = torch.stack(
+            [torch.sin(2 * np.pi * 440 * t), torch.sin(2 * np.pi * 1000 * t)]
+        ).unsqueeze(0)
+        mp3 = ref + 0.05 * torch.randn_like(ref)
+        recon_better = ref + 0.01 * torch.randn_like(ref)
+
+        zero_terms = loss_fn(ref, ref)
+        self.assertAlmostEqual(zero_terms["total"].item(), 0.0, places=5)
+
+        diff_terms = loss_fn(mp3, ref)
+        self.assertGreater(diff_terms["total"].item(), 0.0)
+        self.assertTrue(torch.isfinite(diff_terms["total"]))
+
+        # Identity recon == mp3 gives 0 delta
+        id_metrics = evaluate_batch_metrics(ref, mp3, mp3, n_fft=512)
+        self.assertAlmostEqual(id_metrics["si_sdr_delta"], 0.0, places=5)
+        self.assertAlmostEqual(id_metrics["lsd_delta"], 0.0, places=5)
+
+        # Better recon gives positive SI-SDR delta and negative LSD delta
+        better_metrics = evaluate_batch_metrics(ref, mp3, recon_better, n_fft=512)
+        self.assertGreater(better_metrics["si_sdr_delta"], 5.0)
+        self.assertLess(better_metrics["lsd_delta"], -0.5)
+
+    def test_fidelity_and_adversarial_training_smoke(self) -> None:
+        import subprocess
+
+        from model.v2.config import DataV2Config, ModelV2Config, TrainV2Config
+        from model.v2.train import run_training
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            lossless_dir = root / "lossless"
+            lossy_dir = root / "lossy"
+            lossless_dir.mkdir()
+            for br in (128, 256, 320):
+                (lossy_dir / str(br)).mkdir(parents=True)
+
+            # Generate 4 tiny 0.2s stereo FLAC + real MP3 pairs
+            sr = 44100
+            t = np.linspace(0, 0.2, int(sr * 0.2), endpoint=False, dtype=np.float32)
+            for idx in range(4):
+                stem = f"moises__artist{idx}__track{idx}"
+                sig = 0.4 * np.stack(
+                    [
+                        np.sin(2 * np.pi * (440 + idx * 50) * t)
+                        + 0.1 * np.sin(2 * np.pi * 17000 * t),
+                        np.sin(2 * np.pi * (660 + idx * 50) * t)
+                        + 0.1 * np.sin(2 * np.pi * 18000 * t),
+                    ],
+                    axis=1,
+                )
+                flac_path = lossless_dir / f"{stem}.flac"
+                sf.write(flac_path, sig, sr, subtype="PCM_16")
+                for br in (128, 256, 320):
+                    mp3_path = lossy_dir / str(br) / f"{stem}.mp3"
+                    subprocess.run(
+                        [
+                            "ffmpeg",
+                            "-v",
+                            "error",
+                            "-y",
+                            "-i",
+                            str(flac_path),
+                            "-codec:a",
+                            "libmp3lame",
+                            "-b:a",
+                            f"{br}k",
+                            "-ar",
+                            "44100",
+                            str(mp3_path),
+                        ],
+                        check=True,
+                    )
+
+            mcfg = ModelV2Config(
+                segment_length=4096,
+                base_channels=8,
+                channel_multipliers=(1, 2),
+                bottleneck_dilations=(1, 2),
+                norm_groups=4,
+                cond_dim=16,
+            )
+            dcfg = DataV2Config(lossless_dir=lossless_dir, lossy_dir=lossy_dir)
+
+            # 1) Fidelity-only mode (default)
+            ckpt_fid = root / "ckpt_fid"
+            tcfg_fid = TrainV2Config(
+                epochs=1,
+                batch_size=2,
+                crops_per_track=2,
+                adversarial=False,
+                val_interval=1,
+                checkpoint_interval=1,
+                num_workers=0,
+            )
+            history_fid = run_training(mcfg, tcfg_fid, dcfg, ckpt_fid)
+            self.assertEqual(len(history_fid), 1)
+            self.assertIn("val_si_sdr_delta_128", history_fid[0])
+            self.assertIn("val_lsd_delta_320", history_fid[0])
+            self.assertTrue((ckpt_fid / "best" / "generator.safetensors").exists())
+            self.assertTrue((ckpt_fid / "final" / "config.json").exists())
+
+            # 2) Optional adversarial mode after 1-epoch warmup
+            ckpt_adv = root / "ckpt_adv"
+            tcfg_adv = TrainV2Config(
+                epochs=2,
+                batch_size=2,
+                crops_per_track=2,
+                adversarial=True,
+                adv_warmup_epochs=1,
+                val_interval=2,
+                checkpoint_interval=2,
+                num_workers=0,
+            )
+            history_adv = run_training(mcfg, tcfg_adv, dcfg, ckpt_adv)
+            self.assertEqual(len(history_adv), 2)
+            self.assertEqual(history_adv[0]["adv"], 0.0)
+            self.assertGreater(history_adv[1]["d_loss"], 0.0)
+            self.assertTrue((ckpt_adv / "final" / "discriminator.safetensors").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

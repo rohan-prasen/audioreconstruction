@@ -186,3 +186,41 @@ data/
 ```
 
 Files are paired by filename: `data/lossless/track.flac` matches `data/lossy/128/track.mp3`.
+
+---
+
+## Model v2 (`packages/model/v2/`)
+
+`model.v2` is an isolated successor to v1 built to address the fidelity regressions identified in issue #191:
+
+- **Shared-gain pair normalization:** scales both MP3 and FLAC by the same lossy peak so the target residual is preserved.
+- **Bitrate conditioning (FiLM):** conditions bottleneck and decoder blocks on the source bitrate (`128`/`256`/`320` kbps, with dropout to an `unknown` token for unlabelled inference).
+- **GroupNorm + zero-initialized linear residual head:** eliminates BatchNorm train/eval drift and starts at exact MP3-identity (`SI-SDR delta = 0 dB`).
+- **Fidelity-first training by default:** waveform L1 + multi-resolution STFT (`512/1024/2048/4096`) + dedicated `>= 12 kHz` high-frequency STFT loss, with optional `--adversarial` GAN training enabled after `--adv-warmup-epochs`.
+- **Artist-level splits & per-bitrate metrics:** prevents artist leakage when `moisesdb_metadata.json` is present and tracks per-bitrate `val_si_sdr_delta_*` and `val_lsd_delta_*` against the MP3 baseline in MLflow.
+
+```bash
+# Local or Colab tracked training (fidelity-first default)
+uv run --locked --package audioreconstruction-model python -m model.v2.train \
+  --track --data-lossless /path/to/data/lossless --data-lossy /path/to/data/lossy
+
+# Optional adversarial comparison after warmup
+uv run --locked --package audioreconstruction-model python -m model.v2.train \
+  --track --adversarial --adv-warmup-epochs 15 \
+  --data-lossless /path/to/data/lossless --data-lossy /path/to/data/lossy
+```
+
+### Training Dataset & Citation
+
+Model v2 is trained on **MoisesDB** (non-commercial research use only, `CC BY-NC-SA 4.0`). Raw dataset audio is never redistributed in this repository; v2 weights trained on MoisesDB are restricted to non-commercial research use.
+
+```bibtex
+@misc{pereira2023moisesdb,
+  title={Moisesdb: A dataset for source separation beyond 4-stems},
+  author={Igor Pereira and Felipe Ara{\'u}jo and Filip Korzeniowski and Richard Vogl},
+  year={2023},
+  eprint={2307.15913},
+  archivePrefix={arXiv},
+  primaryClass={cs.SD}
+}
+```
