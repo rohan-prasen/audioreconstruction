@@ -61,9 +61,9 @@ def split_stems_by_artist(
     train_stems: list[str] = []
     for key in keys:
         group = groups[key]
-        if len(val_stems) < target_val and len(train_stems) + len(stems) - len(
-            val_stems
-        ) > len(group):
+        fits_val = len(val_stems) + len(group) <= target_val or not val_stems
+        leaves_train = len(stems) - (len(val_stems) + len(group)) >= 1
+        if fits_val and leaves_train:
             val_stems.extend(group)
         else:
             train_stems.extend(group)
