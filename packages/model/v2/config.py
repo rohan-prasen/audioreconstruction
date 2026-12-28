@@ -60,8 +60,8 @@ class TrainV2Config:
     bitrate_dropout: float = 0.1
     adversarial: bool = False
     adv_warmup_epochs: int = 15
-    adv_loss_weight: float = 0.5
-    feature_match_weight: float = 5.0
+    adv_loss_weight: float = 0.1
+    feature_match_weight: float = 2.0
     checkpoint_interval: int = 5
     val_interval: int = 1
     val_split: float = 0.2

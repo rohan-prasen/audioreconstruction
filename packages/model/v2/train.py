@@ -13,7 +13,6 @@ import torch
 from rich.console import Console
 from torch.utils.data import DataLoader
 
-from model.discriminator import MultiScaleDiscriminator
 from model.losses import (
     discriminator_loss,
     feature_matching_loss,
@@ -29,6 +28,7 @@ from model.v2.config import (
     TrainV2Config,
 )
 from model.v2.dataset import build_v2_splits
+from model.v2.discriminator import MultiResolutionDiscriminator
 from model.v2.generator import GeneratorV2
 from model.v2.losses import FidelityLoss
 from model.v2.metrics import evaluate_batch_metrics
@@ -63,7 +63,7 @@ def train_one_epoch(
     train_cfg: TrainV2Config,
     device: torch.device,
     *,
-    discriminator: MultiScaleDiscriminator | None = None,
+    discriminator: MultiResolutionDiscriminator | None = None,
     opt_d: torch.optim.Optimizer | None = None,
     use_adv: bool = False,
     scaler: torch.amp.GradScaler | None = None,
@@ -258,6 +258,7 @@ def run_training(
     checkpoint_dir: Path,
     *,
     resume: Path | None = None,
+    init_generator: Path | None = None,
     tracker: object | None = None,
     save_checkpoints: bool = True,
     epoch_callback: Callable[[int, dict[str, float]], None] | None = None,
@@ -300,7 +301,7 @@ def run_training(
     generator = GeneratorV2(model_cfg).to(device)
     generator.use_checkpointing = train_cfg.use_checkpointing
     discriminator = (
-        MultiScaleDiscriminator(model_cfg.in_channels).to(device)
+        MultiResolutionDiscriminator(model_cfg.in_channels).to(device)
         if train_cfg.adversarial
         else None
     )
@@ -345,6 +346,9 @@ def run_training(
             optimizer_d=opt_d,
         )
         console.print(f"Resumed v2 from epoch {start_epoch}")
+    elif init_generator is not None:
+        load_v2_checkpoint(init_generator, generator)
+        console.print(f"Initialized v2 generator weights from {init_generator}")
 
     if tracker is not None and resume is not None:
         resumed = {
@@ -467,13 +471,21 @@ def run_training(
 )
 @click.option("--log-interval", default=50, type=int)
 @click.option(
-    "--adversarial", is_flag=True, help="Enable optional GAN loss after warmup."
+    "--adversarial", is_flag=True, help="Enable WeightNorm MRD GAN loss after warmup."
 )
 @click.option("--adv-warmup-epochs", default=15, type=int)
+@click.option("--adv-loss-weight", default=0.1, type=float)
+@click.option("--feature-match-weight", default=2.0, type=float)
 @click.option("--val-interval", default=1, type=int)
 @click.option("--checkpoint-interval", default=5, type=int)
 @click.option("--num-workers", default=4, type=int)
 @click.option("--resume", type=click.Path(exists=True, path_type=Path), default=None)
+@click.option(
+    "--init-generator",
+    type=click.Path(exists=True, path_type=Path),
+    default=None,
+    help="Load pretrained Stage 1 generator weights for Stage 2 fine-tuning.",
+)
 @click.option(
     "--checkpoint-dir",
     type=click.Path(path_type=Path),
@@ -510,10 +522,13 @@ def main(
     log_interval: int,
     adversarial: bool,
     adv_warmup_epochs: int,
+    adv_loss_weight: float,
+    feature_match_weight: float,
     val_interval: int,
     checkpoint_interval: int,
     num_workers: int,
     resume: Path | None,
+    init_generator: Path | None,
     checkpoint_dir: Path,
     data_lossless: Path,
     data_lossy: Path,
@@ -541,6 +556,8 @@ def main(
         log_interval=log_interval,
         adversarial=adversarial,
         adv_warmup_epochs=adv_warmup_epochs,
+        adv_loss_weight=adv_loss_weight,
+        feature_match_weight=feature_match_weight,
         val_interval=val_interval,
         checkpoint_interval=checkpoint_interval,
         num_workers=num_workers,
@@ -558,7 +575,11 @@ def main(
         tracker.log_params(
             asdict(model_cfg)
             | asdict(train_cfg)
-            | {"bitrates": data_cfg.bitrates, "resume": resume}
+            | {
+                "bitrates": data_cfg.bitrates,
+                "resume": resume,
+                "init_generator": init_generator,
+            }
         )
 
     run_training(
@@ -567,6 +588,7 @@ def main(
         data_cfg,
         checkpoint_dir,
         resume=resume,
+        init_generator=init_generator,
         tracker=tracker,
     )
 

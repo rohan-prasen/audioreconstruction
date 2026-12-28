@@ -308,6 +308,95 @@ class V2ModelTests(unittest.TestCase):
             ):
                 self.assertIn(key, result["best_params"])
 
+    def test_mrd_discriminator_weightnorm_and_stage2_init_generator(self) -> None:
+        from model.v2.config import DataV2Config, ModelV2Config, TrainV2Config
+        from model.v2.discriminator import MultiResolutionDiscriminator
+        from model.v2.generator import GeneratorV2
+        from model.v2.train import run_training
+        from safetensors.torch import load_file, save_file
+
+        mrd = MultiResolutionDiscriminator(in_channels=2, fft_sizes=(256, 512))
+        # Must use WeightNorm and zero BatchNorm layers
+        has_bn = any(
+            isinstance(m, (torch.nn.BatchNorm1d, torch.nn.BatchNorm2d))
+            for m in mrd.modules()
+        )
+        self.assertFalse(has_bn)
+
+        x = torch.randn(2, 2, 4096)
+        logits, feats = mrd(x)
+        self.assertEqual(len(logits), 2)
+        self.assertEqual(len(feats), 2)
+        self.assertTrue(all(torch.isfinite(lg).all() for lg in logits))
+
+        # Safetensors save/load round-trip must work cleanly with parametrizations
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            p = root / "disc.safetensors"
+            save_file(mrd.state_dict(), p)
+            mrd2 = MultiResolutionDiscriminator(in_channels=2, fft_sizes=(256, 512))
+            mrd2.load_state_dict(load_file(p))
+            logits2, _ = mrd2(x)
+            for a, b in zip(logits, logits2, strict=True):
+                self.assertTrue(torch.allclose(a, b, atol=1e-6))
+
+            # Stage 2 init_generator loads pretrained generator weights & starts at epoch 0
+            mcfg = ModelV2Config(
+                segment_length=4096,
+                base_channels=8,
+                channel_multipliers=(1, 2),
+                bottleneck_dilations=(1, 2),
+                norm_groups=4,
+                cond_dim=16,
+            )
+            gen = GeneratorV2(mcfg)
+            torch.nn.init.constant_(gen.head.bias, 0.01)
+            stage1_dir = root / "stage1_best"
+            stage1_dir.mkdir()
+            save_file(gen.state_dict(), stage1_dir / "generator.safetensors")
+
+            lossless_dir = root / "lossless"
+            lossy_dir = root / "lossy"
+            lossless_dir.mkdir()
+            for br in (128, 256, 320):
+                (lossy_dir / str(br)).mkdir(parents=True)
+            rng = np.random.default_rng(7)
+            for idx in range(2):
+                stem = f"track_{idx}"
+                sig = (0.3 * rng.standard_normal((4096, 2))).astype(np.float32)
+                sf.write(lossless_dir / f"{stem}.flac", sig, 44100, subtype="PCM_16")
+                for br in (128, 256, 320):
+                    sf.write(
+                        lossy_dir / str(br) / f"{stem}.mp3",
+                        sig,
+                        44100,
+                        format="FLAC",
+                        subtype="PCM_16",
+                    )
+
+            tcfg = TrainV2Config(
+                epochs=1,
+                batch_size=2,
+                crops_per_track=1,
+                lr_generator=5e-5,
+                adversarial=True,
+                adv_warmup_epochs=0,
+                val_interval=1,
+                checkpoint_interval=1,
+                num_workers=0,
+                use_checkpointing=False,
+            )
+            dcfg = DataV2Config(lossless_dir=lossless_dir, lossy_dir=lossy_dir)
+            hist = run_training(
+                mcfg,
+                tcfg,
+                dcfg,
+                root / "stage2_ckpt",
+                init_generator=stage1_dir,
+            )
+            self.assertEqual(len(hist), 1)
+            self.assertGreater(hist[0]["d_loss"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
