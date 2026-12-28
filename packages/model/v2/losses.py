@@ -4,6 +4,8 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
+from model.v2.metrics import si_sdr_db
+
 
 class MultiResolutionSTFTLoss(nn.Module):
     """Full-band + high-frequency (>= hf_cutoff_hz) STFT loss in float32."""
@@ -71,37 +73,44 @@ class MultiResolutionSTFTLoss(nn.Module):
 
 
 class FidelityLoss(nn.Module):
-    """Fidelity-first waveform + multi-resolution spectral + HF loss."""
+    """Fidelity-first waveform + SI-SDR + multi-resolution spectral + HF loss."""
 
     def __init__(
         self,
         fft_sizes: tuple[int, ...] = (512, 1024, 2048, 4096),
         sample_rate: int = 44100,
-        waveform_l1_weight: float = 10.0,
-        spectral_loss_weight: float = 45.0,
-        hf_spectral_weight: float = 15.0,
+        waveform_l1_weight: float = 100.0,
+        si_sdr_loss_weight: float = 0.5,
+        spectral_loss_weight: float = 15.0,
+        hf_spectral_weight: float = 10.0,
+        si_sdr_cap_db: float = 40.0,
     ) -> None:
         super().__init__()
         self.stft = MultiResolutionSTFTLoss(
             fft_sizes=fft_sizes, sample_rate=sample_rate
         )
         self.waveform_l1_weight = waveform_l1_weight
+        self.si_sdr_loss_weight = si_sdr_loss_weight
         self.spectral_loss_weight = spectral_loss_weight
         self.hf_spectral_weight = hf_spectral_weight
+        self.si_sdr_cap_db = si_sdr_cap_db
 
     def forward(
         self, predicted: torch.Tensor, target: torch.Tensor
     ) -> dict[str, torch.Tensor]:
         wave_l1 = F.l1_loss(predicted.float(), target.float())
+        si_sdr_loss = F.relu(self.si_sdr_cap_db - si_sdr_db(target, predicted)).mean()
         spec, hf_spec = self.stft(predicted, target)
         total = (
             self.waveform_l1_weight * wave_l1
+            + self.si_sdr_loss_weight * si_sdr_loss
             + self.spectral_loss_weight * spec
             + self.hf_spectral_weight * hf_spec
         )
         return {
             "total": total,
             "wave_l1": wave_l1,
+            "si_sdr_loss": si_sdr_loss,
             "spec": spec,
             "hf_spec": hf_spec,
         }

@@ -5,11 +5,51 @@ import random
 from collections import defaultdict
 from pathlib import Path
 
+import soundfile as sf
 import torch
+import torchaudio
 from torch.utils.data import Dataset
 
-from model.utils import load_audio
 from model.v2.config import DataV2Config, ModelV2Config
+
+
+def _probe_frames(path: Path) -> int:
+    try:
+        return int(sf.info(str(path)).frames)
+    except Exception:  # noqa: BLE001 - fallback when libsndfile lacks codec support
+        info = torchaudio.info(str(path))
+        return int(info.num_frames)
+
+
+def load_audio_segment(
+    path: Path,
+    start: int,
+    num_frames: int,
+    target_sr: int = 44100,
+    channels: int = 2,
+) -> torch.Tensor:
+    """Read a fixed window [start, start + num_frames) without decoding the full file."""
+    try:
+        data, sr = sf.read(
+            str(path),
+            start=start,
+            frames=num_frames,
+            dtype="float32",
+            always_2d=True,
+        )
+        waveform = torch.from_numpy(data.T.copy())
+    except Exception:  # noqa: BLE001 - fallback to torchaudio windowed load
+        waveform, sr = torchaudio.load(
+            str(path), frame_offset=start, num_frames=num_frames
+        )
+
+    if waveform.shape[0] > channels:
+        waveform = waveform[:channels]
+    elif waveform.shape[0] < channels:
+        waveform = waveform.repeat(channels, 1)[:channels]
+    if sr != target_sr:
+        waveform = torchaudio.functional.resample(waveform, sr, target_sr)
+    return waveform
 
 
 def shared_gain_normalize(
@@ -90,6 +130,7 @@ class AudioPairV2Dataset(Dataset):
         self.file_stems = list(file_stems)
         self.crops_per_track = max(1, crops_per_track)
         self.val_mode = val_mode
+        self._track_frames: dict[str, int] = {}
         self._validate_pairs()
 
         if val_mode:
@@ -105,10 +146,15 @@ class AudioPairV2Dataset(Dataset):
             lossless = self.data_cfg.lossless_dir / f"{stem}.flac"
             if not lossless.exists():
                 missing.append(str(lossless))
+                continue
+            min_frames = _probe_frames(lossless)
             for br in self.data_cfg.bitrates:
                 lossy = self.data_cfg.lossy_dir / str(br) / f"{stem}.mp3"
                 if not lossy.exists():
                     missing.append(str(lossy))
+                else:
+                    min_frames = min(min_frames, _probe_frames(lossy))
+            self._track_frames[stem] = min_frames
         if missing:
             raise FileNotFoundError(
                 f"Missing {len(missing)} files. First 5: {missing[:5]}"
@@ -130,29 +176,36 @@ class AudioPairV2Dataset(Dataset):
         ch = self.model_cfg.in_channels
         seg_len = self.model_cfg.segment_length
 
-        lossless = load_audio(
-            self.data_cfg.lossless_dir / f"{stem}.flac", target_sr=sr, channels=ch
+        total_frames = self._track_frames[stem]
+        if total_frames <= seg_len:
+            start = 0
+        elif self.val_mode:
+            start = (total_frames - seg_len) // 2
+        else:
+            start = random.randint(0, total_frames - seg_len)
+
+        lossless = load_audio_segment(
+            self.data_cfg.lossless_dir / f"{stem}.flac",
+            start=start,
+            num_frames=seg_len,
+            target_sr=sr,
+            channels=ch,
         )
-        lossy = load_audio(
+        lossy = load_audio_segment(
             self.data_cfg.lossy_dir / str(bitrate) / f"{stem}.mp3",
+            start=start,
+            num_frames=seg_len,
             target_sr=sr,
             channels=ch,
         )
 
-        min_len = min(lossless.shape[-1], lossy.shape[-1])
-        if min_len < seg_len:
-            pad = seg_len - min_len
+        common_len = min(lossless.shape[-1], lossy.shape[-1], seg_len)
+        lossless = lossless[:, :common_len]
+        lossy = lossy[:, :common_len]
+        if common_len < seg_len:
+            pad = seg_len - common_len
             lossless = torch.nn.functional.pad(lossless, (0, pad))
             lossy = torch.nn.functional.pad(lossy, (0, pad))
-            min_len = seg_len
-
-        start = (
-            (min_len - seg_len) // 2
-            if self.val_mode
-            else random.randint(0, min_len - seg_len)
-        )
-        lossless = lossless[:, start : start + seg_len]
-        lossy = lossy[:, start : start + seg_len]
 
         lossy, lossless = shared_gain_normalize(lossy, lossless)
         br_idx = torch.tensor(

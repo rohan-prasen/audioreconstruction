@@ -74,6 +74,7 @@ def train_one_epoch(
         "g_loss": 0.0,
         "d_loss": 0.0,
         "wave_l1": 0.0,
+        "si_sdr_loss": 0.0,
         "spec": 0.0,
         "hf_spec": 0.0,
         "feat": 0.0,
@@ -155,6 +156,7 @@ def train_one_epoch(
         totals["g_loss"] += float(g_loss.item())
         totals["d_loss"] += d_loss_val
         totals["wave_l1"] += float(fid["wave_l1"].item())
+        totals["si_sdr_loss"] += float(fid["si_sdr_loss"].item())
         totals["spec"] += float(fid["spec"].item())
         totals["hf_spec"] += float(fid["hf_spec"].item())
         totals["feat"] += feat_val
@@ -305,9 +307,13 @@ def run_training(
     fidelity_loss_fn = FidelityLoss(
         sample_rate=model_cfg.sample_rate,
         waveform_l1_weight=train_cfg.waveform_l1_weight,
+        si_sdr_loss_weight=train_cfg.si_sdr_loss_weight,
         spectral_loss_weight=train_cfg.spectral_loss_weight,
         hf_spectral_weight=train_cfg.hf_spectral_weight,
     ).to(device)
+    scheduler_g = torch.optim.lr_scheduler.CosineAnnealingLR(
+        opt_g, T_max=max(1, train_cfg.epochs), eta_min=train_cfg.lr_min
+    )
 
     start_epoch = 0
     if resume is not None:
@@ -347,9 +353,13 @@ def run_training(
             scaler=scaler,
         )
 
+        metrics["lr_g"] = float(opt_g.param_groups[0]["lr"])
+        scheduler_g.step()
+
         line = (
             f"Epoch {epoch + 1:>4d}/{train_cfg.epochs} | "
             f"G: {metrics['g_loss']:.4f} Wave: {metrics['wave_l1']:.4f} "
+            f"SDRL: {metrics['si_sdr_loss']:.2f} "
             f"Spec: {metrics['spec']:.4f} HF: {metrics['hf_spec']:.4f}"
         )
         if use_adv:

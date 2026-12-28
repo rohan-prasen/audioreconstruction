@@ -49,12 +49,14 @@ class TrainV2Config:
     batch_size: int = 4
     crops_per_track: int = 8
     lr_generator: float = 2e-4
+    lr_min: float = 1e-5
     lr_discriminator: float = 1e-4
     adam_betas: tuple[float, float] = (0.8, 0.99)
     grad_clip_norm: float = 1.0
-    waveform_l1_weight: float = 10.0
-    spectral_loss_weight: float = 45.0
-    hf_spectral_weight: float = 15.0
+    waveform_l1_weight: float = 100.0
+    si_sdr_loss_weight: float = 0.5
+    spectral_loss_weight: float = 15.0
+    hf_spectral_weight: float = 10.0
     bitrate_dropout: float = 0.1
     adversarial: bool = False
     adv_warmup_epochs: int = 15
