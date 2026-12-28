@@ -29,4 +29,5 @@ include-package-data = false
 dev = [
     "google-colab-cli>=0.8.1",
     "mlflow>=3.19.0",
+    "optuna>=5.1.0",
 ]

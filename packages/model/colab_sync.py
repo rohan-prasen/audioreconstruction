@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
@@ -15,9 +16,11 @@ from model.tracking import PREFIX, gan_run
 
 
 def sync(lines, session):
-    with ExitStack() as stack:
-        tracker = None
-        finished = False
+    run_stack = None
+    tracker = None
+    transfers = None
+    completed_runs = 0
+    try:
         for line in lines:
             if not line.startswith(PREFIX):
                 print(line, end="", flush=True)
@@ -25,11 +28,14 @@ def sync(lines, session):
             data = json.loads(line.removeprefix(PREFIX))
             event = data["event"]
             if event == "start" and tracker is None:
-                tracker = stack.enter_context(gan_run(data["version"], data["name"]))
-                transfers = stack.enter_context(ThreadPoolExecutor(max_workers=1))
+                run_stack = ExitStack()
+                tracker = run_stack.enter_context(
+                    gan_run(data["version"], data["name"])
+                )
+                transfers = run_stack.enter_context(ThreadPoolExecutor(max_workers=1))
                 tracker.set_tag("colab_session", session)
                 click.echo(f"MLflow run {tracker.active_run().info.run_id}")
-            elif tracker is None or finished:
+            elif tracker is None or run_stack is None or transfers is None:
                 raise RuntimeError("Unexpected Colab tracking event")
             elif event == "params":
                 tracker.log_params(data["params"])
@@ -43,15 +49,25 @@ def sync(lines, session):
                     )
                 dest = Path(url2pathname(uri.path)) / "checkpoints"
                 # Drain transfers and surface failures before MLflow closes the run.
-                stack.callback(transfers.submit(receive, data, session, dest).result)
+                run_stack.callback(
+                    transfers.submit(receive, data, session, dest).result
+                )
             elif event == "error":
                 raise RuntimeError(data["traceback"])
             elif event == "end":
-                finished = True
+                run_stack.close()
+                run_stack = None
+                tracker = None
+                transfers = None
+                completed_runs += 1
             else:
                 raise RuntimeError(f"Unknown Colab tracking event: {event}")
-        if not finished:
+        if tracker is not None or completed_runs == 0:
             raise RuntimeError("Colab tracking stream incomplete")
+    except BaseException:
+        if run_stack is not None:
+            run_stack.__exit__(*sys.exc_info())
+        raise
 
 
 def execute(session, args):

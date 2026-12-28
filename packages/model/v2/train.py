@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import json
+import time
 from collections import defaultdict
+from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
@@ -64,6 +67,7 @@ def train_one_epoch(
     opt_d: torch.optim.Optimizer | None = None,
     use_adv: bool = False,
     scaler: torch.amp.GradScaler | None = None,
+    epoch_num: int = 1,
 ) -> dict[str, float]:
     generator.train()
     if discriminator is not None:
@@ -81,6 +85,8 @@ def train_one_epoch(
         "adv": 0.0,
     }
     steps = 0
+    total_batches = len(dataloader)
+    t_epoch = time.monotonic()
 
     for lossy, lossless, br_idx in dataloader:
         lossy = lossy.to(device, non_blocking=True)
@@ -162,6 +168,17 @@ def train_one_epoch(
         totals["feat"] += feat_val
         totals["adv"] += adv_val
         steps += 1
+        if train_cfg.log_interval > 0 and steps % train_cfg.log_interval == 0:
+            sec_per_batch = (time.monotonic() - t_epoch) / steps
+            print(
+                f"  [epoch {epoch_num} | batch {steps}/{total_batches}] "
+                f"g={totals['g_loss'] / steps:.3f} "
+                f"wave={totals['wave_l1'] / steps:.4f} "
+                f"sdrL={totals['si_sdr_loss'] / steps:.2f} "
+                f"spec={totals['spec'] / steps:.3f} "
+                f"({sec_per_batch:.2f}s/batch)",
+                flush=True,
+            )
 
     return {k: v / max(steps, 1) for k, v in totals.items()}
 
@@ -242,6 +259,8 @@ def run_training(
     *,
     resume: Path | None = None,
     tracker: object | None = None,
+    save_checkpoints: bool = True,
+    epoch_callback: Callable[[int, dict[str, float]], None] | None = None,
 ) -> list[dict[str, float]]:
     set_seed(train_cfg.seed)
     device = get_device()
@@ -279,6 +298,7 @@ def run_training(
     )
 
     generator = GeneratorV2(model_cfg).to(device)
+    generator.use_checkpointing = train_cfg.use_checkpointing
     discriminator = (
         MultiScaleDiscriminator(model_cfg.in_channels).to(device)
         if train_cfg.adversarial
@@ -351,6 +371,7 @@ def run_training(
             opt_d=opt_d,
             use_adv=use_adv,
             scaler=scaler,
+            epoch_num=epoch + 1,
         )
 
         metrics["lr_g"] = float(opt_g.param_groups[0]["lr"])
@@ -377,14 +398,15 @@ def run_training(
             )
             if val_metrics["val_loss"] < best_val_loss:
                 best_val_loss = val_metrics["val_loss"]
-                save_v2_checkpoint(
-                    generator,
-                    opt_g,
-                    epoch + 1,
-                    checkpoint_dir / "best",
-                    discriminator=discriminator,
-                    optimizer_d=opt_d,
-                )
+                if save_checkpoints:
+                    save_v2_checkpoint(
+                        generator,
+                        opt_g,
+                        epoch + 1,
+                        checkpoint_dir / "best",
+                        discriminator=discriminator,
+                        optimizer_d=opt_d,
+                    )
                 line += " [green]*best*[/green]"
 
         if tracker is not None:
@@ -392,7 +414,10 @@ def run_training(
         console.print(line)
         history.append(metrics)
 
-        if (epoch + 1) % train_cfg.checkpoint_interval == 0:
+        if epoch_callback is not None:
+            epoch_callback(epoch + 1, metrics)
+
+        if save_checkpoints and (epoch + 1) % train_cfg.checkpoint_interval == 0:
             save_v2_checkpoint(
                 generator,
                 opt_g,
@@ -402,15 +427,16 @@ def run_training(
                 optimizer_d=opt_d,
             )
 
-    save_v2_checkpoint(
-        generator,
-        opt_g,
-        train_cfg.epochs,
-        checkpoint_dir / "final",
-        discriminator=discriminator,
-        optimizer_d=opt_d,
-    )
-    model_cfg.save(checkpoint_dir / "config.json")
+    if save_checkpoints:
+        save_v2_checkpoint(
+            generator,
+            opt_g,
+            train_cfg.epochs,
+            checkpoint_dir / "final",
+            discriminator=discriminator,
+            optimizer_d=opt_d,
+        )
+        model_cfg.save(checkpoint_dir / "config.json")
     console.print("[bold green]v2 training complete.[/bold green]")
     return history
 
@@ -421,8 +447,25 @@ def run_training(
 )
 @click.option("--epochs", default=100, type=int)
 @click.option("--batch-size", default=4, type=int)
-@click.option("--crops-per-track", default=8, type=int)
+@click.option("--crops-per-track", default=4, type=int)
 @click.option("--lr", default=2e-4, type=float)
+@click.option("--lr-min", default=1e-5, type=float)
+@click.option("--waveform-l1-weight", default=100.0, type=float)
+@click.option("--si-sdr-loss-weight", default=0.5, type=float)
+@click.option("--spectral-loss-weight", default=15.0, type=float)
+@click.option("--hf-spectral-weight", default=10.0, type=float)
+@click.option(
+    "--params-json",
+    type=click.Path(exists=True, path_type=Path),
+    default=None,
+    help="Load tuned hyperparameters from an Optuna JSON file.",
+)
+@click.option(
+    "--no-checkpointing",
+    is_flag=True,
+    help="Disable gradient checkpointing for faster GPU throughput when VRAM allows.",
+)
+@click.option("--log-interval", default=50, type=int)
 @click.option(
     "--adversarial", is_flag=True, help="Enable optional GAN loss after warmup."
 )
@@ -457,6 +500,14 @@ def main(
     batch_size: int,
     crops_per_track: int,
     lr: float,
+    lr_min: float,
+    waveform_l1_weight: float,
+    si_sdr_loss_weight: float,
+    spectral_loss_weight: float,
+    hf_spectral_weight: float,
+    params_json: Path | None,
+    no_checkpointing: bool,
+    log_interval: int,
     adversarial: bool,
     adv_warmup_epochs: int,
     val_interval: int,
@@ -468,12 +519,26 @@ def main(
     data_lossy: Path,
     metadata: Path | None,
 ) -> None:
+    tuned: dict[str, float] = {}
+    if params_json is not None:
+        raw = json.loads(params_json.read_text())
+        tuned = raw.get("best_params", raw)
+
     model_cfg = ModelV2Config()
     train_cfg = TrainV2Config(
         epochs=epochs,
         batch_size=batch_size,
         crops_per_track=crops_per_track,
-        lr_generator=lr,
+        lr_generator=float(tuned.get("lr_generator", lr)),
+        lr_min=lr_min,
+        waveform_l1_weight=float(tuned.get("waveform_l1_weight", waveform_l1_weight)),
+        si_sdr_loss_weight=float(tuned.get("si_sdr_loss_weight", si_sdr_loss_weight)),
+        spectral_loss_weight=float(
+            tuned.get("spectral_loss_weight", spectral_loss_weight)
+        ),
+        hf_spectral_weight=float(tuned.get("hf_spectral_weight", hf_spectral_weight)),
+        use_checkpointing=not no_checkpointing,
+        log_interval=log_interval,
         adversarial=adversarial,
         adv_warmup_epochs=adv_warmup_epochs,
         val_interval=val_interval,

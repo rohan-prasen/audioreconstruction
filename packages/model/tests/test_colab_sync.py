@@ -83,3 +83,21 @@ class ColabSyncTest(unittest.TestCase):
             "ValueError: bad audio pair",
             mlflow.artifacts.load_text(run.info.artifact_uri + "/error.txt"),
         )
+
+    def test_multi_run_stream(self):
+        import mlflow
+
+        output = StringIO()
+        with (
+            patch.dict("os.environ", {"GAN_COLAB_STREAM": "1"}),
+            redirect_stdout(output),
+        ):
+            for idx in range(2):
+                with gan_run("v2", f"trial-{idx}") as tracker:
+                    tracker.log_params({"trial": idx})
+                    tracker.log_metrics({"score": float(idx)}, step=1)
+        sync(output.getvalue().splitlines(), "test")
+        runs = mlflow.search_runs(output_format="list")
+        self.assertEqual(len(runs), 2)
+        self.assertEqual({r.info.status for r in runs}, {"FINISHED"})
+        self.assertEqual({r.data.params["trial"] for r in runs}, {"0", "1"})

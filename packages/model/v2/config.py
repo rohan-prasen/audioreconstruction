@@ -66,6 +66,8 @@ class TrainV2Config:
     val_interval: int = 1
     val_split: float = 0.2
     num_workers: int = 4
+    use_checkpointing: bool = True
+    log_interval: int = 50
     seed: int = 42
 
 

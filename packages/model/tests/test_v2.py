@@ -279,6 +279,35 @@ class V2ModelTests(unittest.TestCase):
             self.assertGreater(history_adv[1]["d_loss"], 0.0)
             self.assertTrue((ckpt_adv / "final" / "discriminator.safetensors").exists())
 
+            # 3) Optuna tuning study smoke test (2 tiny 1-epoch trials)
+            from model.v2.tune import run_study
+
+            best_json = root / "optuna_best.json"
+            result = run_study(
+                mcfg,
+                dcfg,
+                best_json,
+                n_trials=2,
+                trial_epochs=1,
+                batch_size=2,
+                crops_per_track=2,
+                num_workers=0,
+                use_checkpointing=False,
+                log_interval=1,
+                track=False,
+            )
+            self.assertTrue(best_json.exists())
+            saved = json.loads(best_json.read_text())
+            self.assertEqual(saved["n_trials"], 2)
+            for key in (
+                "lr_generator",
+                "waveform_l1_weight",
+                "si_sdr_loss_weight",
+                "spectral_loss_weight",
+                "hf_spectral_weight",
+            ):
+                self.assertIn(key, result["best_params"])
+
 
 if __name__ == "__main__":
     unittest.main()
