@@ -212,22 +212,40 @@ def evaluate_track_metrics(
     b19 = (freqs >= 19500.0) & (freqs < 22050.0)
     floor_amp = 10.0 ** (floor_db / 20.0)
 
-    energy = torch.zeros(3, 2, dtype=torch.float64)
-    total_power = torch.zeros(3, dtype=torch.float64)
-    dot = torch.zeros(2, dtype=torch.float64)
-    lsd_sum = torch.zeros(2, dtype=torch.float64)
+    acc_device = ref.device if ref.device.type == "cuda" else torch.device("cpu")
+    energy = torch.zeros(3, 2, dtype=torch.float64, device=acc_device)
+    total_power = torch.zeros(3, dtype=torch.float64, device=acc_device)
+    dot = torch.zeros(2, dtype=torch.float64, device=acc_device)
+    lsd_sum = torch.zeros(2, dtype=torch.float64, device=acc_device)
     n_frame_ch = frames.size(1) * frames.size(2)
 
     for block in frames.split(512, dim=2):
         mag = torch.fft.rfft(block * window).abs()
         db = 20.0 * torch.log10(mag.clamp(min=floor_amp))
         lsd_sum += (
-            ((db[1:] - db[0]).square().mean(-1) + 1e-12).sqrt().sum((1, 2)).double()
+            ((db[1:] - db[0]).square().mean(-1) + 1e-12)
+            .sqrt()
+            .sum((1, 2))
+            .to(device=acc_device, dtype=torch.float64)
         )
-        dot += (mag[1:] * mag[0]).sum((1, 2, 3)).double()
-        total_power += mag.square().sum((1, 2, 3)).double()
-        energy[:, 0] += mag[..., b16].square().sum((1, 2, 3)).double()
-        energy[:, 1] += mag[..., b19].square().sum((1, 2, 3)).double()
+        dot += (
+            (mag[1:] * mag[0]).sum((1, 2, 3)).to(device=acc_device, dtype=torch.float64)
+        )
+        total_power += (
+            mag.square().sum((1, 2, 3)).to(device=acc_device, dtype=torch.float64)
+        )
+        energy[:, 0] += (
+            mag[..., b16]
+            .square()
+            .sum((1, 2, 3))
+            .to(device=acc_device, dtype=torch.float64)
+        )
+        energy[:, 1] += (
+            mag[..., b19]
+            .square()
+            .sum((1, 2, 3))
+            .to(device=acc_device, dtype=torch.float64)
+        )
 
     eps = 1e-12
     orig_hf16_rel = 10.0 * math.log10(

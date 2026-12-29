@@ -8,6 +8,7 @@ import subprocess
 import tarfile
 import time
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -109,92 +110,113 @@ def evaluate_remote_corpus(
     }
     v2_hashes: dict[str, str] = {}
 
+    model_device = next(model.parameters()).device
+    metric_device = model_device if model_device.type == "cuda" else torch.device("cpu")
+
+    def _v2_metrics(
+        ref_t: torch.Tensor, mp3_t: torch.Tensor, rec_t: torch.Tensor, profile: str
+    ) -> dict[str, float]:
+        if metric_device.type == "cuda":
+            return evaluate_track_metrics(
+                ref_t.to(metric_device),
+                mp3_t.to(metric_device),
+                rec_t.to(metric_device),
+                profile=profile,
+                sample_rate=44100,
+                n_fft=2048,
+            )
+        return evaluate_track_metrics(
+            ref_t, mp3_t, rec_t, profile=profile, sample_rate=44100, n_fft=2048
+        )
+
     t_start = time.monotonic()
-    for idx, stem in enumerate(stems, 1):
-        ref_path = (
-            inputs_dir / f"{stem}.wav"
-            if ood
-            else (lossless_dir or inputs_dir) / f"{stem}.flac"
-        )
-        ref_hash = digest(ref_path)
-        cbr_hashes[ref_path.name] = ref_hash
-        v2_hashes[ref_path.name] = ref_hash
-        ref = load_audio_segment(ref_path, 0, -1)
-
-        # Clean pass-through
-        recon_clean = reconstruct_waveform(model, ref, batch_size=batch_size)
-        cbr_clean[stem] = clean_scores(ref, recon_clean)
-        v2_results["clean"][stem] = evaluate_track_metrics(
-            ref, ref, recon_clean, profile="clean", sample_rate=44100, n_fft=2048
-        )
-
-        # Historical CBR profiles (128, 256, 320) -> scored under BOTH protocols from exact same recon
-        for rate in CBR_RATES:
-            mp3_path = (
-                inputs_dir / f"{stem}-{rate}.mp3"
+    with ThreadPoolExecutor(max_workers=1) as cpu_pool:
+        for idx, stem in enumerate(stems, 1):
+            ref_path = (
+                inputs_dir / f"{stem}.wav"
                 if ood
-                else inputs_dir / rate / f"{stem}.mp3"
+                else (lossless_dir or inputs_dir) / f"{stem}.flac"
             )
-            info = MP3(mp3_path).info
-            audio = load_audio_segment(mp3_path, 0, -1)
-            if (
-                audio.shape != ref.shape
-                or info.bitrate_mode != BitrateMode.CBR
-                or round(info.bitrate / 1000) != int(rate)
-            ):
-                raise ValueError(f"Misaligned or mislabeled CBR input {mp3_path}")
-            mp3_hash = digest(mp3_path)
-            cbr_hashes[f"{stem}-{rate}.mp3"] = mp3_hash
-            v2_hashes[f"{stem}-{rate}.mp3"] = mp3_hash
+            ref_hash = digest(ref_path)
+            cbr_hashes[ref_path.name] = ref_hash
+            v2_hashes[ref_path.name] = ref_hash
+            ref = load_audio_segment(ref_path, 0, -1)
 
-            recon = reconstruct_waveform(model, audio, batch_size=batch_size)
-            cbr_row = scores(ref, audio, recon)
-            v2_row = evaluate_track_metrics(
-                ref, audio, recon, profile=rate, sample_rate=44100, n_fft=2048
-            )
-            cbr_results[rate][stem] = cbr_row
-            v2_results[rate][stem] = v2_row
-            if stem in listen_stems:
-                clip = _extract_center_clip(recon)
-                sf.write(
-                    clips_dir / f"{stem}__{rate}.wav",
-                    clip.T.numpy(),
-                    44100,
-                    subtype="FLOAT",
+            # Clean pass-through
+            recon_clean = reconstruct_waveform(model, ref, batch_size=batch_size)
+            clean_fut = cpu_pool.submit(clean_scores, ref, recon_clean)
+            v2_results["clean"][stem] = _v2_metrics(ref, ref, recon_clean, "clean")
+            del recon_clean
+
+            # Historical CBR profiles (128, 256, 320) -> scored under BOTH protocols from exact same recon
+            cbr_futs: dict[str, object] = {}
+            for rate in CBR_RATES:
+                mp3_path = (
+                    inputs_dir / f"{stem}-{rate}.mp3"
+                    if ood
+                    else inputs_dir / rate / f"{stem}.mp3"
                 )
+                info = MP3(mp3_path).info
+                audio = load_audio_segment(mp3_path, 0, -1)
+                if (
+                    audio.shape != ref.shape
+                    or info.bitrate_mode != BitrateMode.CBR
+                    or round(info.bitrate / 1000) != int(rate)
+                ):
+                    raise ValueError(f"Misaligned or mislabeled CBR input {mp3_path}")
+                mp3_hash = digest(mp3_path)
+                cbr_hashes[f"{stem}-{rate}.mp3"] = mp3_hash
+                v2_hashes[f"{stem}-{rate}.mp3"] = mp3_hash
 
-        # Separate VBR -V2 profile -> scored ONLY under v2 qualification protocol
-        vbr_path = (vbr_dir or inputs_dir) / f"{stem}-v2.mp3"
-        if vbr_path.is_file():
-            audio_v2 = load_audio_segment(vbr_path, 0, -1)
-            if audio_v2.shape != ref.shape:
-                raise ValueError(f"Misaligned VBR input {vbr_path}")
-            v2_hashes[f"{stem}-v2.mp3"] = digest(vbr_path)
-            recon_v2 = reconstruct_waveform(model, audio_v2, batch_size=batch_size)
-            v2_results["v2"][stem] = evaluate_track_metrics(
-                ref, audio_v2, recon_v2, profile="v2", sample_rate=44100, n_fft=2048
+                recon = reconstruct_waveform(model, audio, batch_size=batch_size)
+                cbr_futs[rate] = cpu_pool.submit(scores, ref, audio, recon)
+                v2_results[rate][stem] = _v2_metrics(ref, audio, recon, rate)
+                if stem in listen_stems:
+                    clip = _extract_center_clip(recon)
+                    sf.write(
+                        clips_dir / f"{stem}__{rate}.wav",
+                        clip.T.numpy(),
+                        44100,
+                        subtype="FLOAT",
+                    )
+                del audio, recon
+
+            # Separate VBR -V2 profile -> scored ONLY under v2 qualification protocol
+            vbr_path = (vbr_dir or inputs_dir) / f"{stem}-v2.mp3"
+            if vbr_path.is_file():
+                audio_v2 = load_audio_segment(vbr_path, 0, -1)
+                if audio_v2.shape != ref.shape:
+                    raise ValueError(f"Misaligned VBR input {vbr_path}")
+                v2_hashes[f"{stem}-v2.mp3"] = digest(vbr_path)
+                recon_v2 = reconstruct_waveform(model, audio_v2, batch_size=batch_size)
+                v2_results["v2"][stem] = _v2_metrics(ref, audio_v2, recon_v2, "v2")
+                if stem in listen_stems:
+                    clip = _extract_center_clip(recon_v2)
+                    sf.write(
+                        clips_dir / f"{stem}__v2.wav",
+                        clip.T.numpy(),
+                        44100,
+                        subtype="FLOAT",
+                    )
+                del audio_v2, recon_v2
+            else:
+                v2_results.pop("v2", None)
+
+            # Drain overlapped CPU scoring futures for this stem before moving on
+            cbr_clean[stem] = clean_fut.result()
+            for rate, fut in cbr_futs.items():
+                cbr_results[rate][stem] = fut.result()  # type: ignore[union-attr]
+
+            dt = time.monotonic() - t_start
+            r128 = cbr_results["128"][stem]
+            r320 = cbr_results["320"][stem]
+            print(
+                f"[{idx:2d}/{len(stems)}] {stem:32s} ({dt:5.0f}s) "
+                f"clean={cbr_clean[stem]['snr_db']:.1f}dB | "
+                f"128: SDR={r128['si_sdr_delta']:+.3f} hf16={r128['hf16_recon']:+.2f} | "
+                f"320: SDR={r320['si_sdr_delta']:+.3f} hf19.5={r320['hf19_5_recon']:+.2f}",
+                flush=True,
             )
-            if stem in listen_stems:
-                clip = _extract_center_clip(recon_v2)
-                sf.write(
-                    clips_dir / f"{stem}__v2.wav",
-                    clip.T.numpy(),
-                    44100,
-                    subtype="FLOAT",
-                )
-        else:
-            v2_results.pop("v2", None)
-
-        dt = time.monotonic() - t_start
-        r128 = cbr_results["128"][stem]
-        r320 = cbr_results["320"][stem]
-        print(
-            f"[{idx:2d}/{len(stems)}] {stem:32s} ({dt:5.0f}s) "
-            f"clean={cbr_clean[stem]['snr_db']:.1f}dB | "
-            f"128: SDR={r128['si_sdr_delta']:+.3f} hf16={r128['hf16_recon']:+.2f} | "
-            f"320: SDR={r320['si_sdr_delta']:+.3f} hf19.5={r320['hf19_5_recon']:+.2f}",
-            flush=True,
-        )
 
     bundle = {
         "corpus": corpus,
