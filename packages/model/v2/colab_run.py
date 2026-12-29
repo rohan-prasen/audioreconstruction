@@ -16,8 +16,8 @@ import click
 
 from model.v2.mlflow_sync import execute_on_colab, sync_stream
 
-MAX_SINGLE_UPLOAD_BYTES = 24 * 1024 * 1024
-UPLOAD_CHUNK_BYTES = 16 * 1024 * 1024
+MAX_SINGLE_UPLOAD_BYTES = 18 * 1024 * 1024
+UPLOAD_CHUNK_BYTES = 14 * 1024 * 1024
 DEFAULT_GPU_ORDER = ("L4", "A100", "T4")
 _EXEC_LOCK = threading.Lock()
 
@@ -147,17 +147,36 @@ print(f"VM READY: GPU={gpu_name} ({vram_gb:.1f} GB) | CPUs={os.cpu_count()} | to
     click.echo(out.strip())
 
 
+def _colab_upload_with_retry(
+    session: str, local: Path, remote: str, *, retries: int = 4
+) -> None:
+    last_err: Exception | None = None
+    for attempt in range(retries):
+        proc = subprocess.run(
+            ["colab", "upload", "-s", session, str(local), remote],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode == 0:
+            return
+        last_err = RuntimeError(
+            f"colab upload failed ({proc.returncode}) for {local.name}: "
+            f"{(proc.stderr or proc.stdout).strip()[:200]}"
+        )
+        if attempt + 1 < retries:
+            time.sleep(2.0 * (attempt + 1))
+    assert last_err is not None
+    raise last_err
+
+
 def _upload_one_file(session: str, local: Path, remote: str) -> None:
     size = local.stat().st_size
     if size <= MAX_SINGLE_UPLOAD_BYTES:
-        subprocess.run(
-            ["colab", "upload", "-s", session, str(local), remote],
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
+        _colab_upload_with_retry(session, local, remote)
         return
 
-    # Chunk files > 24 MB so Colab contents API never hits memory limits
+    # Chunk files > 18 MB so Colab contents API never hits memory or HTTP limits
     tag = hashlib.md5(remote.encode()).hexdigest()[:12]
     chunks: list[str] = []
     with TemporaryDirectory() as td, local.open("rb") as fh:
@@ -166,11 +185,7 @@ def _upload_one_file(session: str, local: Path, remote: str) -> None:
             part_local = Path(td) / f"part_{idx}.bin"
             part_local.write_bytes(block)
             part_remote = f"/content/.upload_{tag}_{idx}.bin"
-            subprocess.run(
-                ["colab", "upload", "-s", session, str(part_local), part_remote],
-                check=True,
-                stdout=subprocess.DEVNULL,
-            )
+            _colab_upload_with_retry(session, part_local, part_remote)
             chunks.append(part_remote)
             idx += 1
     colab_exec(
