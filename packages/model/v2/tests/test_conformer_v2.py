@@ -386,3 +386,38 @@ def test_two_stage_conformer_gan_training_smoke(tmp_path: Path):
     assert hist2[0]["d_loss"] > 0.0
     assert hist2[0]["adv"] > 0.0
     assert (ckpt_s2 / "final" / "discriminator.safetensors").is_file()
+
+
+def test_curate_data_license_ood_and_fake_flac_guards():
+    from model.v2.curate_data import (
+        _is_allowed_license,
+        _is_fake_flac_or_corrupt,
+        _is_forbidden_ood,
+    )
+
+    assert _is_allowed_license("http://creativecommons.org/publicdomain/zero/1.0/")
+    assert _is_allowed_license("https://creativecommons.org/licenses/by/4.0/")
+    assert _is_allowed_license("CC-BY-SA-4.0")
+    assert not _is_allowed_license("http://creativecommons.org/licenses/by-nc/4.0/")
+    assert not _is_allowed_license("http://creativecommons.org/licenses/by-nd/4.0/")
+    assert not _is_allowed_license("")
+
+    assert _is_forbidden_ood("Bach_GoldbergVariations/01_Aria.flac")
+    assert _is_forbidden_ood("Mozart_SymphonyNo.40inGMinor/01.flac")
+    assert _is_forbidden_ood("Palestrina_Missa_Papae_Marcelli.flac")
+    assert not _is_forbidden_ood("Brahms_SymphonyNo.2inDMajor/01.flac")
+
+    sr = 44100
+    rng = np.random.default_rng(0)
+    # Full-band white noise is valid lossless stereo
+    fullband = (0.2 * rng.standard_normal((sr * 21, 2))).astype(np.float32)
+    bad, _ = _is_fake_flac_or_corrupt(fullband, sr)
+    assert not bad
+
+    # Brickwall 15.5 kHz low-passed white noise is rejected as a fake FLAC
+    spec = np.fft.rfft(fullband, axis=0)
+    freqs = np.fft.rfftfreq(fullband.shape[0], d=1.0 / sr)
+    spec[freqs > 15500.0] = 0.0
+    brickwall = np.fft.irfft(spec, n=fullband.shape[0], axis=0).astype(np.float32)
+    bad_bw, reason = _is_fake_flac_or_corrupt(brickwall, sr)
+    assert bad_bw and "brickwall" in reason
