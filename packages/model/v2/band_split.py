@@ -256,16 +256,18 @@ class BandEncoder(nn.Module):
     def forward(self, sub: torch.Tensor) -> torch.Tensor:
         # sub: (B, 4, W, T) -> Mid=[0:2], Side=[2:4]
         b, _, w, t = sub.shape
-        # Explicit Mid/Side log-RMS energy per frame preserves quiet-passage & stereo-width cues
-        mid_rms = torch.log(sub[:, 0:2].square().mean(dim=(1, 2)) + 1e-6) * (
-            1.0 / math.log(10.0)
-        )
-        side_rms = torch.log(sub[:, 2:4].square().mean(dim=(1, 2)) + 1e-6) * (
-            1.0 / math.log(10.0)
-        )
+        # Explicit Mid/Side log-RMS energy per frame in float32 (safe under T4 fp16 autocast)
+        with torch.amp.autocast(sub.device.type, enabled=False):
+            sub_f = sub.float()
+            mid_rms = torch.log(sub_f[:, 0:2].square().mean(dim=(1, 2)) + 1e-6) * (
+                1.0 / math.log(10.0)
+            )
+            side_rms = torch.log(sub_f[:, 2:4].square().mean(dim=(1, 2)) + 1e-6) * (
+                1.0 / math.log(10.0)
+            )
         flat = sub.permute(0, 3, 1, 2).reshape(b, t, 4 * w)
         normed = self.norm(flat)
-        energy = torch.stack((mid_rms, side_rms), dim=-1)
+        energy = torch.stack((mid_rms, side_rms), dim=-1).to(dtype=normed.dtype)
         return self.proj(torch.cat((normed, energy), dim=-1))
 
 
