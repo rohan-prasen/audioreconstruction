@@ -51,12 +51,12 @@ class TrainGANConfig:
     weight_decay: float = 1e-4
     grad_clip_norm: float = 1.0
     ema_decay: float = 0.999
-    complex_weight: float = 10.0
+    complex_weight: float = 20.0
     mr_stft_weight: float = 8.0
-    hf_energy_weight: float = 1.5
-    inband_l1_weight: float = 10.0
-    inband_sisdr_weight: float = 1.0
-    identity_weight: float = 20.0
+    hf_energy_weight: float = 0.5
+    inband_l1_weight: float = 20.0
+    inband_sisdr_weight: float = 1.5
+    identity_weight: float = 25.0
     adversarial: bool = False
     adv_warmup_epochs: int = 0
     adv_loss_weight: float = 0.15

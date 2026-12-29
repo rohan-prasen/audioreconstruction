@@ -59,12 +59,12 @@ class V2CompositeLoss(nn.Module):
         hop_length: int = DEFAULT_HOP_LENGTH,
         mr_fft_sizes: tuple[int, ...] = (512, 1024, 2048, 4096),
         compression_eps: float = 1e-6,
-        complex_weight: float = 10.0,
+        complex_weight: float = 20.0,
         mr_stft_weight: float = 8.0,
-        hf_energy_weight: float = 1.5,
-        inband_l1_weight: float = 10.0,
-        inband_sisdr_weight: float = 1.0,
-        identity_weight: float = 20.0,
+        hf_energy_weight: float = 0.5,
+        inband_l1_weight: float = 20.0,
+        inband_sisdr_weight: float = 1.5,
+        identity_weight: float = 25.0,
         si_sdr_margin_db: float = 2.0,
         regression_penalty: float = 3.0,
     ) -> None:
@@ -130,11 +130,12 @@ class V2CompositeLoss(nn.Module):
                     torch.log(p_mag + 1e-5), torch.log(t_mag + 1e-5)
                 )
 
-                # Symmetric HF band log-energy consistency (computed at primary 2048 resolution or largest <= length)
+                # Asymmetric-overshoot HF band log-energy consistency in Parseval-normalized power (-80 dBFS floor)
                 if n_fft == self.n_fft:
                     freqs = torch.fft.rfftfreq(
                         n_fft, d=1.0 / self.sample_rate, device=p.device
                     )
+                    win_energy = float(window.square().sum().item())
                     p_lr = p_mag.reshape(b, 4, p_mag.shape[-2], -1)[:, :2]
                     t_lr = t_mag.reshape(b, 4, t_mag.shape[-2], -1)[:, :2]
                     band_err = p.new_tensor(0.0)
@@ -142,12 +143,19 @@ class V2CompositeLoss(nn.Module):
                         mask = (freqs >= lo_hz) & (freqs < hi_hz)
                         if not mask.any():
                             continue
-                        p_pow = p_lr[:, :, mask, :].square().mean(dim=(1, 2, 3))
-                        t_pow = t_lr[:, :, mask, :].square().mean(dim=(1, 2, 3))
-                        # Clamp floor at -80 dB equivalent energy (1e-8) so silence doesn't explode
+                        p_pow = (
+                            p_lr[:, :, mask, :].square().mean(dim=(1, 2, 3))
+                            / win_energy
+                        )
+                        t_pow = (
+                            t_lr[:, :, mask, :].square().mean(dim=(1, 2, 3))
+                            / win_energy
+                        )
+                        # True -80 dBFS floor (1e-8 in Parseval-normalized power); penalize overshoot 2x
                         p_db = 10.0 * torch.log10(p_pow.clamp(min=1e-8))
                         t_db = 10.0 * torch.log10(t_pow.clamp(min=1e-8))
-                        band_err = band_err + F.l1_loss(p_db, t_db)
+                        diff = p_db - t_db
+                        band_err = band_err + (diff.abs() + F.relu(diff)).mean()
                     hf_energy_loss = band_err * 0.5
                     hf_counted = True
 

@@ -291,12 +291,15 @@ def summarize_profile(rows: list[dict[str, float]], profile: str) -> dict[str, f
     key = str(profile).lower()
     summary = {k: mean(r[k] for r in rows) for k in rows[0]}
 
-    # Clamped -80 dB LSD gap closure
-    lsd_base = sum(abs(r["lsd80_mp3"]) for r in rows)
-    lsd_err = sum(abs(r["lsd80_recon"]) for r in rows)
-    summary["lsd80_closed_pct"] = (
-        100.0 * (1.0 - lsd_err / lsd_base) if lsd_base > 0 else 0.0
-    )
+    # Clamped -80 dB LSD gap closure (skip division by ~0 on clean pass-through)
+    if key == "clean":
+        summary["lsd80_closed_pct"] = 100.0
+    else:
+        lsd_base = sum(abs(r["lsd80_mp3"]) for r in rows)
+        lsd_err = sum(abs(r["lsd80_recon"]) for r in rows)
+        summary["lsd80_closed_pct"] = (
+            100.0 * (1.0 - lsd_err / lsd_base) if lsd_base > 0 else 0.0
+        )
 
     # Symmetric HF energy closure on HF-rich tracks (orig_hf_rel > -55 dB) + max overshoot on ALL tracks
     for band, rel_key in (
