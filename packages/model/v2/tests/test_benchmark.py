@@ -59,7 +59,7 @@ def test_rejects_modified_recording_even_with_cached_inputs(tmp_path):
 
 
 def test_failed_run_preserves_parent_and_logs_error(tmp_path, monkeypatch):
-    import mlflow
+    mlflow = pytest.importorskip("mlflow")
     from click.testing import CliRunner
     from model.v2 import benchmark
 
