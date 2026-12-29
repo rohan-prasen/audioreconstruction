@@ -1,0 +1,257 @@
+"""Composite spectral, in-band fidelity, symmetric HF energy, and clean-identity losses for v2."""
+
+from __future__ import annotations
+
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+from model.v2.band_split import compress_ms_spec
+from model.v2.metrics import si_sdr_db
+from model.v2.stft import (
+    DEFAULT_HOP_LENGTH,
+    DEFAULT_N_FFT,
+    DEFAULT_SAMPLE_RATE,
+    stereo_to_mid_side,
+    waveform_to_ms_spec,
+)
+
+
+def lowpass_zero_phase(
+    audio: torch.Tensor,
+    cutoff_hz: torch.Tensor,
+    sample_rate: int = DEFAULT_SAMPLE_RATE,
+    trans_hz: float = 300.0,
+) -> torch.Tensor:
+    """Zero-phase raised-cosine low-pass filter per batch item in float32."""
+    with torch.amp.autocast(audio.device.type, enabled=False):
+        x = audio.float()
+        n = x.shape[-1]
+        freqs = torch.fft.rfftfreq(
+            n, d=1.0 / sample_rate, device=x.device, dtype=torch.float32
+        ).view(1, 1, -1)
+        cut = cutoff_hz.float().to(x.device).view(-1, 1, 1)
+        ramp = ((freqs - (cut - trans_hz)) / max(trans_hz, 1.0)).clamp(0.0, 1.0)
+        lo_mask = 0.5 + 0.5 * torch.cos(torch.pi * ramp)
+        # Preserve full spectrum when cutoff >= Nyquist - 1 Hz
+        nyq = sample_rate * 0.5
+        lo_mask = torch.where(cut >= (nyq - 1.0), torch.ones_like(lo_mask), lo_mask)
+        spec = torch.fft.rfft(x, dim=-1) * lo_mask
+        return torch.fft.irfft(spec, n=n, dim=-1)
+
+
+class V2CompositeLoss(nn.Module):
+    """Perceptually aligned fidelity loss respecting the Perception-Distortion boundary.
+
+    Combines:
+    1. Compressed complex Mid/Side STFT L1 (native generator space).
+    2. Multi-resolution true-log + linear STFT loss on BOTH L/R and Mid/Side.
+    3. Symmetric HF band log-energy L1 (16-20 kHz & 19.5-22 kHz) — penalizes overshoot equally.
+    4. In-band (0..cutoff) waveform L1 + baseline-relative SI-SDR loss (never fights HF phase).
+    5. Explicit clean-FLAC identity pass-through penalty on clean training items.
+    """
+
+    def __init__(
+        self,
+        *,
+        sample_rate: int = DEFAULT_SAMPLE_RATE,
+        n_fft: int = DEFAULT_N_FFT,
+        hop_length: int = DEFAULT_HOP_LENGTH,
+        mr_fft_sizes: tuple[int, ...] = (512, 1024, 2048, 4096),
+        compression_eps: float = 1e-6,
+        complex_weight: float = 10.0,
+        mr_stft_weight: float = 8.0,
+        hf_energy_weight: float = 1.5,
+        inband_l1_weight: float = 10.0,
+        inband_sisdr_weight: float = 1.0,
+        identity_weight: float = 20.0,
+        si_sdr_margin_db: float = 2.0,
+        regression_penalty: float = 3.0,
+    ) -> None:
+        super().__init__()
+        self.sample_rate = sample_rate
+        self.n_fft = n_fft
+        self.hop_length = hop_length
+        self.mr_fft_sizes = mr_fft_sizes
+        self.compression_eps = compression_eps
+        self.complex_weight = complex_weight
+        self.mr_stft_weight = mr_stft_weight
+        self.hf_energy_weight = hf_energy_weight
+        self.inband_l1_weight = inband_l1_weight
+        self.inband_sisdr_weight = inband_sisdr_weight
+        self.identity_weight = identity_weight
+        self.si_sdr_margin_db = si_sdr_margin_db
+        self.regression_penalty = regression_penalty
+
+    def _mr_stft_and_hf_energy(
+        self, pred_wave: torch.Tensor, targ_wave: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        with torch.amp.autocast(pred_wave.device.type, enabled=False):
+            p = pred_wave.float()
+            t = targ_wave.float()
+            p_views = torch.cat((p, stereo_to_mid_side(p)), dim=1)  # (B, 4, T)
+            t_views = torch.cat((t, stereo_to_mid_side(t)), dim=1)
+            b, c, length = p_views.shape
+            p_flat = p_views.reshape(b * c, length)
+            t_flat = t_views.reshape(b * c, length)
+
+            mr_loss = p.new_tensor(0.0)
+            hf_energy_loss = p.new_tensor(0.0)
+            hf_counted = False
+
+            for n_fft in self.mr_fft_sizes:
+                if length < n_fft // 2 + 1:
+                    continue
+                hop = n_fft // 4
+                window = torch.hann_window(
+                    n_fft, periodic=True, device=p.device, dtype=torch.float32
+                )
+                p_mag = torch.stft(
+                    p_flat,
+                    n_fft=n_fft,
+                    hop_length=hop,
+                    win_length=n_fft,
+                    window=window,
+                    center=True,
+                    return_complex=True,
+                ).abs()
+                t_mag = torch.stft(
+                    t_flat,
+                    n_fft=n_fft,
+                    hop_length=hop,
+                    win_length=n_fft,
+                    window=window,
+                    center=True,
+                    return_complex=True,
+                ).abs()
+
+                mr_loss = mr_loss + F.l1_loss(p_mag, t_mag)
+                mr_loss = mr_loss + F.l1_loss(
+                    torch.log(p_mag + 1e-5), torch.log(t_mag + 1e-5)
+                )
+
+                # Symmetric HF band log-energy consistency (computed at primary 2048 resolution or largest <= length)
+                if n_fft == self.n_fft:
+                    freqs = torch.fft.rfftfreq(
+                        n_fft, d=1.0 / self.sample_rate, device=p.device
+                    )
+                    p_lr = p_mag.reshape(b, 4, p_mag.shape[-2], -1)[:, :2]
+                    t_lr = t_mag.reshape(b, 4, t_mag.shape[-2], -1)[:, :2]
+                    band_err = p.new_tensor(0.0)
+                    for lo_hz, hi_hz in ((16000.0, 20000.0), (19500.0, 22050.0)):
+                        mask = (freqs >= lo_hz) & (freqs < hi_hz)
+                        if not mask.any():
+                            continue
+                        p_pow = p_lr[:, :, mask, :].square().mean(dim=(1, 2, 3))
+                        t_pow = t_lr[:, :, mask, :].square().mean(dim=(1, 2, 3))
+                        # Clamp floor at -80 dB equivalent energy (1e-8) so silence doesn't explode
+                        p_db = 10.0 * torch.log10(p_pow.clamp(min=1e-8))
+                        t_db = 10.0 * torch.log10(t_pow.clamp(min=1e-8))
+                        band_err = band_err + F.l1_loss(p_db, t_db)
+                    hf_energy_loss = band_err * 0.5
+                    hf_counted = True
+
+            n_valid = max(1, sum(1 for n in self.mr_fft_sizes if length >= n // 2 + 1))
+            mr_loss = mr_loss / float(n_valid)
+            if not hf_counted:
+                hf_energy_loss = p.new_tensor(0.0)
+            return mr_loss, hf_energy_loss
+
+    def forward(
+        self,
+        pred_wave: torch.Tensor,
+        targ_wave: torch.Tensor,
+        *,
+        pred_spec: torch.Tensor | None = None,
+        targ_spec: torch.Tensor | None = None,
+        input_wave: torch.Tensor | None = None,
+        input_spec: torch.Tensor | None = None,
+        cutoff_hz: torch.Tensor | None = None,
+        is_clean: torch.Tensor | None = None,
+    ) -> dict[str, torch.Tensor]:
+        if pred_spec is None:
+            pred_spec = waveform_to_ms_spec(pred_wave, self.n_fft, self.hop_length)
+        if targ_spec is None:
+            targ_spec = waveform_to_ms_spec(targ_wave, self.n_fft, self.hop_length)
+
+        comp_pred = compress_ms_spec(pred_spec, eps=self.compression_eps)
+        comp_targ = compress_ms_spec(targ_spec, eps=self.compression_eps)
+        complex_l1 = F.l1_loss(comp_pred, comp_targ)
+
+        mr_stft, hf_energy = self._mr_stft_and_hf_energy(pred_wave, targ_wave)
+
+        # In-band (0..cutoff) waveform L1 & SI-SDR — protects audible core without fighting HF phase
+        if cutoff_hz is None:
+            cutoff_hz = torch.full(
+                (pred_wave.shape[0],), 15500.0, device=pred_wave.device
+            )
+        p_in = lowpass_zero_phase(pred_wave, cutoff_hz, self.sample_rate)
+        t_in = lowpass_zero_phase(targ_wave, cutoff_hz, self.sample_rate)
+        inband_l1 = F.l1_loss(p_in, t_in)
+
+        if input_wave is not None:
+            b_in = lowpass_zero_phase(input_wave, cutoff_hz, self.sample_rate)
+            # Only apply baseline-relative SI-SDR to non-clean items (clean items have infinite baseline SI-SDR!)
+            clean_mask = (
+                is_clean.bool().to(pred_wave.device)
+                if is_clean is not None
+                else torch.zeros(
+                    pred_wave.shape[0], dtype=torch.bool, device=pred_wave.device
+                )
+            )
+            lossy_mask = ~clean_mask
+            # Exclude near-silent crops from SI-SDR ratio and clamp high baseline SNR to avoid spikes
+            active_mask = lossy_mask & (t_in.square().mean(dim=(1, 2)).sqrt() > 1e-4)
+            if active_mask.any():
+                pred_sdr = si_sdr_db(t_in[active_mask], p_in[active_mask]).clamp(
+                    -20.0, 50.0
+                )
+                base_sdr = (
+                    si_sdr_db(t_in[active_mask], b_in[active_mask])
+                    .detach()
+                    .clamp(-20.0, 45.0)
+                )
+                delta = (pred_sdr - base_sdr).clamp(min=-10.0)
+                inband_sisdr = (
+                    F.relu(self.si_sdr_margin_db - delta)
+                    + self.regression_penalty * F.relu(-delta)
+                ).mean()
+            else:
+                inband_sisdr = pred_wave.new_tensor(0.0)
+        else:
+            inband_sisdr = F.relu(40.0 - si_sdr_db(t_in, p_in)).mean()
+
+        # Explicit clean-FLAC identity loss on pass-through samples
+        identity_loss = pred_wave.new_tensor(0.0)
+        if is_clean is not None and input_wave is not None:
+            clean_mask = is_clean.bool().to(pred_wave.device)
+            if clean_mask.any():
+                wave_id = F.l1_loss(
+                    pred_wave[clean_mask].float(), input_wave[clean_mask].float()
+                )
+                if input_spec is not None:
+                    comp_in = compress_ms_spec(
+                        input_spec[clean_mask], eps=self.compression_eps
+                    )
+                    spec_id = F.l1_loss(comp_pred[clean_mask], comp_in)
+                else:
+                    spec_id = pred_wave.new_tensor(0.0)
+                identity_loss = wave_id + spec_id
+
+        total = (
+            self.complex_weight * complex_l1
+            + self.mr_stft_weight * mr_stft
+            + self.hf_energy_weight * hf_energy
+            + self.inband_l1_weight * inband_l1
+            + self.inband_sisdr_weight * inband_sisdr
+            + self.identity_weight * identity_loss
+        )
+        return {
+            "total": total,
+            "complex_l1": complex_l1,
+            "mr_stft": mr_stft,
+            "hf_energy": hf_energy,
+            "inband_l1": inband_l1,
+            "inband_sisdr": inband_sisdr,
+            "identity": identity_loss,
+        }
