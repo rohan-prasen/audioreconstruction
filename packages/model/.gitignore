@@ -4,3 +4,9 @@ __pycache__/
 !/checkpoints/config.json
 
 /.mlflow/
+mlruns/
+mlflow.db
+optuna*.db
+.ruff_cache/
+.swarm/
+.claude-flow/
