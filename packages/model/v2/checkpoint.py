@@ -52,8 +52,11 @@ def load_v2_checkpoint(
     *,
     discriminator: torch.nn.Module | None = None,
     optimizer_d: torch.optim.Optimizer | None = None,
+    allow_partial: bool = False,
 ) -> int:
-    generator.load_state_dict(load_file(path / "generator.safetensors"))
+    generator.load_state_dict(
+        load_file(path / "generator.safetensors"), strict=not allow_partial
+    )
     disc_path = path / "discriminator.safetensors"
     if discriminator is not None and disc_path.exists():
         disc_state = load_file(disc_path)

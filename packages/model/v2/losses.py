@@ -73,17 +73,19 @@ class MultiResolutionSTFTLoss(nn.Module):
 
 
 class FidelityLoss(nn.Module):
-    """Fidelity-first waveform + SI-SDR + multi-resolution spectral + HF loss."""
+    """Fidelity-first baseline-relative waveform + SI-SDR + multi-resolution STFT + HF loss."""
 
     def __init__(
         self,
         fft_sizes: tuple[int, ...] = (512, 1024, 2048, 4096),
         sample_rate: int = 44100,
-        waveform_l1_weight: float = 100.0,
-        si_sdr_loss_weight: float = 0.5,
-        spectral_loss_weight: float = 15.0,
-        hf_spectral_weight: float = 10.0,
+        waveform_l1_weight: float = 6.0,
+        si_sdr_loss_weight: float = 3.0,
+        spectral_loss_weight: float = 12.0,
+        hf_spectral_weight: float = 8.0,
         si_sdr_cap_db: float = 40.0,
+        si_sdr_margin_db: float = 3.0,
+        regression_penalty: float = 3.0,
     ) -> None:
         super().__init__()
         self.stft = MultiResolutionSTFTLoss(
@@ -94,12 +96,31 @@ class FidelityLoss(nn.Module):
         self.spectral_loss_weight = spectral_loss_weight
         self.hf_spectral_weight = hf_spectral_weight
         self.si_sdr_cap_db = si_sdr_cap_db
+        self.si_sdr_margin_db = si_sdr_margin_db
+        self.regression_penalty = regression_penalty
 
     def forward(
-        self, predicted: torch.Tensor, target: torch.Tensor
+        self,
+        predicted: torch.Tensor,
+        target: torch.Tensor,
+        baseline: torch.Tensor | None = None,
     ) -> dict[str, torch.Tensor]:
-        wave_l1 = F.l1_loss(predicted.float(), target.float())
-        si_sdr_loss = F.relu(self.si_sdr_cap_db - si_sdr_db(target, predicted)).mean()
+        pred_f = predicted.float()
+        targ_f = target.float()
+        if baseline is not None:
+            base_f = baseline.float()
+            pred_err = (pred_f - targ_f).abs().mean(dim=(1, 2))
+            base_err = (base_f - targ_f).abs().mean(dim=(1, 2)).detach()
+            wave_l1 = (pred_err / base_err.clamp(min=1e-5)).mean()
+            delta = si_sdr_db(targ_f, pred_f) - si_sdr_db(targ_f, base_f).detach()
+            si_sdr_loss = (
+                F.relu(self.si_sdr_margin_db - delta)
+                + self.regression_penalty * F.relu(-delta)
+            ).mean()
+        else:
+            wave_l1 = F.l1_loss(pred_f, targ_f)
+            si_sdr_loss = F.relu(self.si_sdr_cap_db - si_sdr_db(targ_f, pred_f)).mean()
+
         spec, hf_spec = self.stft(predicted, target)
         total = (
             self.waveform_l1_weight * wave_l1

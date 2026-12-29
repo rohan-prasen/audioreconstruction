@@ -128,7 +128,7 @@ def train_one_epoch(
         opt_g.zero_grad(set_to_none=True)
         with ctx:
             fake = generator(lossy, br_in)
-            fid = fidelity_loss_fn(fake, lossless)
+            fid = fidelity_loss_fn(fake, lossless, baseline=lossy)
             g_loss = fid["total"]
             adv_val = 0.0
             feat_val = 0.0
@@ -212,7 +212,7 @@ def validate(
         )
         with ctx:
             recon = generator(lossy, br_idx_dev)
-            fid = fidelity_loss_fn(recon, lossless)
+            fid = fidelity_loss_fn(recon, lossless, baseline=lossy)
 
         total_fid += float(fid["total"].item())
         total_spec += float(fid["spec"].item())
@@ -347,7 +347,7 @@ def run_training(
         )
         console.print(f"Resumed v2 from epoch {start_epoch}")
     elif init_generator is not None:
-        load_v2_checkpoint(init_generator, generator)
+        load_v2_checkpoint(init_generator, generator, allow_partial=True)
         console.print(f"Initialized v2 generator weights from {init_generator}")
 
     if tracker is not None and resume is not None:
@@ -359,7 +359,7 @@ def run_training(
             resumed["resumed_lr_discriminator"] = opt_d.param_groups[0]["lr"]
         tracker.log_params(resumed)
 
-    best_val_loss = float("inf")
+    best_score = float("-inf")
     history: list[dict[str, float]] = []
 
     for epoch in range(start_epoch, train_cfg.epochs):
@@ -400,8 +400,19 @@ def run_training(
                 f"dSDR: {val_metrics.get('val_si_sdr_delta', 0.0):+.2f}dB "
                 f"dLSD: {val_metrics.get('val_lsd_delta', 0.0):+.2f}dB"
             )
-            if val_metrics["val_loss"] < best_val_loss:
-                best_val_loss = val_metrics["val_loss"]
+            sdr_deltas = [
+                val_metrics[f"val_si_sdr_delta_{br}"]
+                for br in model_cfg.bitrates
+                if f"val_si_sdr_delta_{br}" in val_metrics
+            ]
+            worst_sdr = min(sdr_deltas) if sdr_deltas else -val_metrics["val_loss"]
+            mean_sdr = val_metrics.get("val_si_sdr_delta", worst_sdr)
+            mean_lsd = val_metrics.get("val_lsd_delta", 0.0)
+            score = worst_sdr + 0.5 * mean_sdr - 0.05 * max(mean_lsd, 0.0)
+            val_metrics["val_selection_score"] = score
+            metrics["val_selection_score"] = score
+            if score > best_score:
+                best_score = score
                 if save_checkpoints:
                     save_v2_checkpoint(
                         generator,
@@ -454,10 +465,10 @@ def run_training(
 @click.option("--crops-per-track", default=4, type=int)
 @click.option("--lr", default=2e-4, type=float)
 @click.option("--lr-min", default=1e-5, type=float)
-@click.option("--waveform-l1-weight", default=100.0, type=float)
-@click.option("--si-sdr-loss-weight", default=0.5, type=float)
-@click.option("--spectral-loss-weight", default=15.0, type=float)
-@click.option("--hf-spectral-weight", default=10.0, type=float)
+@click.option("--waveform-l1-weight", default=6.0, type=float)
+@click.option("--si-sdr-loss-weight", default=3.0, type=float)
+@click.option("--spectral-loss-weight", default=12.0, type=float)
+@click.option("--hf-spectral-weight", default=8.0, type=float)
 @click.option(
     "--params-json",
     type=click.Path(exists=True, path_type=Path),

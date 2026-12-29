@@ -196,6 +196,9 @@ class GeneratorV2(nn.Module):
         nn.init.zeros_(self.head.weight)
         nn.init.zeros_(self.head.bias)
 
+        self.bitrate_scale = nn.Embedding(len(cfg.bitrates) + 1, cfg.in_channels)
+        nn.init.ones_(self.bitrate_scale.weight)
+
         self.use_checkpointing = True
 
     def forward(
@@ -228,4 +231,5 @@ class GeneratorV2(nn.Module):
         elif diff < 0:
             delta = delta[:, :, : residual.shape[-1]]
 
-        return residual + delta
+        scale = self.bitrate_scale(bitrate_idx).unsqueeze(-1)
+        return residual + delta * scale

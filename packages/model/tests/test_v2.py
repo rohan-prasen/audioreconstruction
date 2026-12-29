@@ -397,6 +397,82 @@ class V2ModelTests(unittest.TestCase):
             self.assertEqual(len(hist), 1)
             self.assertGreater(hist[0]["d_loss"], 0.0)
 
+    def test_baseline_relative_loss_penalizes_mp3_regression_and_scales_high_snr(
+        self,
+    ) -> None:
+        from model.v2.losses import FidelityLoss
+
+        loss_fn = FidelityLoss(
+            fft_sizes=(256, 512),
+            sample_rate=44100,
+            waveform_l1_weight=10.0,
+            si_sdr_loss_weight=1.0,
+            spectral_loss_weight=0.0,
+            hf_spectral_weight=0.0,
+        )
+        t = torch.linspace(0, 0.2, 8820)
+        ref = torch.stack(
+            [torch.sin(2 * np.pi * 440 * t), torch.sin(2 * np.pi * 1000 * t)]
+        ).unsqueeze(0)
+        noise = torch.randn_like(ref)
+
+        # High-SNR (320k-like) and low-SNR (128k-like) MP3 baselines
+        mp3_128 = ref + 0.05 * noise
+        mp3_320 = ref + 0.005 * noise
+
+        # Identity (pred == mp3) must have equal relative wave_l1 (~1.0) across bitrates
+        id_128 = loss_fn(mp3_128, ref, baseline=mp3_128)
+        id_320 = loss_fn(mp3_320, ref, baseline=mp3_320)
+        self.assertAlmostEqual(id_128["wave_l1"].item(), 1.0, places=2)
+        self.assertAlmostEqual(id_320["wave_l1"].item(), 1.0, places=2)
+
+        # Regressing 1 dB below MP3 must hurt strictly more than improving 1 dB helps
+        worse_320 = ref + 0.006 * noise
+        better_320 = ref + 0.004 * noise
+        l_id = loss_fn(mp3_320, ref, baseline=mp3_320)["si_sdr_loss"].item()
+        l_worse = loss_fn(worse_320, ref, baseline=mp3_320)["si_sdr_loss"].item()
+        l_better = loss_fn(better_320, ref, baseline=mp3_320)["si_sdr_loss"].item()
+        self.assertGreater(l_worse - l_id, (l_id - l_better) * 2.0)
+
+    def test_bitrate_scale_gate_and_strict_false_checkpoint_init(self) -> None:
+        from model.v2.checkpoint import load_v2_checkpoint
+        from model.v2.config import ModelV2Config
+        from model.v2.generator import GeneratorV2
+        from safetensors.torch import save_file
+
+        cfg = ModelV2Config(
+            segment_length=1024,
+            base_channels=8,
+            channel_multipliers=(1, 2),
+            bottleneck_dilations=(1, 2),
+            norm_groups=4,
+            cond_dim=16,
+        )
+        gen = GeneratorV2(cfg)
+        self.assertTrue(hasattr(gen, "bitrate_scale"))
+        x = torch.randn(2, 2, 1024)
+        br = torch.tensor([1, 3], dtype=torch.long)
+        # Still exact identity at init
+        self.assertTrue(torch.allclose(gen(x, br), x, atol=1e-7))
+
+        # Loading an older checkpoint without bitrate_scale succeeds cleanly via allow_partial=True
+        legacy_state = {
+            k: v
+            for k, v in gen.state_dict().items()
+            if not k.startswith("bitrate_scale")
+        }
+        with tempfile.TemporaryDirectory() as td:
+            ckpt = Path(td)
+            save_file(legacy_state, ckpt / "generator.safetensors")
+            gen2 = GeneratorV2(cfg)
+            load_v2_checkpoint(ckpt, gen2, allow_partial=True)
+            self.assertTrue(
+                torch.allclose(
+                    gen2.bitrate_scale.weight,
+                    torch.ones_like(gen2.bitrate_scale.weight),
+                )
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
