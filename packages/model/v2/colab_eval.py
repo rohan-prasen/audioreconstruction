@@ -117,35 +117,71 @@ def evaluate_remote_corpus(
         ref_t: torch.Tensor, mp3_t: torch.Tensor, rec_t: torch.Tensor, profile: str
     ) -> dict[str, float]:
         if metric_device.type == "cuda":
-            return evaluate_track_metrics(
-                ref_t.to(metric_device),
-                mp3_t.to(metric_device),
-                rec_t.to(metric_device),
-                profile=profile,
-                sample_rate=44100,
-                n_fft=2048,
-            )
+            try:
+                res = evaluate_track_metrics(
+                    ref_t.to(metric_device),
+                    mp3_t.to(metric_device),
+                    rec_t.to(metric_device),
+                    profile=profile,
+                    sample_rate=44100,
+                    n_fft=2048,
+                )
+            except RuntimeError as err:
+                if "CUFFT" not in str(err) and "out of memory" not in str(err).lower():
+                    raise
+                torch.backends.cuda.cufft_plan_cache.clear()
+                torch.cuda.empty_cache()
+                return evaluate_track_metrics(
+                    ref_t, mp3_t, rec_t, profile=profile, sample_rate=44100, n_fft=2048
+                )
+            finally:
+                torch.backends.cuda.cufft_plan_cache.clear()
+                torch.cuda.empty_cache()
+            return res
         return evaluate_track_metrics(
             ref_t, mp3_t, rec_t, profile=profile, sample_rate=44100, n_fft=2048
         )
 
+    progress_dir = out_dir / "progress"
+    progress_dir.mkdir(parents=True, exist_ok=True)
+    gen_sha = digest(weights)
+
     t_start = time.monotonic()
     with ThreadPoolExecutor(max_workers=1) as cpu_pool:
         for idx, stem in enumerate(stems, 1):
+            prog_file = progress_dir / f"{stem}.json"
+            if prog_file.is_file():
+                cached = json.loads(prog_file.read_text())
+                if cached.get("generator_sha256") == gen_sha:
+                    cbr_hashes.update(cached["cbr_hashes"])
+                    v2_hashes.update(cached["v2_hashes"])
+                    cbr_clean[stem] = cached["cbr_clean"]
+                    for rate, row in cached["cbr_results"].items():
+                        cbr_results[rate][stem] = row
+                    for pname, row in cached["v2_results"].items():
+                        v2_results.setdefault(pname, {})[stem] = row
+                    print(f"[{idx:2d}/{len(stems)}] {stem:32s} (cached)", flush=True)
+                    continue
+
+            stem_cbr_hashes: dict[str, str] = {}
+            stem_v2_hashes: dict[str, str] = {}
+            stem_cbr_rows: dict[str, dict[str, float]] = {}
+            stem_v2_rows: dict[str, dict[str, float]] = {}
+
             ref_path = (
                 inputs_dir / f"{stem}.wav"
                 if ood
                 else (lossless_dir or inputs_dir) / f"{stem}.flac"
             )
             ref_hash = digest(ref_path)
-            cbr_hashes[ref_path.name] = ref_hash
-            v2_hashes[ref_path.name] = ref_hash
+            stem_cbr_hashes[ref_path.name] = ref_hash
+            stem_v2_hashes[ref_path.name] = ref_hash
             ref = load_audio_segment(ref_path, 0, -1)
 
             # Clean pass-through
             recon_clean = reconstruct_waveform(model, ref, batch_size=batch_size)
             clean_fut = cpu_pool.submit(clean_scores, ref, recon_clean)
-            v2_results["clean"][stem] = _v2_metrics(ref, ref, recon_clean, "clean")
+            stem_v2_rows["clean"] = _v2_metrics(ref, ref, recon_clean, "clean")
             del recon_clean
 
             # Historical CBR profiles (128, 256, 320) -> scored under BOTH protocols from exact same recon
@@ -165,12 +201,12 @@ def evaluate_remote_corpus(
                 ):
                     raise ValueError(f"Misaligned or mislabeled CBR input {mp3_path}")
                 mp3_hash = digest(mp3_path)
-                cbr_hashes[f"{stem}-{rate}.mp3"] = mp3_hash
-                v2_hashes[f"{stem}-{rate}.mp3"] = mp3_hash
+                stem_cbr_hashes[f"{stem}-{rate}.mp3"] = mp3_hash
+                stem_v2_hashes[f"{stem}-{rate}.mp3"] = mp3_hash
 
                 recon = reconstruct_waveform(model, audio, batch_size=batch_size)
                 cbr_futs[rate] = cpu_pool.submit(scores, ref, audio, recon)
-                v2_results[rate][stem] = _v2_metrics(ref, audio, recon, rate)
+                stem_v2_rows[rate] = _v2_metrics(ref, audio, recon, rate)
                 if stem in listen_stems:
                     clip = _extract_center_clip(recon)
                     sf.write(
@@ -187,9 +223,9 @@ def evaluate_remote_corpus(
                 audio_v2 = load_audio_segment(vbr_path, 0, -1)
                 if audio_v2.shape != ref.shape:
                     raise ValueError(f"Misaligned VBR input {vbr_path}")
-                v2_hashes[f"{stem}-v2.mp3"] = digest(vbr_path)
+                stem_v2_hashes[f"{stem}-v2.mp3"] = digest(vbr_path)
                 recon_v2 = reconstruct_waveform(model, audio_v2, batch_size=batch_size)
-                v2_results["v2"][stem] = _v2_metrics(ref, audio_v2, recon_v2, "v2")
+                stem_v2_rows["v2"] = _v2_metrics(ref, audio_v2, recon_v2, "v2")
                 if stem in listen_stems:
                     clip = _extract_center_clip(recon_v2)
                     sf.write(
@@ -203,9 +239,32 @@ def evaluate_remote_corpus(
                 v2_results.pop("v2", None)
 
             # Drain overlapped CPU scoring futures for this stem before moving on
-            cbr_clean[stem] = clean_fut.result()
+            stem_clean = clean_fut.result()
             for rate, fut in cbr_futs.items():
-                cbr_results[rate][stem] = fut.result()  # type: ignore[union-attr]
+                stem_cbr_rows[rate] = fut.result()  # type: ignore[union-attr]
+
+            cbr_hashes.update(stem_cbr_hashes)
+            v2_hashes.update(stem_v2_hashes)
+            cbr_clean[stem] = stem_clean
+            for rate, row in stem_cbr_rows.items():
+                cbr_results[rate][stem] = row
+            for pname, row in stem_v2_rows.items():
+                v2_results.setdefault(pname, {})[stem] = row
+
+            prog_tmp = progress_dir / f"{stem}.json.tmp"
+            prog_tmp.write_text(
+                json.dumps(
+                    {
+                        "generator_sha256": gen_sha,
+                        "cbr_hashes": stem_cbr_hashes,
+                        "v2_hashes": stem_v2_hashes,
+                        "cbr_clean": stem_clean,
+                        "cbr_results": stem_cbr_rows,
+                        "v2_results": stem_v2_rows,
+                    }
+                )
+            )
+            prog_tmp.replace(prog_file)
 
             dt = time.monotonic() - t_start
             r128 = cbr_results["128"][stem]
@@ -712,10 +771,9 @@ def run_cmd(
         cmd.extend(["--vbr-dir", remote_vbr])
 
     code = f"""
-import os, shutil, subprocess, tarfile
+import os, subprocess, tarfile
 os.chdir("/content/repo")
-if os.path.exists({remote_out!r}):
-    shutil.rmtree({remote_out!r})
+os.makedirs({remote_out!r}, exist_ok=True)
 env = dict(os.environ, MLFLOW_DISABLE_AGENT_HINT="1")
 env["PYTHONPATH"] = "/content/repo/packages" + os.pathsep + env.get("PYTHONPATH", "")
 with subprocess.Popen({cmd!r}, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
@@ -725,7 +783,10 @@ with subprocess.Popen({cmd!r}, env=env, stdout=subprocess.PIPE, stderr=subproces
         raise SystemExit(proc.returncode)
 tar_path = {remote_out!r} + ".tar.gz"
 with tarfile.open(tar_path, "w:gz") as tf:
-    tf.add({remote_out!r}, arcname="eval_out")
+    tf.add(os.path.join({remote_out!r}, "eval_bundle.json"), arcname="eval_out/eval_bundle.json")
+    clips_path = os.path.join({remote_out!r}, "recon_clips")
+    if os.path.isdir(clips_path):
+        tf.add(clips_path, arcname="eval_out/recon_clips")
 print(f"ARCHIVE_READY {{tar_path}} ({{os.path.getsize(tar_path)/1e6:.1f}} MB)", flush=True)
 """
     with subprocess.Popen(
@@ -746,7 +807,7 @@ print(f"ARCHIVE_READY {{tar_path}} ({{os.path.getsize(tar_path)/1e6:.1f}} MB)", 
         local_tar = Path(td) / "eval_out.tar.gz"
         _download_tar_chunks(session, f"{remote_out}.tar.gz", local_tar)
         with tarfile.open(local_tar, "r:gz") as tf:
-            tf.extractall(td)
+            tf.extractall(td, filter="data")
         extracted = Path(td) / "eval_out"
         cbr_run_id, v2_run_id = log_remote_bundle(
             extracted / "eval_bundle.json",
