@@ -37,7 +37,14 @@ def test_gate_penalizes_overshoot_and_checks_each_band():
 
 def test_kit_is_level_matched(tmp_path):
     x = torch.rand(2, 16 * 44100)
-    listening_kit(tmp_path / "kit", [x, 2 * x, 0.3 * x])
+    key = listening_kit(tmp_path / "kit", [x, 2 * x, 0.3 * x])
+    assert set(key) == set("ABC")
+    assert set(key.values()) == {"original", "mp3", "reconstruction"}
+    assert {p.name for p in (tmp_path / "kit").iterdir()} == {
+        "A.flac",
+        "B.flac",
+        "C.flac",
+    }
     clips = [sf.read(path)[0] for path in (tmp_path / "kit").glob("*.flac")]
     assert len(clips) == 3
     for clip in clips:
