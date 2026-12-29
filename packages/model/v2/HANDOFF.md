@@ -1,8 +1,45 @@
 # Model v2 — Context Handoff
 
-> **Branch:** `chore/v2` (11 commits ahead of `origin/chore/v2`; nothing pushed or merged)
-> **Scope:** Strictly inside `packages/model/` (only approved outside edits: root `uv.lock` for dev deps and MoisesDB citation in root `README.md`).
-> **Status:** Stage 1 (Band-Split Dual-Head `GeneratorV2`, checkpoint `best-14`) complete & verified locally; Stage 2 (WeightNorm MRD GAN) implemented & tested, awaiting OOD benchmark + human ear check before launching.
+## Full-song baseline update — 2026-12-29
+
+Work on `chore/v2` within `packages/model/v2/`, including `tests/`. The approved external outputs are the existing MLflow store, its backup and the listening directory. For every new heavy job, provision a VM through Colab CLI. The user approved finishing the already-running local MoisesDB evaluation as a one-time exception. Use local resources for small tests and tracking.
+
+Both full-song evaluations of `best-14` finished. Each is a child of `499c059b66d34dc8978bf62bd48f43db`. Compare future models with these runs on the same inputs. The redesign is proceeding separately. Keep this checkpoint unchanged and wait for the listening review before any Stage 2 decision. No v2 registry promotion.
+
+| Corpus and MLflow run | kbps | SI-SDR Δ dB | Wins | LSD gap closed | HF gap closed | SpecSim | Numeric pass |
+|---|---:|---:|---:|---:|---:|---:|---|
+| [MoisesDB](http://127.0.0.1:5051/#/experiments/1/runs/3aca461a703f4c53914999cc9f00fe0c) | 128 | +0.18152 | 48/48 | 71.7% | 58.5% | 99.6777% | Yes |
+| MoisesDB | 256 | +0.00920 | 36/48 | 71.3% | 83.1% | 99.9525% | Yes |
+| MoisesDB | 320 | −0.00298 | 20/48 | 67.9% | 42.9% | 99.9730% | No |
+| [Wikimedia](http://127.0.0.1:5051/#/experiments/1/runs/b815e816e124458db5d9504e645ea742) | 128 | −0.01857 | 3/6 | 61.3% | 52.3% | 99.8775% | No |
+| Wikimedia | 256 | −0.06697 | 2/6 | 61.2% | 68.2% | 99.9785% | No |
+| Wikimedia | 320 | −0.14093 | 1/6 | 56.0% | 22.6% | 99.9866% | No |
+
+Each song counts equally. HF closure uses absolute dB errors to penalize overshoot. The table shows 16–20 kHz at 128 and 19.5–22 kHz at 256/320. At 128 the additional 19.5–22 kHz gate passed on both corpora. Full-song metrics use peak-restored floating-point audio before FLAC encoding. The older center-crop measurements below use a different protocol.
+
+The product path is MP3 to 24-bit FLAC via `python -m model.v2.evaluate --checkpoint PATH --input song.mp3 --output song.flac`. WAV is an intermediate for encoding the Wikimedia test MP3s only. The 81 local 15-second RMS-matched FLACs are under `~/Projects/audioreconstruction/data/listening_v2/<run-id>/<stem>/<kbps>/`. The three held-out selections are rock, pop and rap because the validation split has no electronic track. Drozerix covers electronic music in the independent corpus.
+
+The pre-evaluation backup `~/Projects/audioreconstruction/data/mlflow-backup-20261229-DQKrsL/` contains the original 18 runs. SQLite artifact URIs are absolute. Preserve the current worktree and its MLflow store, including both new evaluation runs.
+
+## Independent regression checks
+
+Run the full-song benchmark on a Colab CLI VM with the approved data and a reachable MLflow tracking URI containing the original GAN experiment and artifacts. Loopback on Colab points at the VM. Keep the local service private. Use the same FFmpeg build and encodes as the baseline. Run once per corpus.
+
+```bash
+python -m model.v2.benchmark --checkpoint "$CHECKPOINT" --data "$DATA" \
+  --corpus wikimedia --parent-run-id "$TRAINING_RUN_ID" \
+  --conformer-dir "$TRUSTED_REDESIGN_V2_DIR"
+```
+
+Use `--corpus moisesdb` for the second run. Omit `--conformer-dir` for the old generator or when the Conformer package is present in this checkout. For Stage 2, add `--against "$STAGE_1_EVALUATION_RUN_ID"` for the matching corpus. Repeat for more checkpoints. This compares the three historical CBR profiles. The redesign's separate VBR and clamped-LSD qualification protocol is not interchangeable.
+
+- Each run compares against the decoded MP3 and pinned best-14 evaluation. The comparison refuses mismatched inputs, tracks, profiles or metric protocols. Original runs lack the newer diagnostics, so only shared metrics are compared against them.
+- In `regressions/`, a negative value means deterioration. Frequency bands use complex STFT error power, stereo uses left-minus-right error power, and time windows use one-second waveform MSE. Quiet is below −40 dBFS RMS and loud starts at −20 dBFS RMS using the reference. The worst second starts at zero. HF overshoot above +2 dB and clean pass-through SNR at or below 50 dB are warnings. All numeric graduation gates stay unchanged.
+- The original 162 saved rows were reviewed in MLflow runs `9befaccdfb434dd59b5f8b82ec2e1280` (MoisesDB) and `8af6782a8d0b4519ab8172cefab8f5ac` (Wikimedia). These contain historical metrics only. Use `listening_v2/blind-best-14/clips/` for the blind review. New kits go under `listening_v2/<run-id>/clips/`. Keep the separate answer key private until listening is complete.
+
+## Historical handoff before full-song evaluation
+
+The following notes describe the earlier session. The update above supersedes the previous scope, next steps and compute instructions.
 
 ---
 
