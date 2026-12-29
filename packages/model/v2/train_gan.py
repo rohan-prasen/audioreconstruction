@@ -97,7 +97,9 @@ class ModelEMA:
 def _amp_settings(device: torch.device) -> tuple[bool, torch.dtype, bool]:
     if device.type != "cuda":
         return False, torch.float32, False
-    if torch.cuda.is_bf16_supported():
+    # Use native hardware bf16 only on Ampere+ (sm_80+); Turing (T4 sm_75) is much faster in fp16
+    major, _ = torch.cuda.get_device_capability(device)
+    if major >= 8 and torch.cuda.is_bf16_supported():
         return True, torch.bfloat16, False
     return True, torch.float16, True
 
