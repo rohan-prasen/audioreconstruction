@@ -260,16 +260,16 @@ def split_records_by_artist(
     val_split: float = 0.2,
     seed: int = 42,
 ) -> tuple[list[TrackRecord], list[TrackRecord]]:
-    """Artist/composer-level split keeping zero artist overlap and stratified by source dir."""
-    by_source: dict[str, list[TrackRecord]] = defaultdict(list)
+    """Artist/composer-level split keeping zero artist overlap, stratified by corpus directory."""
+    by_corpus: dict[str, list[TrackRecord]] = defaultdict(list)
     for rec in records:
-        by_source[rec.source].append(rec)
+        by_corpus[rec.path.parent.name].append(rec)
 
     train_all: list[TrackRecord] = []
     val_all: list[TrackRecord] = []
 
-    for source_name in sorted(by_source):
-        src_records = by_source[source_name]
+    for corpus_name in sorted(by_corpus):
+        src_records = by_corpus[corpus_name]
         groups: dict[str, list[TrackRecord]] = defaultdict(list)
         for rec in sorted(src_records, key=lambda r: r.stem):
             groups[rec.artist].append(rec)
