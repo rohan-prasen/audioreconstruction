@@ -21,6 +21,22 @@ The product path is MP3 to 24-bit FLAC via `python -m model.v2.evaluate --checkp
 
 The pre-evaluation backup `~/Projects/audioreconstruction/data/mlflow-backup-20261229-DQKrsL/` contains the original 18 runs. SQLite artifact URIs are absolute. Preserve the current worktree and its MLflow store, including both new evaluation runs.
 
+## Independent regression checks
+
+Run the full-song benchmark on a Colab CLI VM with the approved data and a reachable MLflow tracking URI containing the original GAN experiment and artifacts. Loopback on Colab points at the VM. Keep the local service private. Use the same FFmpeg build and encodes as the baseline. Run once per corpus.
+
+```bash
+python -m model.v2.benchmark --checkpoint "$CHECKPOINT" --data "$DATA" \
+  --corpus wikimedia --parent-run-id "$TRAINING_RUN_ID" \
+  --conformer-dir "$TRUSTED_REDESIGN_V2_DIR"
+```
+
+Use `--corpus moisesdb` for the second run. Omit `--conformer-dir` for the old generator or when the Conformer package is present in this checkout. For Stage 2, add `--against "$STAGE_1_EVALUATION_RUN_ID"` for the matching corpus. Repeat for more checkpoints. This compares the three historical CBR profiles. The redesign's separate VBR and clamped-LSD qualification protocol is not interchangeable.
+
+- Each run compares against the decoded MP3 and pinned best-14 evaluation. The comparison refuses mismatched inputs, tracks, profiles or metric protocols. Original runs lack the newer diagnostics, so only shared metrics are compared against them.
+- In `regressions/`, a negative value means deterioration. Frequency bands use complex STFT error power, stereo uses left-minus-right error power, and time windows use one-second waveform MSE. Quiet is below −40 dBFS RMS and loud starts at −20 dBFS RMS using the reference. The worst second starts at zero. HF overshoot above +2 dB and clean pass-through SNR at or below 50 dB are warnings. All numeric graduation gates stay unchanged.
+- The original 162 saved rows were reviewed in MLflow runs `9befaccdfb434dd59b5f8b82ec2e1280` (MoisesDB) and `8af6782a8d0b4519ab8172cefab8f5ac` (Wikimedia). These contain historical metrics only. Use `listening_v2/blind-best-14/clips/` for the blind review. New kits go under `listening_v2/<run-id>/clips/`. Keep the separate answer key private until listening is complete.
+
 ## Historical handoff before full-song evaluation
 
 The following notes describe the earlier session. The update above supersedes the previous scope, next steps and compute instructions.
