@@ -54,9 +54,17 @@ def load_v2_checkpoint(
     optimizer_d: torch.optim.Optimizer | None = None,
     allow_partial: bool = False,
 ) -> int:
-    generator.load_state_dict(
-        load_file(path / "generator.safetensors"), strict=not allow_partial
-    )
+    gen_state = load_file(path / "generator.safetensors")
+    if (
+        allow_partial
+        and "head.weight" in gen_state
+        and "hf_head.weight" not in gen_state
+    ):
+        gen_state = dict(gen_state)
+        gen_state["hf_head.weight"] = gen_state.pop("head.weight")
+        if "head.bias" in gen_state:
+            gen_state["hf_head.bias"] = gen_state.pop("head.bias")
+    generator.load_state_dict(gen_state, strict=not allow_partial)
     disc_path = path / "discriminator.safetensors"
     if discriminator is not None and disc_path.exists():
         disc_state = load_file(disc_path)

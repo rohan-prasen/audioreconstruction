@@ -7,6 +7,69 @@ from torch.utils.checkpoint import checkpoint
 from model.v2.config import ModelV2Config
 
 
+@torch.no_grad()
+def detect_cutoff_hz(
+    x: torch.Tensor,
+    sample_rate: int = 44100,
+    min_cutoff_hz: float = 15500.0,
+    max_cutoff_hz: float = 20500.0,
+    drop_db: float = 30.0,
+    knee_offset_hz: float = 400.0,
+) -> torch.Tensor:
+    """Estimate each stereo clip's MP3 lowpass cutoff directly from its spectrum."""
+    with torch.amp.autocast(x.device.type, enabled=False):
+        b, c, t = x.shape
+        n_fft = min(2048, t)
+        hop = max(1, n_fft // 4)
+        window = torch.hann_window(n_fft, device=x.device, dtype=torch.float32)
+        mag = torch.stft(
+            x.float().reshape(b * c, t),
+            n_fft=n_fft,
+            hop_length=hop,
+            window=window,
+            return_complex=True,
+        ).abs()
+        psd = (mag * mag).reshape(b, c, mag.shape[-2], -1).mean(dim=(1, 3))
+        psd_db = 10.0 * torch.log10(psd + 1e-12)
+        freqs = torch.fft.rfftfreq(
+            n_fft, d=1.0 / sample_rate, device=x.device, dtype=torch.float32
+        )
+        ref_mask = (freqs >= 10000.0) & (freqs <= 14000.0)
+        if not ref_mask.any():
+            return torch.full((b,), min_cutoff_hz, device=x.device, dtype=torch.float32)
+        ref_db = psd_db[:, ref_mask].mean(dim=-1, keepdim=True)
+        cand_mask = (freqs >= 14500.0) & (freqs <= 21000.0)
+        above = (psd_db >= (ref_db - drop_db)) & cand_mask.unsqueeze(0)
+        cand_freqs = torch.where(
+            above, freqs.unsqueeze(0), torch.full_like(psd_db, min_cutoff_hz)
+        )
+        cutoff = cand_freqs.max(dim=-1).values - knee_offset_hz
+        return cutoff.clamp(min_cutoff_hz, max_cutoff_hz)
+
+
+def combine_band_residuals(
+    inband: torch.Tensor,
+    hf: torch.Tensor,
+    cutoff_hz: torch.Tensor,
+    sample_rate: int = 44100,
+    trans_hz: float = 500.0,
+) -> torch.Tensor:
+    """Merge low-passed in-band residual and high-passed HF residual via complementary crossover."""
+    with torch.amp.autocast(inband.device.type, enabled=False):
+        n = inband.shape[-1]
+        freqs = torch.fft.rfftfreq(
+            n, d=1.0 / sample_rate, device=inband.device, dtype=torch.float32
+        ).view(1, 1, -1)
+        cut = cutoff_hz.float().to(inband.device).view(-1, 1, 1)
+        ramp = ((freqs - (cut - trans_hz)) / max(trans_hz, 1.0)).clamp(0.0, 1.0)
+        hf_mask = 0.5 - 0.5 * torch.cos(torch.pi * ramp)
+        lo_mask = 1.0 - hf_mask
+        spec_lo = torch.fft.rfft(inband.float(), dim=-1) * lo_mask
+        spec_hi = torch.fft.rfft(hf.float(), dim=-1) * hf_mask
+        merged = torch.fft.irfft(spec_lo + spec_hi, n=n, dim=-1)
+    return merged.to(dtype=inband.dtype)
+
+
 def _group_norm(channels: int, max_groups: int) -> nn.GroupNorm:
     groups = min(max_groups, channels)
     while groups > 1 and channels % groups != 0:
@@ -192,12 +255,18 @@ class GeneratorV2(nn.Module):
             cfg.cond_dim,
         )
 
-        self.head = nn.Conv1d(base, cfg.in_channels, kernel_size=7, padding=3)
-        nn.init.zeros_(self.head.weight)
-        nn.init.zeros_(self.head.bias)
+        self.inband_head = nn.Conv1d(base, cfg.in_channels, kernel_size=7, padding=3)
+        nn.init.zeros_(self.inband_head.weight)
+        nn.init.zeros_(self.inband_head.bias)
 
-        self.bitrate_scale = nn.Embedding(len(cfg.bitrates) + 1, cfg.in_channels)
-        nn.init.ones_(self.bitrate_scale.weight)
+        self.hf_head = nn.Conv1d(base, cfg.in_channels, kernel_size=7, padding=3)
+        nn.init.zeros_(self.hf_head.weight)
+        nn.init.zeros_(self.hf_head.bias)
+
+        self.bitrate_inband_scale = nn.Embedding(len(cfg.bitrates) + 1, cfg.in_channels)
+        nn.init.ones_(self.bitrate_inband_scale.weight)
+        self.bitrate_hf_scale = nn.Embedding(len(cfg.bitrates) + 1, cfg.in_channels)
+        nn.init.ones_(self.bitrate_hf_scale.weight)
 
         self.use_checkpointing = True
 
@@ -207,6 +276,7 @@ class GeneratorV2(nn.Module):
         if bitrate_idx is None:
             bitrate_idx = torch.zeros(x.shape[0], dtype=torch.long, device=x.device)
         cond = self.conditioner(bitrate_idx)
+        cutoff_hz = detect_cutoff_hz(x, sample_rate=self.cfg.sample_rate)
 
         residual = x
         skips: list[torch.Tensor] = []
@@ -223,13 +293,21 @@ class GeneratorV2(nn.Module):
         for i, decoder in enumerate(self.decoders):
             x = decoder(x, skips[i], cond)
         x = self.final_decoder(x, skips[-1], cond)
-        delta = self.head(x)
 
-        diff = residual.shape[-1] - delta.shape[-1]
+        inband_delta = self.inband_head(x) * self.bitrate_inband_scale(
+            bitrate_idx
+        ).unsqueeze(-1)
+        hf_delta = self.hf_head(x) * self.bitrate_hf_scale(bitrate_idx).unsqueeze(-1)
+
+        diff = residual.shape[-1] - inband_delta.shape[-1]
         if diff > 0:
-            delta = nn.functional.pad(delta, (0, diff))
+            inband_delta = nn.functional.pad(inband_delta, (0, diff))
+            hf_delta = nn.functional.pad(hf_delta, (0, diff))
         elif diff < 0:
-            delta = delta[:, :, : residual.shape[-1]]
+            inband_delta = inband_delta[:, :, : residual.shape[-1]]
+            hf_delta = hf_delta[:, :, : residual.shape[-1]]
 
-        scale = self.bitrate_scale(bitrate_idx).unsqueeze(-1)
-        return residual + delta * scale
+        delta = combine_band_residuals(
+            inband_delta, hf_delta, cutoff_hz, sample_rate=self.cfg.sample_rate
+        )
+        return residual + delta

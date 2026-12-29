@@ -49,6 +49,45 @@ def log_spectral_distance_db(
     return frame_lsd.reshape(b, c, -1).mean(dim=(1, 2))
 
 
+def spectrogram_similarity_pct(
+    ref: torch.Tensor, est: torch.Tensor, n_fft: int = 2048, eps: float = 1e-8
+) -> torch.Tensor:
+    """Cosine similarity (%) between stereo STFT magnitude spectrograms."""
+    b, c, t = ref.shape
+    hop = n_fft // 4
+    window = torch.hann_window(n_fft, device=ref.device, dtype=torch.float32)
+
+    ref_mag = (
+        torch.stft(
+            ref.float().reshape(b * c, t),
+            n_fft=n_fft,
+            hop_length=hop,
+            window=window,
+            return_complex=True,
+        )
+        .abs()
+        .reshape(b, -1)
+    )
+    est_mag = (
+        torch.stft(
+            est.float().reshape(b * c, t),
+            n_fft=n_fft,
+            hop_length=hop,
+            window=window,
+            return_complex=True,
+        )
+        .abs()
+        .reshape(b, -1)
+    )
+
+    num = (ref_mag * est_mag).sum(dim=-1)
+    denom = (
+        torch.sqrt((ref_mag * ref_mag).sum(dim=-1) * (est_mag * est_mag).sum(dim=-1))
+        + eps
+    )
+    return 100.0 * (num / denom)
+
+
 @torch.no_grad()
 def evaluate_batch_metrics(
     ref: torch.Tensor,
@@ -60,6 +99,8 @@ def evaluate_batch_metrics(
     sdr_recon = si_sdr_db(ref, recon).mean().item()
     lsd_mp3 = log_spectral_distance_db(ref, mp3, n_fft=n_fft).mean().item()
     lsd_recon = log_spectral_distance_db(ref, recon, n_fft=n_fft).mean().item()
+    sim_mp3 = spectrogram_similarity_pct(ref, mp3, n_fft=n_fft).mean().item()
+    sim_recon = spectrogram_similarity_pct(ref, recon, n_fft=n_fft).mean().item()
     return {
         "si_sdr_mp3": sdr_mp3,
         "si_sdr_recon": sdr_recon,
@@ -67,4 +108,7 @@ def evaluate_batch_metrics(
         "lsd_mp3": lsd_mp3,
         "lsd_recon": lsd_recon,
         "lsd_delta": lsd_recon - lsd_mp3,
+        "spec_sim_mp3": sim_mp3,
+        "spec_sim_recon": sim_recon,
+        "spec_sim_delta": sim_recon - sim_mp3,
     }

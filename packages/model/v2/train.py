@@ -231,6 +231,7 @@ def validate(
     }
     all_sdr_deltas: list[float] = []
     all_lsd_deltas: list[float] = []
+    all_spec_sims: list[float] = []
 
     for br in model_cfg.bitrates:
         items = buckets.get(br, [])
@@ -238,16 +239,22 @@ def validate(
             continue
         sdr_d = sum(x["si_sdr_delta"] for x in items) / len(items)
         lsd_d = sum(x["lsd_delta"] for x in items) / len(items)
+        sim_r = sum(x["spec_sim_recon"] for x in items) / len(items)
+        sim_d = sum(x["spec_sim_delta"] for x in items) / len(items)
         summary[f"val_si_sdr_{br}"] = sum(x["si_sdr_recon"] for x in items) / len(items)
         summary[f"val_si_sdr_delta_{br}"] = sdr_d
         summary[f"val_lsd_{br}"] = sum(x["lsd_recon"] for x in items) / len(items)
         summary[f"val_lsd_delta_{br}"] = lsd_d
+        summary[f"val_spec_sim_{br}"] = sim_r
+        summary[f"val_spec_sim_delta_{br}"] = sim_d
         all_sdr_deltas.append(sdr_d)
         all_lsd_deltas.append(lsd_d)
+        all_spec_sims.append(sim_r)
 
     if all_sdr_deltas:
         summary["val_si_sdr_delta"] = sum(all_sdr_deltas) / len(all_sdr_deltas)
         summary["val_lsd_delta"] = sum(all_lsd_deltas) / len(all_lsd_deltas)
+        summary["val_spec_sim"] = sum(all_spec_sims) / len(all_spec_sims)
     return summary
 
 
@@ -427,6 +434,21 @@ def run_training(
         if tracker is not None:
             tracker.log_metrics(metrics, step=epoch + 1)
         console.print(line)
+        if (epoch + 1) % train_cfg.val_interval == 0:
+            for br in model_cfg.bitrates:
+                if f"val_si_sdr_{br}" not in metrics:
+                    continue
+                s_v2 = metrics[f"val_si_sdr_{br}"]
+                s_d = metrics[f"val_si_sdr_delta_{br}"]
+                l_v2 = metrics[f"val_lsd_{br}"]
+                l_d = metrics[f"val_lsd_delta_{br}"]
+                sim = metrics[f"val_spec_sim_{br}"]
+                print(
+                    f"  [{br}k vs FLAC] SI-SDR: {s_v2 - s_d:.2f} -> {s_v2:.2f} dB ({s_d:+.3f}) | "
+                    f"LSD: {l_v2 - l_d:.2f} -> {l_v2:.2f} dB ({l_d:+.2f}) | "
+                    f"SpecSim: {sim:.3f}%",
+                    flush=True,
+                )
         history.append(metrics)
 
         if epoch_callback is not None:

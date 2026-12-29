@@ -54,13 +54,15 @@ class V2ModelTests(unittest.TestCase):
         self.assertEqual(out_default.shape, x.shape)
         self.assertTrue(torch.allclose(out_default, x, atol=1e-7))
 
-        # Gradients flow to the residual head (and after 1 step, into the full network)
+        # Gradients flow to both band-split residual heads
         gen.train()
         target = x + 0.05 * torch.randn_like(x)
         loss = torch.nn.functional.l1_loss(gen(x, br), target)
         loss.backward()
-        self.assertIsNotNone(gen.head.weight.grad)
-        self.assertGreater(gen.head.weight.grad.abs().sum().item(), 0.0)
+        self.assertIsNotNone(gen.inband_head.weight.grad)
+        self.assertIsNotNone(gen.hf_head.weight.grad)
+        self.assertGreater(gen.inband_head.weight.grad.abs().sum().item(), 0.0)
+        self.assertGreater(gen.hf_head.weight.grad.abs().sum().item(), 0.0)
 
     def test_shared_gain_normalize_preserves_residual_ratio_and_immutability(
         self,
@@ -172,15 +174,20 @@ class V2ModelTests(unittest.TestCase):
         self.assertGreater(diff_terms["total"].item(), 0.0)
         self.assertTrue(torch.isfinite(diff_terms["total"]))
 
-        # Identity recon == mp3 gives 0 delta
+        # Identity recon == mp3 gives 0 delta and high spec_sim
         id_metrics = evaluate_batch_metrics(ref, mp3, mp3, n_fft=512)
         self.assertAlmostEqual(id_metrics["si_sdr_delta"], 0.0, places=5)
         self.assertAlmostEqual(id_metrics["lsd_delta"], 0.0, places=5)
+        self.assertIn("spec_sim_recon", id_metrics)
+        self.assertGreater(id_metrics["spec_sim_recon"], 80.0)
 
-        # Better recon gives positive SI-SDR delta and negative LSD delta
+        # Better recon gives positive SI-SDR delta, negative LSD delta, and higher spec_sim
         better_metrics = evaluate_batch_metrics(ref, mp3, recon_better, n_fft=512)
         self.assertGreater(better_metrics["si_sdr_delta"], 5.0)
         self.assertLess(better_metrics["lsd_delta"], -0.5)
+        self.assertGreater(
+            better_metrics["spec_sim_recon"], id_metrics["spec_sim_recon"]
+        )
 
     def test_fidelity_and_adversarial_training_smoke(self) -> None:
         import subprocess
@@ -350,7 +357,7 @@ class V2ModelTests(unittest.TestCase):
                 cond_dim=16,
             )
             gen = GeneratorV2(mcfg)
-            torch.nn.init.constant_(gen.head.bias, 0.01)
+            torch.nn.init.constant_(gen.hf_head.bias, 0.01)
             stage1_dir = root / "stage1_best"
             stage1_dir.mkdir()
             save_file(gen.state_dict(), stage1_dir / "generator.safetensors")
@@ -434,14 +441,37 @@ class V2ModelTests(unittest.TestCase):
         l_better = loss_fn(better_320, ref, baseline=mp3_320)["si_sdr_loss"].item()
         self.assertGreater(l_worse - l_id, (l_id - l_better) * 2.0)
 
-    def test_bitrate_scale_gate_and_strict_false_checkpoint_init(self) -> None:
+    def test_band_split_crossover_and_legacy_head_migration(self) -> None:
         from model.v2.checkpoint import load_v2_checkpoint
         from model.v2.config import ModelV2Config
-        from model.v2.generator import GeneratorV2
+        from model.v2.generator import (
+            GeneratorV2,
+            combine_band_residuals,
+            detect_cutoff_hz,
+        )
         from safetensors.torch import save_file
 
+        # 1. Complementary crossover reconstructs identical signal when inband == hf
+        z = torch.randn(2, 2, 4096)
+        cut = torch.tensor([16000.0, 20000.0])
+        merged = combine_band_residuals(z, z, cut, sample_rate=44100)
+        self.assertTrue(torch.allclose(merged, z, atol=1e-5))
+
+        # 2. detect_cutoff_hz distinguishes 16 kHz lowpass from 19.5 kHz lowpass
+        noise = torch.randn(1, 2, 8192)
+        spec = torch.fft.rfft(noise, dim=-1)
+        freqs = torch.fft.rfftfreq(8192, d=1.0 / 44100)
+        sig_16k = torch.fft.irfft(spec * (freqs <= 16000.0), n=8192, dim=-1)
+        sig_19k = torch.fft.irfft(spec * (freqs <= 19500.0), n=8192, dim=-1)
+        c16 = detect_cutoff_hz(sig_16k, sample_rate=44100).item()
+        c19 = detect_cutoff_hz(sig_19k, sample_rate=44100).item()
+        self.assertLess(c16, 17000.0)
+        self.assertGreater(c19, 18500.0)
+        self.assertGreater(c19 - c16, 2000.0)
+
+        # 3. Loading a legacy single-head checkpoint maps head.* -> hf_head.* and keeps inband_head zero
         cfg = ModelV2Config(
-            segment_length=1024,
+            segment_length=2048,
             base_channels=8,
             channel_multipliers=(1, 2),
             bottleneck_dilations=(1, 2),
@@ -449,18 +479,22 @@ class V2ModelTests(unittest.TestCase):
             cond_dim=16,
         )
         gen = GeneratorV2(cfg)
-        self.assertTrue(hasattr(gen, "bitrate_scale"))
-        x = torch.randn(2, 2, 1024)
+        self.assertTrue(hasattr(gen, "inband_head"))
+        self.assertTrue(hasattr(gen, "hf_head"))
+        x = torch.randn(2, 2, 2048)
         br = torch.tensor([1, 3], dtype=torch.long)
-        # Still exact identity at init
         self.assertTrue(torch.allclose(gen(x, br), x, atol=1e-7))
 
-        # Loading an older checkpoint without bitrate_scale succeeds cleanly via allow_partial=True
+        # Simulate legacy best-12 state dict with `head.weight` and `head.bias`
         legacy_state = {
             k: v
             for k, v in gen.state_dict().items()
-            if not k.startswith("bitrate_scale")
+            if not k.startswith(
+                ("inband_head", "hf_head", "bitrate_inband_scale", "bitrate_hf_scale")
+            )
         }
+        legacy_state["head.weight"] = torch.full_like(gen.hf_head.weight, 0.25)
+        legacy_state["head.bias"] = torch.full_like(gen.hf_head.bias, 0.05)
         with tempfile.TemporaryDirectory() as td:
             ckpt = Path(td)
             save_file(legacy_state, ckpt / "generator.safetensors")
@@ -468,8 +502,12 @@ class V2ModelTests(unittest.TestCase):
             load_v2_checkpoint(ckpt, gen2, allow_partial=True)
             self.assertTrue(
                 torch.allclose(
-                    gen2.bitrate_scale.weight,
-                    torch.ones_like(gen2.bitrate_scale.weight),
+                    gen2.hf_head.weight, torch.full_like(gen2.hf_head.weight, 0.25)
+                )
+            )
+            self.assertTrue(
+                torch.allclose(
+                    gen2.inband_head.weight, torch.zeros_like(gen2.inband_head.weight)
                 )
             )
 
