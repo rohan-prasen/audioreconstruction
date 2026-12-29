@@ -61,7 +61,7 @@ class V2CompositeLoss(nn.Module):
         compression_eps: float = 1e-6,
         complex_weight: float = 20.0,
         mr_stft_weight: float = 8.0,
-        hf_energy_weight: float = 0.5,
+        hf_energy_weight: float = 1.0,
         inband_l1_weight: float = 20.0,
         inband_sisdr_weight: float = 1.5,
         identity_weight: float = 25.0,
@@ -151,11 +151,11 @@ class V2CompositeLoss(nn.Module):
                             t_lr[:, :, mask, :].square().mean(dim=(1, 2, 3))
                             / win_energy
                         )
-                        # True -80 dBFS floor (1e-8 in Parseval-normalized power); penalize overshoot 2x
-                        p_db = 10.0 * torch.log10(p_pow.clamp(min=1e-8))
-                        t_db = 10.0 * torch.log10(t_pow.clamp(min=1e-8))
+                        # Full 16-bit -100 dBFS floor (1e-10 Parseval power); penalize overshoot 4x
+                        p_db = 10.0 * torch.log10(p_pow.clamp(min=1e-10))
+                        t_db = 10.0 * torch.log10(t_pow.clamp(min=1e-10))
                         diff = p_db - t_db
-                        band_err = band_err + (diff.abs() + F.relu(diff)).mean()
+                        band_err = band_err + (diff.abs() + 3.0 * F.relu(diff)).mean()
                     hf_energy_loss = band_err * 0.5
                     hf_counted = True
 

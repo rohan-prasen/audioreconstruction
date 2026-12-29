@@ -53,7 +53,7 @@ class TrainGANConfig:
     ema_decay: float = 0.999
     complex_weight: float = 20.0
     mr_stft_weight: float = 8.0
-    hf_energy_weight: float = 0.5
+    hf_energy_weight: float = 1.0
     inband_l1_weight: float = 20.0
     inband_sisdr_weight: float = 1.5
     identity_weight: float = 25.0
@@ -216,12 +216,26 @@ def _selection_score(val_metrics: dict[str, float]) -> float:
     if lsd_closures:
         score += 0.04 * (sum(lsd_closures) / len(lsd_closures))
 
-    # Harshly penalize HF overshoot > +2.0 dB on any profile
+    # Reward HF-rich band energy closure and penalize overshoot > +2.0 dB (capped per profile so single outliers don't mask progress)
+    hf_closures = [
+        val_metrics[k]
+        for k in (
+            "val_hf16_rich_closed_pct_128",
+            "val_hf19_5_rich_closed_pct_128",
+            "val_hf19_5_rich_closed_pct_v2",
+            "val_hf19_5_rich_closed_pct_256",
+            "val_hf19_5_rich_closed_pct_320",
+        )
+        if k in val_metrics
+    ]
+    if hf_closures:
+        score += 0.03 * (sum(hf_closures) / len(hf_closures))
+
     for p in ("128", "v2", "256", "320"):
         for b in ("hf16", "hf19_5"):
             over = val_metrics.get(f"val_{b}_max_overshoot_db_{p}", 0.0)
             if over > 2.0:
-                score -= 2.0 * (over - 2.0)
+                score -= 0.15 * min(over - 2.0, 25.0)
 
     # Penalize clean-FLAC transparency below 50 dB SNR
     clean_snr = val_metrics.get("val_inband_snr_recon_clean", 60.0)
