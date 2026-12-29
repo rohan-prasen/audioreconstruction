@@ -6,6 +6,7 @@ import hashlib
 import json
 import subprocess
 import tarfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -18,6 +19,7 @@ from model.v2.mlflow_sync import execute_on_colab, sync_stream
 MAX_SINGLE_UPLOAD_BYTES = 24 * 1024 * 1024
 UPLOAD_CHUNK_BYTES = 16 * 1024 * 1024
 DEFAULT_GPU_ORDER = ("L4", "A100", "T4")
+_EXEC_LOCK = threading.Lock()
 
 
 def provision_gpu_session(
@@ -64,13 +66,14 @@ def provision_gpu_session(
 
 
 def colab_exec(session: str, code: str, *, timeout: int = 300) -> str:
-    proc = subprocess.run(
-        ["colab", "exec", "-s", session, "--timeout", str(timeout)],
-        check=False,
-        input=code,
-        capture_output=True,
-        text=True,
-    )
+    with _EXEC_LOCK:
+        proc = subprocess.run(
+            ["colab", "exec", "-s", session, "--timeout", str(timeout)],
+            check=False,
+            input=code,
+            capture_output=True,
+            text=True,
+        )
     if proc.returncode != 0:
         raise RuntimeError(
             f"colab exec failed ({proc.returncode}): {proc.stdout}\n{proc.stderr}"
@@ -238,7 +241,9 @@ print(json.dumps(sizes))
             done += 1
             if done % 25 == 0 or done == len(todo):
                 dt = time.monotonic() - t0
-                click.echo(f"    [{done}/{len(todo)}] uploaded ({dt:.0f}s elapsed)")
+                print(
+                    f"    [{done}/{len(todo)}] uploaded ({dt:.0f}s elapsed)", flush=True
+                )
     return done, skipped
 
 
