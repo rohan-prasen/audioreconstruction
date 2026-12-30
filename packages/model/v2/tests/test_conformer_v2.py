@@ -546,3 +546,69 @@ def test_stage2_high_bitrate_losses_hf_weights_and_d_warmup(tmp_path: Path):
     assert hist[0]["d_loss"] > 0.0 and hist[0]["adv"] == 0.0
     # Epoch 2 activates ramped joint GAN
     assert hist[1]["d_loss"] > 0.0 and hist[1]["adv"] > 0.0
+
+    # 4. Verify Stage 2.5 deadzoned HF crop anchor + -35 dBFS quiet threshold + D warm-start
+    loss_dz = V2CompositeLoss(
+        mr_fft_sizes=(256, 512),
+        n_fft=512,
+        hop_length=128,
+        hf_overshoot_deadzone_db=1.5,
+        hf_crop_anchor=True,
+        quiet_reg_weight=6.0,
+        quiet_power_thresh=3.16e-4,
+    )
+    loss_nodz = V2CompositeLoss(
+        mr_fft_sizes=(256, 512),
+        n_fft=512,
+        hop_length=128,
+        hf_overshoot_deadzone_db=0.0,
+        hf_crop_anchor=True,
+    )
+    # Create high-frequency tone at 18 kHz and overshoot it by +1.0 dB vs +8.0 dB
+    hf_ref = (0.05 * torch.sin(2 * np.pi * 18000 * t)).repeat(1, 2, 1)
+    hf_over1 = hf_ref * (10.0 ** (1.0 / 20.0))
+    hf_over8 = hf_ref * (10.0 ** (8.0 / 20.0))
+    e1_dz = loss_dz(hf_over1, hf_ref)["hf_energy"].item()
+    e1_nodz = loss_nodz(hf_over1, hf_ref)["hf_energy"].item()
+    e8_dz = loss_dz(hf_over8, hf_ref)["hf_energy"].item()
+    assert e1_dz < e1_nodz
+    assert e8_dz > e1_dz * 5.0
+
+    # Stage 2.5 warm-start from Stage 2 checkpoint loads G + EMA + D cleanly
+    tcfg_s25 = TrainGANConfig(
+        epochs=1,
+        batch_size=2,
+        crops_per_track=1,
+        lr_generator=2e-5,
+        lr_discriminator=4e-5,
+        adversarial=True,
+        d_warmup_epochs=0,
+        adv_ramp_epochs=0,
+        hf_energy_weight=1.6,
+        hf_overshoot_deadzone_db=1.5,
+        hf_crop_anchor=True,
+        full_sisdr_weight=0.8,
+        full_sisdr_margin_db=0.02,
+        quiet_reg_weight=6.0,
+        quiet_power_thresh=3.16e-4,
+        quiet_boost=True,
+        high_bitrate_focus=True,
+        bandlimit_prob=0.10,
+        val_interval=1,
+        checkpoint_interval=1,
+        num_workers=0,
+        log_interval=0,
+        warmup_steps=1,
+    )
+    hist25 = run_gan_training(
+        mcfg,
+        tcfg_s25,
+        (lossless_dir,),
+        tmp_path / "ckpt_s25",
+        metadata_paths=(meta_path,),
+        val_cache_dir=tmp_path / "val_cache",
+        init_generator=tmp_path / "ckpt_s2_full" / "final",
+        disc_fft_sizes=(256,),
+        disc_periods=(2, 3),
+    )
+    assert len(hist25) == 1 and hist25[0]["d_loss"] > 0.0 and hist25[0]["adv"] > 0.0

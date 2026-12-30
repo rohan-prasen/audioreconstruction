@@ -326,15 +326,23 @@ def split_records_by_artist(
     return train_all, val_all
 
 
-def _sample_gain_linear(rng: random.Random) -> float:
-    """Sample realistic dynamic-range gain (-42..0 dB) so quiet passages stay genuinely quiet."""
+def _sample_gain_linear(rng: random.Random, *, quiet_boost: bool = False) -> float:
+    """Sample realistic dynamic-range gain so quiet passages stay genuinely quiet."""
     u = rng.random()
-    if u < 0.75:
-        gain_db = rng.uniform(-12.0, 0.0)
-    elif u < 0.95:
-        gain_db = rng.uniform(-28.0, -12.0)
+    if quiet_boost:
+        if u < 0.68:
+            gain_db = rng.uniform(-12.0, 0.0)
+        elif u < 0.88:
+            gain_db = rng.uniform(-25.0, -12.0)
+        else:
+            gain_db = rng.uniform(-45.0, -25.0)
     else:
-        gain_db = rng.uniform(-42.0, -28.0)
+        if u < 0.75:
+            gain_db = rng.uniform(-12.0, 0.0)
+        elif u < 0.95:
+            gain_db = rng.uniform(-28.0, -12.0)
+        else:
+            gain_db = rng.uniform(-42.0, -28.0)
     return float(10.0 ** (gain_db / 20.0))
 
 
@@ -351,6 +359,7 @@ class OnTheFlyDegradationDataset(Dataset):
         clean_prob: float = 0.10,
         bandlimit_prob: float = 0.0,
         high_bitrate_focus: bool = False,
+        quiet_boost: bool = False,
         profiles: tuple[CodecProfile, ...] = TRAINING_PROFILES,
         gain_augment: bool = True,
     ) -> None:
@@ -363,6 +372,7 @@ class OnTheFlyDegradationDataset(Dataset):
         self.clean_prob = clean_prob
         self.bandlimit_prob = bandlimit_prob
         self.high_bitrate_focus = high_bitrate_focus
+        self.quiet_boost = quiet_boost
         self.profiles = profiles
         self.profile_weights: list[float] | None = (
             [HIGH_BITRATE_PROFILE_WEIGHTS.get(p.name, 0.05) for p in profiles]
@@ -397,7 +407,7 @@ class OnTheFlyDegradationDataset(Dataset):
         # Track-level peak normalization (preserves true quiet passages relative to the song's peak)
         clean = clean / max(rec.peak, 1e-6)
         if self.gain_augment:
-            clean = clean * _sample_gain_linear(rng)
+            clean = clean * _sample_gain_linear(rng, quiet_boost=self.quiet_boost)
         clean = clean.clamp(-1.0, 1.0)
 
         u = rng.random()

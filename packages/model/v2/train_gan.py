@@ -45,6 +45,7 @@ class TrainGANConfig:
     clean_prob: float = 0.10
     bandlimit_prob: float = 0.0
     high_bitrate_focus: bool = False
+    quiet_boost: bool = False
     lr_generator: float = 3e-4
     lr_min: float = 1e-5
     lr_discriminator: float = 1e-4
@@ -61,8 +62,12 @@ class TrainGANConfig:
     identity_weight: float = 25.0
     rel_inband_weight: float = 0.0
     full_sisdr_weight: float = 0.0
+    full_sisdr_margin_db: float = 0.05
     quiet_reg_weight: float = 0.0
+    quiet_power_thresh: float = 1e-4
     hf_window_sec: float = 0.25
+    hf_overshoot_deadzone_db: float = 0.0
+    hf_crop_anchor: bool = False
     adversarial: bool = False
     d_warmup_epochs: int = 0
     adv_warmup_epochs: int = 0
@@ -638,6 +643,7 @@ def run_gan_training(
         clean_prob=train_cfg.clean_prob,
         bandlimit_prob=train_cfg.bandlimit_prob,
         high_bitrate_focus=train_cfg.high_bitrate_focus,
+        quiet_boost=train_cfg.quiet_boost,
     )
     val_ds = DeterministicValDataset(
         val_recs,
@@ -719,8 +725,12 @@ def run_gan_training(
         identity_weight=train_cfg.identity_weight,
         rel_inband_weight=train_cfg.rel_inband_weight,
         full_sisdr_weight=train_cfg.full_sisdr_weight,
+        full_sisdr_margin_db=train_cfg.full_sisdr_margin_db,
         quiet_reg_weight=train_cfg.quiet_reg_weight,
+        quiet_power_thresh=train_cfg.quiet_power_thresh,
         hf_window_sec=train_cfg.hf_window_sec,
+        hf_overshoot_deadzone_db=train_cfg.hf_overshoot_deadzone_db,
+        hf_crop_anchor=train_cfg.hf_crop_anchor,
     ).to(device)
 
     start_epoch, global_step = 0, 0
@@ -735,10 +745,24 @@ def run_gan_training(
         )
         print(f"Resumed from epoch {start_epoch}, step {global_step}", flush=True)
     elif init_generator is not None:
-        load_gan_checkpoint(init_generator, generator, ema=ema, prefer_ema=True)
-        # Keep EMA smooth (d >= 0.99) when warm-starting Stage 2 from a converged Stage 1 checkpoint
+        load_gan_checkpoint(
+            init_generator,
+            generator,
+            ema=ema,
+            discriminator=discriminator,
+            prefer_ema=True,
+        )
+        # Keep EMA smooth (d >= 0.99) when warm-starting Stage 2/2.5 from a converged checkpoint
         ema.step_count = 1000
-        print(f"Initialized generator + EMA from {init_generator}", flush=True)
+        has_d = (
+            discriminator is not None
+            and (init_generator / "discriminator.safetensors").is_file()
+            and "_unused" not in load_file(init_generator / "discriminator.safetensors")
+        )
+        print(
+            f"Initialized generator + EMA{' + discriminator' if has_d else ''} from {init_generator}",
+            flush=True,
+        )
 
     g_epochs = max(
         1,
@@ -892,10 +916,16 @@ def run_gan_training(
 @click.option("--d-skip-threshold", default=0.0, type=float)
 @click.option("--min-clean-snr", default=0.0, type=float)
 @click.option("--high-bitrate-focus", is_flag=True)
+@click.option("--quiet-boost", is_flag=True)
 @click.option("--bandlimit-prob", default=0.0, type=float)
+@click.option("--hf-energy-weight", default=1.0, type=float)
+@click.option("--hf-overshoot-deadzone", default=0.0, type=float)
+@click.option("--hf-crop-anchor", is_flag=True)
 @click.option("--rel-inband-weight", default=0.0, type=float)
 @click.option("--full-sisdr-weight", default=0.0, type=float)
+@click.option("--full-sisdr-margin", default=0.05, type=float)
 @click.option("--quiet-reg-weight", default=0.0, type=float)
+@click.option("--quiet-power-thresh", default=1e-4, type=float)
 @click.option("--init-from-tag", default=None, type=str)
 @click.option(
     "--checkpointing", is_flag=True, help="Enable gradient checkpointing to save VRAM."
@@ -950,10 +980,16 @@ def main(
     d_skip_threshold: float,
     min_clean_snr: float,
     high_bitrate_focus: bool,
+    quiet_boost: bool,
     bandlimit_prob: float,
+    hf_energy_weight: float,
+    hf_overshoot_deadzone: float,
+    hf_crop_anchor: bool,
     rel_inband_weight: float,
     full_sisdr_weight: float,
+    full_sisdr_margin: float,
     quiet_reg_weight: float,
+    quiet_power_thresh: float,
     init_from_tag: str | None,
     checkpointing: bool,
     val_interval: int,
@@ -986,10 +1022,16 @@ def main(
         d_skip_threshold=d_skip_threshold,
         min_clean_snr_db=min_clean_snr,
         high_bitrate_focus=high_bitrate_focus,
+        quiet_boost=quiet_boost,
         bandlimit_prob=bandlimit_prob,
+        hf_energy_weight=hf_energy_weight,
+        hf_overshoot_deadzone_db=hf_overshoot_deadzone,
+        hf_crop_anchor=hf_crop_anchor,
         rel_inband_weight=rel_inband_weight,
         full_sisdr_weight=full_sisdr_weight,
+        full_sisdr_margin_db=full_sisdr_margin,
         quiet_reg_weight=quiet_reg_weight,
+        quiet_power_thresh=quiet_power_thresh,
         use_checkpointing=checkpointing,
         val_interval=val_interval,
         checkpoint_interval=checkpoint_interval,

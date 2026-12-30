@@ -67,8 +67,12 @@ class V2CompositeLoss(nn.Module):
         identity_weight: float = 25.0,
         rel_inband_weight: float = 0.0,
         full_sisdr_weight: float = 0.0,
+        full_sisdr_margin_db: float = 0.05,
         quiet_reg_weight: float = 0.0,
+        quiet_power_thresh: float = 1e-4,
         hf_window_sec: float = 0.25,
+        hf_overshoot_deadzone_db: float = 0.0,
+        hf_crop_anchor: bool = False,
         si_sdr_margin_db: float = 2.0,
         regression_penalty: float = 3.0,
     ) -> None:
@@ -86,8 +90,12 @@ class V2CompositeLoss(nn.Module):
         self.identity_weight = identity_weight
         self.rel_inband_weight = rel_inband_weight
         self.full_sisdr_weight = full_sisdr_weight
+        self.full_sisdr_margin_db = full_sisdr_margin_db
         self.quiet_reg_weight = quiet_reg_weight
+        self.quiet_power_thresh = quiet_power_thresh
         self.hf_window_sec = hf_window_sec
+        self.hf_overshoot_deadzone_db = hf_overshoot_deadzone_db
+        self.hf_crop_anchor = hf_crop_anchor
         self.si_sdr_margin_db = si_sdr_margin_db
         self.regression_penalty = regression_penalty
 
@@ -155,7 +163,13 @@ class V2CompositeLoss(nn.Module):
                     n_chunks = max(1, n_frames // win_frames)
                     usable = n_chunks * win_frames
                     band_err = p.new_tensor(0.0)
-                    for lo_hz, hi_hz in ((16000.0, 19500.0), (19500.0, 22050.0)):
+                    band_specs = (
+                        (16000.0, 19500.0, 1.0),
+                        (19500.0, 22050.0, 1.3 if self.hf_crop_anchor else 1.0),
+                    )
+                    w_sum = 0.0
+                    dz = self.hf_overshoot_deadzone_db
+                    for lo_hz, hi_hz, b_w in band_specs:
                         mask = (freqs >= lo_hz) & (freqs < hi_hz)
                         if not mask.any():
                             continue
@@ -167,12 +181,28 @@ class V2CompositeLoss(nn.Module):
                         )
                         p_pow = p_band.square().mean(dim=(1, 2, 4)) / win_energy
                         t_pow = t_band.square().mean(dim=(1, 2, 4)) / win_energy
-                        # Full 16-bit -100 dBFS floor (1e-10 Parseval power); penalize overshoot 4x
+                        # Full 16-bit -100 dBFS floor; symmetric L1 inside deadzone, 4x overshoot wall above deadzone
                         p_db = 10.0 * torch.log10(p_pow.clamp(min=1e-10))
                         t_db = 10.0 * torch.log10(t_pow.clamp(min=1e-10))
                         diff = p_db - t_db
-                        band_err = band_err + (diff.abs() + 3.0 * F.relu(diff)).mean()
-                    hf_energy_loss = band_err * 0.5
+                        win_err = (diff.abs() + 3.0 * F.relu(diff - dz)).mean()
+                        if self.hf_crop_anchor:
+                            p_crop = (
+                                p_lr[:, :, mask, :].square().mean(dim=(1, 2, 3))
+                                / win_energy
+                            )
+                            t_crop = (
+                                t_lr[:, :, mask, :].square().mean(dim=(1, 2, 3))
+                                / win_energy
+                            )
+                            cdiff = 10.0 * torch.log10(
+                                p_crop.clamp(min=1e-10)
+                            ) - 10.0 * torch.log10(t_crop.clamp(min=1e-10))
+                            crop_err = (cdiff.abs() + 3.0 * F.relu(cdiff - dz)).mean()
+                            win_err = 0.5 * win_err + 0.5 * crop_err
+                        band_err = band_err + b_w * win_err
+                        w_sum += b_w
+                    hf_energy_loss = band_err / max(w_sum, 1.0)
                     hf_counted = True
 
             n_valid = max(1, sum(1 for n in self.mr_fft_sizes if length >= n // 2 + 1))
@@ -274,10 +304,11 @@ class V2CompositeLoss(nn.Module):
                     )
                     f_delta = (p_full - b_full).clamp(min=-10.0)
                     full_sisdr = (
-                        F.relu(0.05 - f_delta) + 4.0 * F.relu(-f_delta)
+                        F.relu(self.full_sisdr_margin_db - f_delta)
+                        + 4.0 * F.relu(-f_delta)
                     ).mean()
 
-            # Quiet-passage (< -40 dBFS) sub-window regression guard matching diagnostics.py
+            # Quiet-passage sub-window regression guard matching diagnostics.py
             if self.quiet_reg_weight > 0.0 and lossy_mask.any():
                 length = targ_wave.shape[-1]
                 block_len = min(self.sample_rate // 2, max(1, length // 4))
@@ -300,7 +331,7 @@ class V2CompositeLoss(nn.Module):
                         .reshape(-1, 2, n_blk, block_len)
                     )
                     t_pwr = t_blk.square().mean(dim=(1, 3))
-                    q_mask = (t_pwr > 1e-10) & (t_pwr < 1e-4)
+                    q_mask = (t_pwr > 1e-10) & (t_pwr < self.quiet_power_thresh)
                     if q_mask.any():
                         p_mse = (p_blk - t_blk).square().mean(dim=(1, 3))[q_mask]
                         b_mse = (
