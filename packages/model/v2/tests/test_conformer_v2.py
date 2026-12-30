@@ -421,3 +421,128 @@ def test_curate_data_license_ood_and_fake_flac_guards():
     brickwall = np.fft.irfft(spec, n=fullband.shape[0], axis=0).astype(np.float32)
     bad_bw, reason = _is_fake_flac_or_corrupt(brickwall, sr)
     assert bad_bw and "brickwall" in reason
+
+
+def test_stage2_high_bitrate_losses_hf_weights_and_d_warmup(tmp_path: Path):
+    # 1. Verify relative in-band L1, full-band SI-SDR guard, and quiet-window regression penalty
+    loss_fn = V2CompositeLoss(
+        mr_fft_sizes=(256, 512),
+        n_fft=512,
+        hop_length=128,
+        rel_inband_weight=1.5,
+        full_sisdr_weight=1.5,
+        quiet_reg_weight=1.0,
+    )
+    sr = 44100
+    t = torch.linspace(0, 1.0, sr)
+    ref = torch.stack(
+        [0.2 * torch.sin(2 * np.pi * 440 * t), 0.2 * torch.sin(2 * np.pi * 660 * t)]
+    ).unsqueeze(0)
+    # Second half is a quiet passage (-50 dBFS)
+    ref[:, :, sr // 2 :] *= 0.015
+    mp3 = ref + 0.002 * torch.randn_like(ref)
+    mp3[:, :, sr // 2 :] = ref[:, :, sr // 2 :] + 1e-4 * torch.randn_like(
+        ref[:, :, sr // 2 :]
+    )
+    worse_quiet = mp3.clone()
+    worse_quiet[:, :, sr // 2 :] += 8e-4 * torch.randn_like(ref[:, :, sr // 2 :])
+
+    out_better = loss_fn(
+        ref,
+        ref,
+        input_wave=mp3,
+        cutoff_hz=torch.tensor([19500.0]),
+        is_clean=torch.tensor([False]),
+    )
+    out_worse = loss_fn(
+        worse_quiet,
+        ref,
+        input_wave=mp3,
+        cutoff_hz=torch.tensor([19500.0]),
+        is_clean=torch.tensor([False]),
+    )
+    assert out_worse["quiet_reg"].item() > 1.0
+    assert out_better["quiet_reg"].item() == pytest.approx(0.0, abs=1e-5)
+    assert out_worse["rel_inband"].item() > out_better["rel_inband"].item()
+    assert out_worse["full_sisdr"].item() > out_better["full_sisdr"].item()
+
+    # 2. Verify CompositeDiscriminator HF weights and clean-sample masking
+    disc = CompositeDiscriminator(
+        fft_sizes=(256,), periods=(2, 3), stft_channels=8, mpd_base_channels=8
+    )
+    assert len(disc.hf_loss_weights) == 6 + 2
+    assert disc.hf_loss_weights[4] == 2.0 and disc.hf_loss_weights[5] == 2.0
+    real = torch.randn(2, 2, 4096)
+    fake = real + 0.05 * torch.randn_like(real)
+    _rl, rf = disc(real)
+    fl, ff = disc(fake)
+    all_clean_mask = torch.tensor([False, False])
+    assert (
+        hinge_generator_loss(
+            fl, weights=disc.hf_loss_weights, sample_mask=all_clean_mask
+        ).item()
+        == 0.0
+    )
+    assert (
+        normalized_feature_matching_loss(
+            rf, ff, weights=disc.hf_loss_weights, sample_mask=all_clean_mask
+        ).item()
+        == 0.0
+    )
+
+    # 3. Verify Stage 2 D-only warmup (Epoch 1) + ramped joint GAN (Epoch 2) + band-limited mix
+    lossless_dir = tmp_path / "lossless"
+    lossless_dir.mkdir()
+    ts = np.linspace(0, 0.25, int(sr * 0.25), endpoint=False, dtype=np.float32)
+    meta = []
+    for idx in range(4):
+        stem = f"synth__s2artist{idx}__t{idx}"
+        sig = 0.4 * np.stack(
+            [np.sin(2 * np.pi * (440 + idx * 50) * ts), np.sin(2 * np.pi * 880 * ts)],
+            axis=1,
+        )
+        sf.write(lossless_dir / f"{stem}.flac", sig, sr, subtype="PCM_16")
+        meta.append({"stem": stem, "artist": f"S2Artist {idx}", "genre": "jazz"})
+    meta_path = tmp_path / "meta.json"
+    meta_path.write_text(json.dumps(meta))
+
+    mcfg = _tiny_cfg()
+    tcfg = TrainGANConfig(
+        epochs=2,
+        batch_size=2,
+        crops_per_track=2,
+        lr_generator=5e-5,
+        lr_discriminator=1e-4,
+        adversarial=True,
+        d_warmup_epochs=1,
+        adv_ramp_epochs=1,
+        adv_loss_weight=0.25,
+        feature_match_weight=3.0,
+        hf_subband_weights=True,
+        d_skip_threshold=0.15,
+        high_bitrate_focus=True,
+        bandlimit_prob=0.20,
+        rel_inband_weight=1.5,
+        full_sisdr_weight=1.5,
+        quiet_reg_weight=1.0,
+        val_interval=1,
+        checkpoint_interval=2,
+        num_workers=0,
+        log_interval=0,
+        warmup_steps=1,
+    )
+    hist = run_gan_training(
+        mcfg,
+        tcfg,
+        (lossless_dir,),
+        tmp_path / "ckpt_s2_full",
+        metadata_paths=(meta_path,),
+        val_cache_dir=tmp_path / "val_cache",
+        disc_fft_sizes=(256,),
+        disc_periods=(2, 3),
+    )
+    assert len(hist) == 2
+    # Epoch 1 is D-only warmup: D trains (> 0), G adversarial term is 0
+    assert hist[0]["d_loss"] > 0.0 and hist[0]["adv"] == 0.0
+    # Epoch 2 activates ramped joint GAN
+    assert hist[1]["d_loss"] > 0.0 and hist[1]["adv"] > 0.0

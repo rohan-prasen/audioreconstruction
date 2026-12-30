@@ -19,6 +19,8 @@ DEFAULT_SUBBANDS_HZ: tuple[tuple[float, float], ...] = (
     (19000.0, 22050.0),
 )
 
+HF_FOCUSED_SUBBAND_WEIGHTS: tuple[float, ...] = (1.0, 1.0, 1.0, 1.25, 2.0, 2.0)
+
 
 class SubBand2DCNN(nn.Module):
     """Lightweight WeightNorm 2D CNN over one frequency sub-band of [Re, Im, log(|X|+1e-5)]."""
@@ -282,6 +284,13 @@ class CompositeDiscriminator(nn.Module):
             base_channels=mpd_base_channels,
         )
 
+    @property
+    def hf_loss_weights(self) -> list[float]:
+        """Sub-band weights giving 12-16k (1.25x) and 16-22k (2.0x) stronger GAN texture focus."""
+        stft_w = list(HF_FOCUSED_SUBBAND_WEIGHTS) * len(self.mb_stft.resolutions)
+        mpd_w = [1.0] * len(self.mpd.discriminators)
+        return stft_w + mpd_w
+
     def forward(
         self, x: torch.Tensor
     ) -> tuple[list[torch.Tensor], list[list[torch.Tensor]]]:
@@ -291,36 +300,71 @@ class CompositeDiscriminator(nn.Module):
 
 
 def hinge_discriminator_loss(
-    real_logits: list[torch.Tensor], fake_logits: list[torch.Tensor]
+    real_logits: list[torch.Tensor],
+    fake_logits: list[torch.Tensor],
+    *,
+    weights: list[float] | None = None,
+    sample_mask: torch.Tensor | None = None,
 ) -> torch.Tensor:
+    if sample_mask is not None and not sample_mask.any():
+        return real_logits[0].new_tensor(0.0)
+    w_list = weights if weights is not None else [1.0] * len(real_logits)
     loss = real_logits[0].new_tensor(0.0)
-    for real_l, fake_l in zip(real_logits, fake_logits, strict=True):
-        loss = (
-            loss
-            + F.relu(1.0 - real_l.float()).mean()
-            + F.relu(1.0 + fake_l.float()).mean()
-        )
-    return loss / float(len(real_logits))
+    w_sum = 0.0
+    for real_l, fake_l, w in zip(real_logits, fake_logits, w_list, strict=True):
+        rl = real_l[sample_mask].float() if sample_mask is not None else real_l.float()
+        fl = fake_l[sample_mask].float() if sample_mask is not None else fake_l.float()
+        loss = loss + w * (F.relu(1.0 - rl).mean() + F.relu(1.0 + fl).mean())
+        w_sum += w
+    return loss / max(w_sum, 1e-8)
 
 
-def hinge_generator_loss(fake_logits: list[torch.Tensor]) -> torch.Tensor:
+def hinge_generator_loss(
+    fake_logits: list[torch.Tensor],
+    *,
+    weights: list[float] | None = None,
+    sample_mask: torch.Tensor | None = None,
+) -> torch.Tensor:
+    if sample_mask is not None and not sample_mask.any():
+        return fake_logits[0].new_tensor(0.0)
+    w_list = weights if weights is not None else [1.0] * len(fake_logits)
     loss = fake_logits[0].new_tensor(0.0)
-    for fake_l in fake_logits:
-        loss = loss + F.relu(1.0 - fake_l.float()).mean()
-    return loss / float(len(fake_logits))
+    w_sum = 0.0
+    for fake_l, w in zip(fake_logits, w_list, strict=True):
+        fl = fake_l[sample_mask].float() if sample_mask is not None else fake_l.float()
+        loss = loss + w * F.relu(1.0 - fl).mean()
+        w_sum += w
+    return loss / max(w_sum, 1e-8)
 
 
 def normalized_feature_matching_loss(
-    real_features: list[list[torch.Tensor]], fake_features: list[list[torch.Tensor]]
+    real_features: list[list[torch.Tensor]],
+    fake_features: list[list[torch.Tensor]],
+    *,
+    weights: list[float] | None = None,
+    sample_mask: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """Scale-normalized L1 feature matching so every sub-band and depth contributes evenly."""
+    if sample_mask is not None and not sample_mask.any():
+        return real_features[0][0].new_tensor(0.0)
+    w_list = weights if weights is not None else [1.0] * len(real_features)
     loss = real_features[0][0].new_tensor(0.0)
-    count = 0
-    for real_f_list, fake_f_list in zip(real_features, fake_features, strict=True):
+    w_sum = 0.0
+    for real_f_list, fake_f_list, w in zip(
+        real_features, fake_features, w_list, strict=True
+    ):
         for real_f, fake_f in zip(real_f_list, fake_f_list, strict=True):
-            rf = real_f.detach().float()
-            ff = fake_f.float()
+            rf = (
+                real_f[sample_mask].detach().float()
+                if sample_mask is not None
+                else real_f.detach().float()
+            )
+            ff = (
+                fake_f[sample_mask].float()
+                if sample_mask is not None
+                else fake_f.float()
+            )
             scale = rf.abs().mean().clamp(min=1e-4)
-            loss = loss + F.l1_loss(ff, rf) / scale
-            count += 1
-    return loss / float(max(count, 1))
+            loss = loss + w * (F.l1_loss(ff, rf) / scale)
+            w_sum += w
+    return loss / max(w_sum, 1e-8)

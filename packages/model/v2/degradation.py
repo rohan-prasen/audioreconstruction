@@ -19,6 +19,7 @@ import torch
 from torch.utils.data import Dataset
 
 from model.v2.dataset import _probe_frames, load_audio_segment
+from model.v2.spec_losses import lowpass_zero_phase
 from model.v2.stft import DEFAULT_SAMPLE_RATE, DEFAULT_SEGMENT_LENGTH
 
 
@@ -53,6 +54,29 @@ VALIDATION_PROFILES: tuple[CodecProfile, ...] = (
 )
 
 CLEAN_PROFILE = CodecProfile("clean", (), 22050.0, is_clean=True)
+
+# Stage 2 high-bitrate weighted mix (~48% 256/320/v0/v2, ~52% 96-192/v4/v6 on lossy branch)
+HIGH_BITRATE_PROFILE_WEIGHTS: dict[str, float] = {
+    "96": 0.05,
+    "128": 0.21,
+    "128_stereo": 0.05,
+    "160": 0.07,
+    "192": 0.07,
+    "v6": 0.03,
+    "v4": 0.04,
+    "v2": 0.12,
+    "256": 0.15,
+    "320": 0.15,
+    "v0": 0.06,
+}
+
+# Band-limited dark-master profiles (teaches model not to mistake vintage/15-19k shelves for 128k MP3)
+BANDLIMIT_TARGET_PROFILES: tuple[tuple[CodecProfile, float], ...] = (
+    (CodecProfile("320", ("-b:a", "320k"), 19500.0), 0.40),
+    (CodecProfile("256", ("-b:a", "256k"), 18500.0), 0.30),
+    (CodecProfile("v0", ("-q:a", "0"), 19500.0), 0.15),
+    (CLEAN_PROFILE, 0.15),
+)
 
 
 def _fast_temp_dir() -> str | None:
@@ -325,6 +349,8 @@ class OnTheFlyDegradationDataset(Dataset):
         segment_length: int = DEFAULT_SEGMENT_LENGTH,
         crops_per_track: int = 8,
         clean_prob: float = 0.10,
+        bandlimit_prob: float = 0.0,
+        high_bitrate_focus: bool = False,
         profiles: tuple[CodecProfile, ...] = TRAINING_PROFILES,
         gain_augment: bool = True,
     ) -> None:
@@ -335,7 +361,14 @@ class OnTheFlyDegradationDataset(Dataset):
         self.segment_length = segment_length
         self.crops_per_track = max(1, crops_per_track)
         self.clean_prob = clean_prob
+        self.bandlimit_prob = bandlimit_prob
+        self.high_bitrate_focus = high_bitrate_focus
         self.profiles = profiles
+        self.profile_weights: list[float] | None = (
+            [HIGH_BITRATE_PROFILE_WEIGHTS.get(p.name, 0.05) for p in profiles]
+            if high_bitrate_focus
+            else None
+        )
         self.gain_augment = gain_augment
 
     def __len__(self) -> int:
@@ -367,13 +400,32 @@ class OnTheFlyDegradationDataset(Dataset):
             clean = clean * _sample_gain_linear(rng)
         clean = clean.clamp(-1.0, 1.0)
 
-        if rng.random() < self.clean_prob:
+        u = rng.random()
+        if u < self.clean_prob:
             profile = CLEAN_PROFILE
+            cutoff_val = profile.cutoff_hz
+        elif u < self.clean_prob + self.bandlimit_prob:
+            # Naturally band-limited master (14.5-19.5 kHz) encoded at high bitrate or clean
+            bl_hz = rng.uniform(14500.0, 19500.0)
+            clean = lowpass_zero_phase(
+                clean.unsqueeze(0),
+                torch.tensor([bl_hz], dtype=torch.float32),
+                sample_rate=self.sample_rate,
+            )[0].clamp(-1.0, 1.0)
+            bl_profs, bl_weights = zip(*BANDLIMIT_TARGET_PROFILES, strict=True)
+            profile = rng.choices(bl_profs, weights=bl_weights, k=1)[0]
+            cutoff_val = min(profile.cutoff_hz, bl_hz)
         else:
-            profile = rng.choice(self.profiles)
+            if self.profile_weights is not None:
+                profile = rng.choices(self.profiles, weights=self.profile_weights, k=1)[
+                    0
+                ]
+            else:
+                profile = rng.choice(self.profiles)
+            cutoff_val = profile.cutoff_hz
 
         lossy = encode_decode_mp3_crop(clean, profile, sample_rate=self.sample_rate)
-        cutoff = torch.tensor(profile.cutoff_hz, dtype=torch.float32)
+        cutoff = torch.tensor(cutoff_val, dtype=torch.float32)
         is_clean = torch.tensor(profile.is_clean, dtype=torch.bool)
         return lossy, clean, cutoff, is_clean
 

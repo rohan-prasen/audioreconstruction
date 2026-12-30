@@ -43,6 +43,8 @@ class TrainGANConfig:
     grad_accum: int = 1
     crops_per_track: int = 8
     clean_prob: float = 0.10
+    bandlimit_prob: float = 0.0
+    high_bitrate_focus: bool = False
     lr_generator: float = 3e-4
     lr_min: float = 1e-5
     lr_discriminator: float = 1e-4
@@ -57,10 +59,19 @@ class TrainGANConfig:
     inband_l1_weight: float = 20.0
     inband_sisdr_weight: float = 1.5
     identity_weight: float = 25.0
+    rel_inband_weight: float = 0.0
+    full_sisdr_weight: float = 0.0
+    quiet_reg_weight: float = 0.0
+    hf_window_sec: float = 0.25
     adversarial: bool = False
+    d_warmup_epochs: int = 0
     adv_warmup_epochs: int = 0
+    adv_ramp_epochs: int = 0
     adv_loss_weight: float = 0.15
     feature_match_weight: float = 2.0
+    hf_subband_weights: bool = False
+    d_skip_threshold: float = 0.0
+    min_clean_snr_db: float = 0.0
     val_interval: int = 1
     checkpoint_interval: int = 5
     val_split: float = 0.2
@@ -206,6 +217,9 @@ def _selection_score(val_metrics: dict[str, float]) -> float:
     score += 1.0 * val_metrics.get("val_inband_si_sdr_delta_256", 0.0)
     sdr_320 = val_metrics.get("val_inband_si_sdr_delta_320", 0.0)
     score += 2.0 * min(sdr_320, 0.1) - 10.0 * max(0.0, -0.05 - sdr_320)
+    # Also reward full-band SI-SDR at 256k/320k so high-bitrate models strictly beat MP3
+    score += 2.0 * min(val_metrics.get("val_full_si_sdr_delta_256", 0.0), 0.1)
+    score += 3.0 * min(val_metrics.get("val_full_si_sdr_delta_320", 0.0), 0.1)
 
     # Reward clamped-80dB LSD closure (0..100%)
     lsd_closures = [
@@ -258,10 +272,13 @@ def train_one_epoch(
     discriminator: CompositeDiscriminator | None = None,
     opt_d: torch.optim.Optimizer | None = None,
     use_adv: bool = False,
+    d_only: bool = False,
+    adv_ramp_start: float = 1.0,
+    adv_ramp_end: float = 1.0,
     scaler: torch.amp.GradScaler | None = None,
     epoch_num: int = 1,
 ) -> tuple[dict[str, float], int]:
-    generator.train()
+    generator.eval() if d_only else generator.train()
     if discriminator is not None:
         discriminator.train()
 
@@ -269,24 +286,37 @@ def train_one_epoch(
     cfg = generator.cfg
     totals: dict[str, float] = defaultdict(float)
     steps = 0
+    d_skipped = 0
     total_batches = len(dataloader)
     t0 = time.monotonic()
     min_ratio = train_cfg.lr_min / max(train_cfg.lr_generator, 1e-12)
+    disc_weights = (
+        discriminator.hf_loss_weights
+        if (discriminator is not None and train_cfg.hf_subband_weights)
+        else None
+    )
 
     for lossy, clean, cutoff_hz, is_clean in dataloader:
         lossy = lossy.to(device, non_blocking=True)
         clean = clean.to(device, non_blocking=True)
         cutoff_hz = cutoff_hz.to(device, non_blocking=True)
         is_clean = is_clean.to(device, non_blocking=True)
+        lossy_mask = ~is_clean.bool()
 
-        lr_mult = _lr_multiplier(
-            global_step, train_cfg.warmup_steps, total_steps, min_ratio
-        )
-        for pg in opt_g.param_groups:
-            pg["lr"] = train_cfg.lr_generator * lr_mult
-        if opt_d is not None:
-            for pg in opt_d.param_groups:
-                pg["lr"] = train_cfg.lr_discriminator * lr_mult
+        if d_only:
+            d_ramp = min(1.0, float(steps + 1) / float(min(50, max(1, total_batches))))
+            if opt_d is not None:
+                for pg in opt_d.param_groups:
+                    pg["lr"] = train_cfg.lr_discriminator * d_ramp
+        else:
+            lr_mult = _lr_multiplier(
+                global_step, train_cfg.warmup_steps, total_steps, min_ratio
+            )
+            for pg in opt_g.param_groups:
+                pg["lr"] = train_cfg.lr_generator * lr_mult
+            if opt_d is not None:
+                for pg in opt_d.param_groups:
+                    pg["lr"] = train_cfg.lr_discriminator * lr_mult
 
         ctx = (
             torch.amp.autocast("cuda", dtype=amp_dtype)
@@ -298,8 +328,12 @@ def train_one_epoch(
         lossy_spec = waveform_to_ms_spec(lossy, cfg.n_fft, cfg.hop_length)
         clean_spec = waveform_to_ms_spec(clean, cfg.n_fft, cfg.hop_length)
 
-        with ctx:
-            fake_spec = generator(lossy_spec)
+        if d_only:
+            with torch.no_grad(), ctx:
+                fake_spec = generator(lossy_spec)
+        else:
+            with ctx:
+                fake_spec = generator(lossy_spec)
         fake_wave = ms_spec_to_waveform(
             fake_spec,
             length=clean.shape[-1],
@@ -307,82 +341,136 @@ def train_one_epoch(
             hop_length=cfg.hop_length,
         )
 
-        # --- Discriminator step (if adversarial active) ---
+        # --- Discriminator step (active during both D-warmup and joint adversarial epochs) ---
         d_loss_val = 0.0
-        if use_adv and discriminator is not None and opt_d is not None:
+        if (use_adv or d_only) and discriminator is not None and opt_d is not None:
             for p in discriminator.parameters():
                 p.requires_grad_(True)
             opt_d.zero_grad(set_to_none=True)
             with ctx:
                 real_logits, _ = discriminator(clean)
                 fake_logits_d, _ = discriminator(fake_wave.detach())
-                d_loss = hinge_discriminator_loss(real_logits, fake_logits_d)
-            if scaler is not None:
+                d_loss = hinge_discriminator_loss(
+                    real_logits,
+                    fake_logits_d,
+                    weights=disc_weights,
+                    sample_mask=lossy_mask,
+                )
+            d_loss_val = float(d_loss.item())
+            if not math.isfinite(d_loss_val):
+                raise RuntimeError(
+                    f"Non-finite d_loss at epoch {epoch_num} step {global_step}"
+                )
+            # D-collapse damping: skip D update when D is already dominating G (unless in D-only warmup)
+            skip_d = (
+                not d_only
+                and train_cfg.d_skip_threshold > 0.0
+                and d_loss_val < train_cfg.d_skip_threshold
+            )
+            if skip_d or not lossy_mask.any():
+                d_skipped += int(skip_d)
+            elif scaler is not None:
                 scaler.scale(d_loss).backward()
                 scaler.unscale_(opt_d)
                 torch.nn.utils.clip_grad_norm_(
                     discriminator.parameters(), train_cfg.grad_clip_norm
                 )
                 scaler.step(opt_d)
+                if d_only:
+                    scaler.update()
             else:
                 d_loss.backward()
                 torch.nn.utils.clip_grad_norm_(
                     discriminator.parameters(), train_cfg.grad_clip_norm
                 )
                 opt_d.step()
-            d_loss_val = float(d_loss.item())
 
-        # --- Generator step ---
-        opt_g.zero_grad(set_to_none=True)
+        # --- Generator step (skipped during D-only warmup so untrained D never blasts best-20) ---
         adv_val = 0.0
         feat_val = 0.0
-        with ctx:
-            fid = loss_fn(
-                fake_wave,
-                clean,
-                pred_spec=fake_spec,
-                targ_spec=clean_spec,
-                input_wave=lossy,
-                input_spec=lossy_spec,
-                cutoff_hz=cutoff_hz,
-                is_clean=is_clean,
-            )
-            g_loss = fid["total"]
-            if use_adv and discriminator is not None:
-                for p in discriminator.parameters():
-                    p.requires_grad_(False)
-                with torch.no_grad():
-                    _, real_feats = discriminator(clean)
-                fake_logits_g, fake_feats_g = discriminator(fake_wave)
-                adv_loss = hinge_generator_loss(fake_logits_g)
-                fm_loss = normalized_feature_matching_loss(real_feats, fake_feats_g)
-                g_loss = (
-                    g_loss
-                    + train_cfg.adv_loss_weight * adv_loss
-                    + train_cfg.feature_match_weight * fm_loss
+        frac = (steps + 1) / float(max(total_batches, 1))
+        adv_scale = adv_ramp_start + (adv_ramp_end - adv_ramp_start) * frac
+
+        if d_only:
+            with torch.no_grad(), ctx:
+                fid = loss_fn(
+                    fake_wave,
+                    clean,
+                    pred_spec=fake_spec,
+                    targ_spec=clean_spec,
+                    input_wave=lossy,
+                    input_spec=lossy_spec,
+                    cutoff_hz=cutoff_hz,
+                    is_clean=is_clean,
                 )
-                adv_val = float(adv_loss.item())
-                feat_val = float(fm_loss.item())
-                for p in discriminator.parameters():
-                    p.requires_grad_(True)
-
-        if scaler is not None:
-            scaler.scale(g_loss).backward()
-            scaler.unscale_(opt_g)
-            torch.nn.utils.clip_grad_norm_(
-                generator.parameters(), train_cfg.grad_clip_norm
-            )
-            scaler.step(opt_g)
-            scaler.update()
+                g_loss = fid["total"]
         else:
-            g_loss.backward()
-            torch.nn.utils.clip_grad_norm_(
-                generator.parameters(), train_cfg.grad_clip_norm
-            )
-            opt_g.step()
+            opt_g.zero_grad(set_to_none=True)
+            with ctx:
+                fid = loss_fn(
+                    fake_wave,
+                    clean,
+                    pred_spec=fake_spec,
+                    targ_spec=clean_spec,
+                    input_wave=lossy,
+                    input_spec=lossy_spec,
+                    cutoff_hz=cutoff_hz,
+                    is_clean=is_clean,
+                )
+                g_loss = fid["total"]
+                if (
+                    use_adv
+                    and discriminator is not None
+                    and adv_scale > 0.0
+                    and lossy_mask.any()
+                ):
+                    for p in discriminator.parameters():
+                        p.requires_grad_(False)
+                    with torch.no_grad():
+                        _, real_feats = discriminator(clean)
+                    fake_logits_g, fake_feats_g = discriminator(fake_wave)
+                    adv_loss = hinge_generator_loss(
+                        fake_logits_g, weights=disc_weights, sample_mask=lossy_mask
+                    )
+                    fm_loss = normalized_feature_matching_loss(
+                        real_feats,
+                        fake_feats_g,
+                        weights=disc_weights,
+                        sample_mask=lossy_mask,
+                    )
+                    g_loss = (
+                        g_loss
+                        + (train_cfg.adv_loss_weight * adv_scale) * adv_loss
+                        + (train_cfg.feature_match_weight * adv_scale) * fm_loss
+                    )
+                    adv_val = float(adv_loss.item())
+                    feat_val = float(fm_loss.item())
+                    for p in discriminator.parameters():
+                        p.requires_grad_(True)
 
-        ema.update(generator)
-        global_step += 1
+            if not torch.isfinite(g_loss):
+                raise RuntimeError(
+                    f"Non-finite g_loss at epoch {epoch_num} step {global_step}"
+                )
+
+            if scaler is not None:
+                scaler.scale(g_loss).backward()
+                scaler.unscale_(opt_g)
+                torch.nn.utils.clip_grad_norm_(
+                    generator.parameters(), train_cfg.grad_clip_norm
+                )
+                scaler.step(opt_g)
+                scaler.update()
+            else:
+                g_loss.backward()
+                torch.nn.utils.clip_grad_norm_(
+                    generator.parameters(), train_cfg.grad_clip_norm
+                )
+                opt_g.step()
+
+            ema.update(generator)
+            global_step += 1
+
         steps += 1
 
         totals["g_loss"] += float(g_loss.item())
@@ -393,22 +481,28 @@ def train_one_epoch(
         totals["inband_l1"] += float(fid["inband_l1"].item())
         totals["inband_sisdr"] += float(fid["inband_sisdr"].item())
         totals["identity"] += float(fid["identity"].item())
+        totals["rel_inband"] += float(fid["rel_inband"].item())
+        totals["full_sisdr"] += float(fid["full_sisdr"].item())
+        totals["quiet_reg"] += float(fid["quiet_reg"].item())
         totals["adv"] += adv_val
         totals["feat"] += feat_val
 
         if train_cfg.log_interval > 0 and steps % train_cfg.log_interval == 0:
             spb = (time.monotonic() - t0) / steps
+            tag = "D-WARMUP" if d_only else f"step {global_step}"
             print(
-                f"  [epoch {epoch_num} | batch {steps}/{total_batches} | step {global_step}] "
-                f"g={totals['g_loss'] / steps:.3f} cmp={totals['complex_l1'] / steps:.4f} "
-                f"stft={totals['mr_stft'] / steps:.3f} hf={totals['hf_energy'] / steps:.2f} "
-                f"inL1={totals['inband_l1'] / steps:.4f} id={totals['identity'] / steps:.4f} "
+                f"  [epoch {epoch_num} | batch {steps}/{total_batches} | {tag}] "
+                f"g={totals['g_loss'] / steps:.3f} d={totals['d_loss'] / steps:.3f} "
+                f"hf={totals['hf_energy'] / steps:.2f} rel={totals['rel_inband'] / steps:.3f} "
+                f"fSDR={totals['full_sisdr'] / steps:.3f} qReg={totals['quiet_reg'] / steps:.3f} "
+                f"adv={totals['adv'] / steps:.3f} fm={totals['feat'] / steps:.3f} "
                 f"({spb:.2f}s/batch)",
                 flush=True,
             )
 
     out = {k: v / max(steps, 1) for k, v in totals.items()}
     out["lr_g"] = float(opt_g.param_groups[0]["lr"])
+    out["d_skip_pct"] = 100.0 * d_skipped / float(max(steps, 1))
     return out, global_step
 
 
@@ -542,6 +636,8 @@ def run_gan_training(
         segment_length=model_cfg.segment_length,
         crops_per_track=train_cfg.crops_per_track,
         clean_prob=train_cfg.clean_prob,
+        bandlimit_prob=train_cfg.bandlimit_prob,
+        high_bitrate_focus=train_cfg.high_bitrate_focus,
     )
     val_ds = DeterministicValDataset(
         val_recs,
@@ -621,6 +717,10 @@ def run_gan_training(
         inband_l1_weight=train_cfg.inband_l1_weight,
         inband_sisdr_weight=train_cfg.inband_sisdr_weight,
         identity_weight=train_cfg.identity_weight,
+        rel_inband_weight=train_cfg.rel_inband_weight,
+        full_sisdr_weight=train_cfg.full_sisdr_weight,
+        quiet_reg_weight=train_cfg.quiet_reg_weight,
+        hf_window_sec=train_cfg.hf_window_sec,
     ).to(device)
 
     start_epoch, global_step = 0, 0
@@ -636,15 +736,34 @@ def run_gan_training(
         print(f"Resumed from epoch {start_epoch}, step {global_step}", flush=True)
     elif init_generator is not None:
         load_gan_checkpoint(init_generator, generator, ema=ema, prefer_ema=True)
-        ema.step_count = 0
+        # Keep EMA smooth (d >= 0.99) when warm-starting Stage 2 from a converged Stage 1 checkpoint
+        ema.step_count = 1000
         print(f"Initialized generator + EMA from {init_generator}", flush=True)
 
-    total_steps = max(1, train_cfg.epochs * max(1, len(train_loader)))
+    g_epochs = max(
+        1,
+        train_cfg.epochs - (train_cfg.d_warmup_epochs if train_cfg.adversarial else 0),
+    )
+    total_steps = max(1, g_epochs * max(1, len(train_loader)))
     best_score = float("-inf")
     history: list[dict[str, float]] = []
 
     for epoch in range(start_epoch, train_cfg.epochs):
-        use_adv = train_cfg.adversarial and (epoch + 1) > train_cfg.adv_warmup_epochs
+        ep_idx = epoch + 1
+        d_only = train_cfg.adversarial and ep_idx <= train_cfg.d_warmup_epochs
+        adv_start_ep = max(train_cfg.adv_warmup_epochs, train_cfg.d_warmup_epochs)
+        use_adv = train_cfg.adversarial and (not d_only) and ep_idx > adv_start_ep
+        if use_adv and train_cfg.adv_ramp_epochs > 0:
+            ramp_ep = ep_idx - adv_start_ep
+            adv_ramp_start = min(
+                1.0, max(0.0, (ramp_ep - 1) / float(train_cfg.adv_ramp_epochs))
+            )
+            adv_ramp_end = min(
+                1.0, max(0.0, ramp_ep / float(train_cfg.adv_ramp_epochs))
+            )
+        else:
+            adv_ramp_start, adv_ramp_end = 1.0, 1.0
+
         metrics, global_step = train_one_epoch(
             generator,
             ema,
@@ -658,36 +777,46 @@ def run_gan_training(
             discriminator=discriminator,
             opt_d=opt_d,
             use_adv=use_adv,
+            d_only=d_only,
+            adv_ramp_start=adv_ramp_start,
+            adv_ramp_end=adv_ramp_end,
             scaler=scaler,
-            epoch_num=epoch + 1,
+            epoch_num=ep_idx,
         )
 
         line = (
-            f"Epoch {epoch + 1:>3d}/{train_cfg.epochs} | "
+            f"Epoch {ep_idx:>3d}/{train_cfg.epochs} | "
             f"G: {metrics['g_loss']:.3f} Cmp: {metrics['complex_l1']:.4f} "
             f"STFT: {metrics['mr_stft']:.3f} HF: {metrics['hf_energy']:.2f} "
             f"ID: {metrics['identity']:.4f}"
         )
-        if use_adv:
-            line += f" | D: {metrics['d_loss']:.3f} Adv: {metrics['adv']:.3f} FM: {metrics['feat']:.3f}"
+        if use_adv or d_only:
+            line += (
+                f" | D: {metrics['d_loss']:.3f} (skip:{metrics['d_skip_pct']:.0f}%) "
+                f"Adv: {metrics['adv']:.3f} FM: {metrics['feat']:.3f}"
+            )
+            if d_only:
+                line += " [D-WARMUP]"
 
-        if (epoch + 1) % train_cfg.val_interval == 0:
+        if ep_idx % train_cfg.val_interval == 0:
             val_metrics = validate_gan(ema.module, loss_fn, val_loader, device)
             metrics.update(val_metrics)
             score = val_metrics["val_selection_score"]
+            clean_snr = val_metrics.get("val_inband_snr_recon_clean", 100.0)
             line += (
                 f" | ValScore: {score:+.3f} "
                 f"128dSDR:{val_metrics.get('val_inband_si_sdr_delta_128', 0.0):+.2f} "
-                f"320dSDR:{val_metrics.get('val_inband_si_sdr_delta_320', 0.0):+.3f} "
-                f"cleanSNR:{val_metrics.get('val_inband_snr_recon_clean', 0.0):.1f}dB"
+                f"256fSDR:{val_metrics.get('val_full_si_sdr_delta_256', 0.0):+.3f} "
+                f"320fSDR:{val_metrics.get('val_full_si_sdr_delta_320', 0.0):+.3f} "
+                f"cleanSNR:{clean_snr:.1f}dB"
             )
-            if score > best_score:
+            if (not d_only) and score > best_score:
                 best_score = score
                 save_gan_checkpoint(
                     generator,
                     ema,
                     opt_g,
-                    epoch + 1,
+                    ep_idx,
                     global_step,
                     checkpoint_dir / "best",
                     discriminator=discriminator,
@@ -695,19 +824,34 @@ def run_gan_training(
                 )
                 line += " *best*"
 
-        if tracker is not None:
-            tracker.log_metrics(metrics, step=epoch + 1)
-        print(line, flush=True)
-        history.append(metrics)
+            if tracker is not None:
+                tracker.log_metrics(metrics, step=ep_idx)
+            print(line, flush=True)
+            history.append(metrics)
 
-        if (epoch + 1) % train_cfg.checkpoint_interval == 0:
+            if (
+                not d_only
+                and train_cfg.min_clean_snr_db > 0.0
+                and clean_snr < train_cfg.min_clean_snr_db
+            ):
+                raise RuntimeError(
+                    f"Clean FLAC SNR guardrail breached at epoch {ep_idx}: "
+                    f"{clean_snr:.2f} dB < {train_cfg.min_clean_snr_db:.1f} dB"
+                )
+        else:
+            if tracker is not None:
+                tracker.log_metrics(metrics, step=ep_idx)
+            print(line, flush=True)
+            history.append(metrics)
+
+        if ep_idx % train_cfg.checkpoint_interval == 0:
             save_gan_checkpoint(
                 generator,
                 ema,
                 opt_g,
-                epoch + 1,
+                ep_idx,
                 global_step,
-                checkpoint_dir / f"epoch_{epoch + 1}",
+                checkpoint_dir / f"epoch_{ep_idx}",
                 discriminator=discriminator,
                 opt_d=opt_d,
             )
@@ -739,9 +883,20 @@ def run_gan_training(
 @click.option("--lr-d", default=1e-4, type=float)
 @click.option("--warmup-steps", default=200, type=int)
 @click.option("--adversarial", is_flag=True)
+@click.option("--d-warmup-epochs", default=0, type=int)
 @click.option("--adv-warmup-epochs", default=0, type=int)
+@click.option("--adv-ramp-epochs", default=0, type=int)
 @click.option("--adv-loss-weight", default=0.15, type=float)
 @click.option("--feature-match-weight", default=2.0, type=float)
+@click.option("--hf-subband-weights", is_flag=True)
+@click.option("--d-skip-threshold", default=0.0, type=float)
+@click.option("--min-clean-snr", default=0.0, type=float)
+@click.option("--high-bitrate-focus", is_flag=True)
+@click.option("--bandlimit-prob", default=0.0, type=float)
+@click.option("--rel-inband-weight", default=0.0, type=float)
+@click.option("--full-sisdr-weight", default=0.0, type=float)
+@click.option("--quiet-reg-weight", default=0.0, type=float)
+@click.option("--init-from-tag", default=None, type=str)
 @click.option(
     "--checkpointing", is_flag=True, help="Enable gradient checkpointing to save VRAM."
 )
@@ -786,9 +941,20 @@ def main(
     lr_d: float,
     warmup_steps: int,
     adversarial: bool,
+    d_warmup_epochs: int,
     adv_warmup_epochs: int,
+    adv_ramp_epochs: int,
     adv_loss_weight: float,
     feature_match_weight: float,
+    hf_subband_weights: bool,
+    d_skip_threshold: float,
+    min_clean_snr: float,
+    high_bitrate_focus: bool,
+    bandlimit_prob: float,
+    rel_inband_weight: float,
+    full_sisdr_weight: float,
+    quiet_reg_weight: float,
+    init_from_tag: str | None,
     checkpointing: bool,
     val_interval: int,
     checkpoint_interval: int,
@@ -811,9 +977,19 @@ def main(
         lr_discriminator=lr_d,
         warmup_steps=warmup_steps,
         adversarial=adversarial,
+        d_warmup_epochs=d_warmup_epochs,
         adv_warmup_epochs=adv_warmup_epochs,
+        adv_ramp_epochs=adv_ramp_epochs,
         adv_loss_weight=adv_loss_weight,
         feature_match_weight=feature_match_weight,
+        hf_subband_weights=hf_subband_weights,
+        d_skip_threshold=d_skip_threshold,
+        min_clean_snr_db=min_clean_snr,
+        high_bitrate_focus=high_bitrate_focus,
+        bandlimit_prob=bandlimit_prob,
+        rel_inband_weight=rel_inband_weight,
+        full_sisdr_weight=full_sisdr_weight,
+        quiet_reg_weight=quiet_reg_weight,
         use_checkpointing=checkpointing,
         val_interval=val_interval,
         checkpoint_interval=checkpoint_interval,
@@ -825,7 +1001,8 @@ def main(
         "v2-conformer-stage2-gan" if adversarial else "v2-conformer-stage1-fid"
     )
     if track:
-        with v2_mlflow_run(name, version=model_cfg.version) as tracker:
+        run_tags = {"init_from": init_from_tag} if init_from_tag else None
+        with v2_mlflow_run(name, version=model_cfg.version, tags=run_tags) as tracker:
             tracker.log_params(
                 asdict(model_cfg)
                 | asdict(train_cfg)
