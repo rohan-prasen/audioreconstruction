@@ -123,7 +123,7 @@ python packages/onnx/inference.py \
 | `--provider` | `auto` | `auto` \| `cpu` \| `directml` \| `coreml` — see below |
 | `--self-test` | off | Round-trip a synthetic sample instead of a real file |
 
-What it does, matching `packages/model/evaluate.py`'s pipeline exactly:
+What it does, matching `packages/model/v1/evaluate.py`'s pipeline exactly:
 1. Reads the input with `soundfile` (libsndfile decodes MP3 directly — no ffmpeg needed).
 2. Coerces to the model's channel count (mono → stereo duplication, extra channels dropped).
 3. Resamples to 44100 Hz with `scipy.signal.resample_poly` if needed (most MP3s are

@@ -28,7 +28,7 @@ uv sync --locked
 Place your lossless FLAC files in root `data/lossless/`, then generate the lossy training pairs:
 
 ```bash
-uv run python -m model.prepare_data
+uv run python -m model.v1.prepare_data
 ```
 
 This transcodes every FLAC to MP3 at 128, 256, and 320 kbps into root `data/lossy/{128,256,320}/`. Existing files are skipped on re-runs.
@@ -36,13 +36,13 @@ This transcodes every FLAC to MP3 at 128, 256, and 320 kbps into root `data/loss
 **Custom paths:**
 
 ```bash
-uv run python -m model.prepare_data --input /path/to/flacs --output /path/to/lossy
+uv run python -m model.v1.prepare_data --input /path/to/flacs --output /path/to/lossy
 ```
 
 ### 2. Train
 
 ```bash
-uv run python -m model.train
+uv run python -m model.v1.train
 ```
 
 | Flag | Default | Description |
@@ -65,7 +65,7 @@ Training automatically:
 **Resume from a checkpoint:**
 
 ```bash
-uv run python -m model.train --resume packages/model/checkpoints/epoch_50
+uv run python -m model.v1.train --resume packages/model/checkpoints/epoch_50
 ```
 
 ### 3. Evaluate / Infer
@@ -73,7 +73,7 @@ uv run python -m model.train --resume packages/model/checkpoints/epoch_50
 Reconstruct a single MP3 to FLAC:
 
 ```bash
-uv run python -m model.evaluate \
+uv run python -m model.v1.evaluate \
   --checkpoint packages/model/checkpoints/best \
   --input song.mp3 \
   --output output/
@@ -82,7 +82,7 @@ uv run python -m model.evaluate \
 Reconstruct an entire directory:
 
 ```bash
-uv run python -m model.evaluate \
+uv run python -m model.v1.evaluate \
   --checkpoint packages/model/checkpoints/best \
   --input /path/to/mp3s/ \
   --output /path/to/output/
@@ -91,7 +91,7 @@ uv run python -m model.evaluate \
 Evaluate against reference FLACs (computes PESQ and SNR):
 
 ```bash
-uv run python -m model.evaluate \
+uv run python -m model.v1.evaluate \
   --checkpoint packages/model/checkpoints/best \
   --input data/lossy/128/ \
   --output output/ \
@@ -101,7 +101,7 @@ uv run python -m model.evaluate \
 ### 4. Export for HuggingFace
 
 ```bash
-uv run python -m model.export --checkpoint packages/model/checkpoints/best
+uv run python -m model.v1.export --checkpoint packages/model/checkpoints/best
 ```
 
 Produces `exported/model.safetensors` and `exported/config.json` — only the generator weights (discriminator is not needed at inference).
@@ -118,16 +118,16 @@ huggingface-cli upload your-username/audio-super-resolution exported/
 
 | File | Purpose |
 |------|---------|
-| `config.py` | `ModelConfig`, `TrainConfig`, `DataConfig` dataclasses |
-| `generator.py` | 1D U-Net with skip connections and gradient checkpointing |
-| `discriminator.py` | Multi-scale discriminator (3 scales) |
-| `losses.py` | LSGAN + multi-scale spectral + feature matching losses |
-| `dataset.py` | Stereo audio pair dataset with random bitrate sampling |
-| `train.py` | Training loop with mixed precision and rich progress |
-| `evaluate.py` | Inference (MP3 to FLAC) and metrics (PESQ, SNR) |
-| `export.py` | Export generator weights as safetensors for HuggingFace |
-| `prepare_data.py` | FFmpeg batch transcoder (FLAC to MP3 at 128/256/320) |
-| `utils.py` | Audio I/O, normalization, checkpoint save/load |
+| `v1/config.py` | `ModelConfig`, `TrainConfig`, `DataConfig` dataclasses |
+| `v1/generator.py` | 1D U-Net with skip connections and gradient checkpointing |
+| `v1/discriminator.py` | Multi-scale discriminator (3 scales) |
+| `v1/losses.py` | LSGAN + multi-scale spectral + feature matching losses |
+| `v1/dataset.py` | Stereo audio pair dataset with random bitrate sampling |
+| `v1/train.py` | Training loop with mixed precision and rich progress |
+| `v1/evaluate.py` | Inference (MP3 to FLAC) and metrics (PESQ, SNR) |
+| `v1/export.py` | Export generator weights as safetensors for HuggingFace |
+| `v1/prepare_data.py` | FFmpeg batch transcoder (FLAC to MP3 at 128/256/320) |
+| `v1/utils.py` | Audio I/O, normalization, checkpoint save/load |
 
 ## Training Loss Components
 

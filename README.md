@@ -24,7 +24,7 @@ Try it for free in your browser or run it locally from the command line.
 
 ## Hear it first
 
-12-second excerpts from the benchmark tracks below: 128 kbps MP3 in,
+12-second excerpts from the original **v1** benchmark: 128 kbps MP3 in,
 reconstruction out, gain-matched to the original level for a fair listen.
 
 | Track | MP3 input (128 kbps) | Reconstructed FLAC |
@@ -37,13 +37,54 @@ or `pip install audioreconstructor` ([Quick Start](#quick-start-cli)).
 
 ## Reconstruction quality — the honest numbers
 
-Short version: **on fidelity metrics, the reconstruction does not beat the
-MP3 it started from.** At 128 kbps it comes close; at 256/320 kbps the MP3
-is already so close to the original on these tracks that the model only
-moves away from it. What the model demonstrably does at 128 kbps is put
-high-frequency *energy* back where MP3 lowpass removed it — plausible
-energy, not the original signal. Whether that sounds better is a listening
-question, which is why the clips above come before the table.
+### v2 · Stage 2.6
+
+**At 128 kbps, v2 moved every full song closer to the original waveform.**
+The improvement was small. Across 48 MoisesDB validation songs, the mean
+gain was **0.123 dB**. Across six Wikimedia recordings, it was **0.015 dB**.
+At higher bitrates the results were mixed.
+
+[Model and weights](https://huggingface.co/rohanprasen-kedari/audioreconstruction/tree/main/v2) ·
+[Full-song scores](packages/benchmarks/results/v2/full-songs.json) ·
+[Reproduce the excerpt benchmark](packages/benchmarks/README.md#reproduce-the-v2-benchmark)
+
+**Full songs** · Each cell shows the mean change in SI-SDR against the
+decoded MP3, followed by the number of songs that improved. Both versions
+of each song were scored against the same lossless recording.
+
+| Source MP3 | MoisesDB · 48 songs | Wikimedia · 6 songs |
+| ---------- | ------------------: | ------------------: |
+| 128 kbps   | **+0.1234 dB** (48/48) | **+0.0151 dB** (6/6) |
+| 256 kbps   | −0.000069 dB (32/48) | −0.0121 dB (0/6) |
+| 320 kbps   | +0.0050 dB (36/48) | −0.0175 dB (0/6) |
+
+**Public excerpts** · We ran the released ONNX model on seconds 60–90
+of those same six Wikimedia recordings. Each pair shares one MP3 decode.
+Higher SI-SDR means a closer waveform. Lower gain-matched log-spectral
+distance (LSD) means a closer spectrum.
+
+| Source MP3 | MP3 SI-SDR | v2 SI-SDR | MP3 LSD | v2 LSD |
+| ---------- | ---------: | --------: | ------: | -----: |
+| 128 kbps   | 25.877 dB | **25.887 dB** | 4.23 dB | **4.19 dB** |
+| 256 kbps   | 37.774 dB | 37.761 dB | 2.35 dB | **2.17 dB** |
+| 320 kbps   | 40.654 dB | 40.640 dB | 1.93 dB | **1.80 dB** |
+
+Mean spectral distance fell at all three rates. At 256 and 320 kbps,
+most of that gain came from [one chiptune track](packages/benchmarks/results/v2/results.md).
+Mean SI-SDR fell slightly at both rates, so v2 missed our no-regression
+target there.
+
+> These tracks informed model selection. The scores measure fidelity,
+> and a blind listening test would be needed to establish preference.
+> The clips above and the published CLI results below use v1. The two
+> runs have different MP3 baselines, so compare each model with its own input.
+
+<details>
+<summary><strong>v1 · Published CLI benchmark and listening samples</strong></summary>
+
+The original CLI reconstruction scored below its input on mean SI-SDR
+at all three bitrates. At 128 kbps it restored high-frequency energy
+where MP3 filtering removed it, without recovering the exact waveform.
 
 Mean over six 30-second excerpts (classical piano/orchestra/choir, jazz, chiptune/electronic, modern orchestral) (per-track values in
 [`packages/benchmarks/results/results.md`](packages/benchmarks/results/results.md),
@@ -124,11 +165,13 @@ pop/rock vocals; whether any source was in the training set is unknown
 so "sounds better" is unproven either way; and at 256 kbps and above
 these results say keep your MP3.
 
+</details>
+
 ---
 
 ## Contents
 
-- [Reconstruction quality](#reconstruction-quality) — metrics + before/after audio
+- [Reconstruction quality](#reconstruction-quality--the-honest-numbers) — metrics + before/after audio
 - [Pick your path](#pick-your-path) — three ways to use the project
 - [Quick Start (CLI)](#quick-start-cli) — reconstruct a file in 3 commands
 - [How It Works](#how-it-works) — the GAN model, in brief
@@ -291,18 +334,18 @@ See [`apps/web/CLAUDE.md`](apps/web/CLAUDE.md) for the frontend state model, ret
 
 ## Training Your Own Model
 
-The `packages/model/` pipeline runs as `python -m model.<module>`. CUDA is required for training.
+The `packages/model/v1/` pipeline runs as `python -m model.v1.<module>`. CUDA is required for training.
 
 ```bash
 # 1. Place source FLACs in data/lossless/, then transcode to MP3 (needs FFmpeg)
-uv run python -m model.prepare_data            # → data/lossy/{128,256,320}/*.mp3
+uv run python -m model.v1.prepare_data            # → data/lossy/{128,256,320}/*.mp3
 
 # 2. Train (defaults: 200 epochs, batch 4, lr 1e-4; saves best by val spectral loss)
-uv run python -m model.train
-uv run python -m model.train --resume packages/model/checkpoints/epoch_50
+uv run python -m model.v1.train
+uv run python -m model.v1.train --resume packages/model/checkpoints/epoch_50
 
 # 3. Export generator-only weights (strips discriminator) for distribution
-uv run python -m model.export --checkpoint packages/model/checkpoints/best
+uv run python -m model.v1.export --checkpoint packages/model/checkpoints/best
 ```
 
 **Data layout:**
@@ -324,8 +367,8 @@ Weights use **safetensors exclusively** (never `.pt` for model weights).
 
 ```bash
 # Reconstruct and (optionally) score against reference FLACs — single file or directory
-uv run python -m model.evaluate --checkpoint packages/model/checkpoints/best --input song.mp3 --output output/
-uv run python -m model.evaluate --checkpoint packages/model/checkpoints/best \
+uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/best --input song.mp3 --output output/
+uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/best \
   --input data/lossy/128/ --output output/ --reference data/lossless/
 ```
 

@@ -4,7 +4,7 @@ import torch
 from torch import nn
 from torch.utils.checkpoint import checkpoint
 
-from model.config import ModelConfig
+from model.v1.config import ModelConfig
 
 
 class ConvBlock(nn.Module):

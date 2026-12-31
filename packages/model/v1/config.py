@@ -4,7 +4,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-CHECKPOINTS_DIR = Path(__file__).resolve().parent / "checkpoints"
+CHECKPOINTS_DIR = Path(__file__).resolve().parents[1] / "checkpoints"
 
 
 @dataclass

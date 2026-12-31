@@ -6,8 +6,8 @@ import click
 import numpy as np
 import onnxruntime as ort
 import torch
-from model.config import CHECKPOINTS_DIR
-from model.evaluate import load_generator
+from model.v1.config import CHECKPOINTS_DIR
+from model.v1.evaluate import load_generator
 from rich.console import Console
 
 console = Console()

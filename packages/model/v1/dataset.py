@@ -5,8 +5,8 @@ import random
 import torch
 from torch.utils.data import Dataset
 
-from model.config import DataConfig, ModelConfig
-from model.utils import load_audio, normalize_audio
+from model.v1.config import DataConfig, ModelConfig
+from model.v1.utils import load_audio, normalize_audio
 
 
 class AudioPairDataset(Dataset):

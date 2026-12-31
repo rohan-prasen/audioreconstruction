@@ -1,0 +1,367 @@
+# Lazel workspace configuration (https://github.com/rohan-prasen/lazel)
+# Tasks run uncached by default with your inherited environment.
+# When enabling `cache = true` on a task, add `.lazel/` to `.gitignore`.
+
+[projects.audioreconstruction]
+dir = "."
+
+[projects.audioreconstruction.tasks.build]
+command = "cargo build"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs"]
+# outputs = ["target/debug"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.audioreconstruction.tasks.test]
+command = "cargo test"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs", "tests/**/*.rs"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.audioreconstruction.tasks.lint]
+command = "cargo clippy --all-targets"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs", "tests/**/*.rs"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.audioreconstruction-python]
+dir = "."
+
+[projects.audioreconstruction-python.tasks.test]
+command = "uv run pytest"
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# outputs = []
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.audioreconstruction-python.tasks.lint]
+command = "uv run ruff check ."
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.apps]
+dir = "apps"
+
+[projects.apps.tasks.build]
+command = "pnpm run build"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+# outputs = ["dist"]
+# env = ["NODE_ENV"]
+
+[projects.apps.tasks.test]
+command = "pnpm test"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+# env = ["NODE_ENV"]
+
+[projects.apps.tasks.lint]
+command = "pnpm run lint"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+
+[projects.app]
+dir = "apps/app"
+
+[projects.app.tasks.build]
+command = "pnpm run build"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+# outputs = ["dist"]
+# env = ["NODE_ENV"]
+
+[projects.app.tasks.test]
+command = "pnpm test"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+# env = ["NODE_ENV"]
+
+[projects.app.tasks.lint]
+command = "pnpm run lint"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+
+[projects.docs]
+dir = "apps/docs"
+
+[projects.docs.tasks.build]
+command = "pnpm run build"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+# outputs = ["dist"]
+# env = ["NODE_ENV"]
+
+[projects.docs.tasks.test]
+command = "pnpm test"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+# env = ["NODE_ENV"]
+
+[projects.docs.tasks.lint]
+command = "pnpm run lint"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+
+[projects.ui]
+dir = "apps/ui"
+
+[projects.ui.tasks.build]
+command = "pnpm run build"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+# outputs = ["dist"]
+# env = ["NODE_ENV"]
+
+[projects.ui.tasks.test]
+command = "pnpm test"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+# env = ["NODE_ENV"]
+
+[projects.ui.tasks.lint]
+command = "pnpm run lint"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+
+[projects.web]
+dir = "apps/web"
+
+[projects.web.tasks.build]
+command = "pnpm run build"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+# outputs = ["dist"]
+# env = ["NODE_ENV"]
+
+[projects.web.tasks.test]
+command = "pnpm test"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+# env = ["NODE_ENV"]
+
+[projects.web.tasks.lint]
+command = "pnpm run lint"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+
+[projects.www]
+dir = "apps/www"
+
+[projects.www.tasks.build]
+command = "pnpm run build"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+# outputs = ["dist"]
+# env = ["NODE_ENV"]
+
+[projects.www.tasks.test]
+command = "pnpm test"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+# env = ["NODE_ENV"]
+
+[projects.www.tasks.lint]
+command = "pnpm run lint"
+# cache = true
+# inputs = ["package.json", "pnpm-lock.yaml", "src/**/*"]
+
+[projects.cli]
+dir = "crates/cli"
+
+[projects.cli.tasks.build]
+command = "cargo build"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs"]
+# outputs = ["target/debug"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.cli.tasks.test]
+command = "cargo test"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs", "tests/**/*.rs"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.cli.tasks.lint]
+command = "cargo clippy --all-targets"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs", "tests/**/*.rs"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.core]
+dir = "crates/core"
+
+[projects.core.tasks.build]
+command = "cargo build"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs"]
+# outputs = ["target/debug"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.core.tasks.test]
+command = "cargo test"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs", "tests/**/*.rs"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.core.tasks.lint]
+command = "cargo clippy --all-targets"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs", "tests/**/*.rs"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.python-bindings]
+dir = "crates/python-bindings"
+
+[projects.python-bindings.tasks.build]
+command = "cargo build"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs"]
+# outputs = ["target/debug"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.python-bindings.tasks.test]
+command = "cargo test"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs", "tests/**/*.rs"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.python-bindings.tasks.lint]
+command = "cargo clippy --all-targets"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs", "tests/**/*.rs"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.python-bindings-python]
+dir = "crates/python-bindings"
+
+[projects.python-bindings-python.tasks.test]
+command = "uv run pytest"
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# outputs = []
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.python-bindings-python.tasks.lint]
+command = "uv run ruff check ."
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.tui]
+dir = "crates/tui"
+
+[projects.tui.tasks.build]
+command = "cargo build"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs"]
+# outputs = ["target/debug"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.tui.tasks.test]
+command = "cargo test"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs", "tests/**/*.rs"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.tui.tasks.lint]
+command = "cargo clippy --all-targets"
+# cache = true
+# inputs = ["Cargo.toml", "Cargo.lock", "src/**/*.rs", "tests/**/*.rs"]
+# env = ["HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"]
+
+[projects.api]
+dir = "packages/api"
+
+[projects.api.tasks.test]
+command = "uv run pytest"
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# outputs = []
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.api.tasks.lint]
+command = "uv run ruff check ."
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.backend]
+dir = "packages/backend"
+
+[projects.backend.tasks.test]
+command = "uv run pytest"
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# outputs = []
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.backend.tasks.lint]
+command = "uv run ruff check ."
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.benchmarks]
+dir = "packages/benchmarks"
+
+[projects.benchmarks.tasks.test]
+command = "uv run pytest"
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# outputs = []
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.benchmarks.tasks.lint]
+command = "uv run ruff check ."
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.gcp]
+dir = "packages/gcp"
+
+[projects.gcp.tasks.test]
+command = "uv run pytest"
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# outputs = []
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.gcp.tasks.lint]
+command = "uv run ruff check ."
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.model]
+dir = "packages/model"
+
+[projects.model.tasks.test]
+command = "uv run pytest"
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# outputs = []
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.model.tasks.lint]
+command = "uv run ruff check ."
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.onnx]
+dir = "packages/onnx"
+
+[projects.onnx.tasks.test]
+command = "uv run pytest"
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# outputs = []
+# env = ["HOME", "VIRTUAL_ENV"]
+
+[projects.onnx.tasks.lint]
+command = "uv run ruff check ."
+# cache = true
+# inputs = ["pyproject.toml", "uv.lock", "**/*.py"]
+# env = ["HOME", "VIRTUAL_ENV"]
