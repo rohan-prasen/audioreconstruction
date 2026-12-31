@@ -13,13 +13,13 @@ import torch
 from rich.console import Console
 from torch.utils.data import DataLoader
 
-from model.losses import (
+from model.tracking import gan_run
+from model.v1.losses import (
     discriminator_loss,
     feature_matching_loss,
     generator_adversarial_loss,
 )
-from model.tracking import gan_run
-from model.utils import set_seed
+from model.v1.utils import set_seed
 from model.v2.checkpoint import load_v2_checkpoint, save_v2_checkpoint
 from model.v2.config import (
     CHECKPOINTS_V2_DIR,

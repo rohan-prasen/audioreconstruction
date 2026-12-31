@@ -24,10 +24,10 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from model.config import CHECKPOINTS_DIR
-from model.evaluate import load_generator
-from model.generator import Generator
-from model.utils import copy_metadata
+from model.v1.config import CHECKPOINTS_DIR
+from model.v1.evaluate import load_generator
+from model.v1.generator import Generator
+from model.v1.utils import copy_metadata
 from torchaudio.functional import resample
 
 logger = logging.getLogger(__name__)

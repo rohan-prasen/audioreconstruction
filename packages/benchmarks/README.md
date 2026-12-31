@@ -13,19 +13,47 @@ were removed because the old spectrogram-similarity metric behind them
 flattened stereo channels together and reported >99% for audibly
 different audio.
 
-## Reproduce the README benchmark
+## Reproduce the v2 benchmark
+
+Use the workspace environment with PyTorch, ONNX Runtime and FFmpeg.
+Point the runner at the promoted `soup70-e2-b1` export. It checks the
+ONNX SHA-256 before inference. The v1 CLI is unnecessary for this run.
+
+```bash
+uv run python -m benchmarks.run_benchmark --v2-onnx /path/to/v2/model.onnx
+```
+
+The runner takes seconds 60–90 of each of the six Wikimedia sources,
+encodes each at three constant bitrates and feeds the same float32 stereo
+decode to the scorer and v2. It restores the track peak after mid/side
+spectrogram inference and scores unclipped float WAV output. It always
+regenerates v2 predictions. [Per-track scores](results/v2/results.md)
+and [raw results](results/v2/results.json) include every bitrate.
+Use `--out` to save a separate run.
+
+[Full-song measurements](results/v2/full-songs.json) come from two earlier
+CUDA evaluations of the same checkpoint. Each dataset records its MLflow
+run, original results file hash and protocol. MoisesDB IDs are anonymous
+and stable across rates. For each bitrate, subtract each track’s MP3 score
+from its reconstruction score, then average the differences. A waveform
+win requires strictly positive SI-SDR change. Full-song LSD uses unclamped
+log magnitudes (2048-point Hann, 512-sample hop) and is especially sensitive
+to energy near silence. Compare it only within that protocol. The Wikimedia
+songs overlap the excerpt set and the validation tracks informed model
+selection. Neither constitutes an independent listening test.
+
+## Reproduce the v1 CLI benchmark
 
 ```bash
 uv run python -m benchmarks.run_benchmark --workdir /tmp/audio-bench
 ```
 
-Downloads three rights-cleared lossless tracks (SHA-256 verified),
+Downloads six rights-cleared lossless tracks (SHA-256 verified),
 cuts fixed 30 s excerpts, encodes MP3 at 128/256/320 kbps with
 ffmpeg/libmp3lame, reconstructs with the published `audioreconstructor`
 CLI, and writes `results/results.json` + `results/results.md`.
 Method, sources and licences are documented in
-[`run_benchmark.py`](run_benchmark.py). All three tracks are classical —
-a stated limitation, not a hidden one.
+[`run_benchmark.py`](run_benchmark.py).
 
 ## Compare a file pair
 

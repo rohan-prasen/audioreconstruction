@@ -21,7 +21,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["model", "model.v2"]
+packages = ["model", "model.v1", "model.v2"]
 package-dir = { model = "." }
 include-package-data = false
 
