@@ -273,7 +273,7 @@ audioreconstruction/
 
 ### Inference servers
 
-- **`packages/backend/`** is a simple dev server: imports `packages/model/` directly, one request at a time, permissive CORS. Checkpoint path from `CHECKPOINT_DIR` (default `packages/model/checkpoints/best/`). **Not deployed.**
+- **`packages/backend/`** is a simple dev server: imports `packages/model/` directly, one request at a time, permissive CORS. Checkpoint path from `CHECKPOINT_DIR` (default `packages/model/checkpoints/v1/best/`). **Not deployed.**
 - **`packages/api/`** is the Modal production server. It runs the PyTorch generator and supports dynamically batched inference and pre-signed uploads.
 - **`packages/gcp/`** preserves the Cloud Run server, using ONNX Runtime with dynamically batched inference and the same Azure upload flow.
 
@@ -313,7 +313,11 @@ uv sync --locked
 pnpm --dir apps install --frozen-lockfile
 ```
 
-> **Model weights** are hosted on HuggingFace — [download here](https://huggingface.co/rohanprasen-kedari/audioreconstruction/tree/main/checkpoints/best). Place `generator.safetensors` under `./packages/model/checkpoints/best/`. (Training produces checkpoints there; inference loads the generator only.)
+> **Model weights** · Run `git lfs pull` to fetch both [versioned checkpoints](packages/model/README.md#versioned-checkpoints).
+> The V1 backend uses `packages/model/checkpoints/v1/best/`. The promoted
+> V2 Conformer lives in `packages/model/checkpoints/v2/best/`.
+> Hugging Face also hosts [V1](https://huggingface.co/rohanprasen-kedari/audioreconstruction/tree/main/checkpoints/best)
+> and [V2](https://huggingface.co/rohanprasen-kedari/audioreconstruction/tree/main/v2).
 
 ### Run locally
 
@@ -342,10 +346,10 @@ uv run python -m model.v1.prepare_data            # → data/lossy/{128,256,320}
 
 # 2. Train (defaults: 200 epochs, batch 4, lr 1e-4; saves best by val spectral loss)
 uv run python -m model.v1.train
-uv run python -m model.v1.train --resume packages/model/checkpoints/epoch_50
+uv run python -m model.v1.train --resume packages/model/checkpoints/v1/runs/epoch_50
 
 # 3. Export generator-only weights (strips discriminator) for distribution
-uv run python -m model.v1.export --checkpoint packages/model/checkpoints/best
+uv run python -m model.v1.export --checkpoint packages/model/checkpoints/v1/best
 ```
 
 **Data layout:**
@@ -367,8 +371,8 @@ Weights use **safetensors exclusively** (never `.pt` for model weights).
 
 ```bash
 # Reconstruct and (optionally) score against reference FLACs — single file or directory
-uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/best --input song.mp3 --output output/
-uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/best \
+uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/v1/best --input song.mp3 --output output/
+uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/v1/best \
   --input data/lossy/128/ --output output/ --reference data/lossless/
 ```
 

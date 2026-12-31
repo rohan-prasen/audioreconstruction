@@ -25,14 +25,14 @@ uv run python -m model.v1.prepare_data
 
 # Train
 uv run python -m model.v1.train              # defaults: 200 epochs, batch 4, lr 1e-4
-uv run python -m model.v1.train --resume packages/model/checkpoints/epoch_50
+uv run python -m model.v1.train --resume packages/model/checkpoints/v1/runs/epoch_50
 
 # Evaluate / infer (single file or directory)
-uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/best --input song.mp3 --output output/
-uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/best --input data/lossy/128/ --output output/ --reference data/lossless/
+uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/v1/best --input song.mp3 --output output/
+uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/v1/best --input data/lossy/128/ --output output/ --reference data/lossless/
 
 # Export generator weights for HuggingFace
-uv run python -m model.v1.export --checkpoint packages/model/checkpoints/best
+uv run python -m model.v1.export --checkpoint packages/model/checkpoints/v1/best
 
 # Audio similarity evaluation (standalone CLIs, not pytest)
 uv run python -m benchmarks.eval_flac "original.flac" "reconstructed.flac"
@@ -107,7 +107,7 @@ Each checkpoint directory contains:
 
 `packages/backend/` exposes three routes (`GET /`, `GET /health-check`, `POST /model-serve` as multipart upload). `packages/api/` exposes four, and its `/model-serve` takes a blob name rather than a file — see **Pre-signed uploads** below. They differ in maturity and deployment target:
 
-- **`packages/backend/main.py`** — simple local dev server. Imports `packages/model/` directly (`from model.v1.evaluate import load_generator`), processes one request at a time with no batching or rate limiting, permissive CORS (`*`). Checkpoint path from `CHECKPOINT_DIR` env var (see `packages/backend/.env.example`), default `packages/model/checkpoints/best/`.
+- **`packages/backend/main.py`** — simple local dev server. Imports `packages/model/` directly (`from model.v1.evaluate import load_generator`), processes one request at a time with no batching or rate limiting, permissive CORS (`*`). Checkpoint path from `CHECKPOINT_DIR` env var (see `packages/backend/.env.example`), default `packages/model/checkpoints/v1/best/`.
 - **`packages/api/`** — production ONNX Runtime server for Cloud Run. It loads the dynamic-batch ONNX model and its audio config from the image. Adds:
   - `batcher.py` — `InferenceBatcher` dynamically batches concurrent segment requests (up to `MAX_BATCH_SIZE=8`, `MAX_WAIT_S=0.25`) on a dedicated single-thread executor so GPU inference isn't serialized per-request.
   - `audio_io.py` — soundfile-based audio load/write + ID3→Vorbis metadata copying (FLAC tags carried over from the source MP3).

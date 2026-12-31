@@ -7,6 +7,29 @@ GAN-based audio super-resolution. Takes any MP3 (unknown bitrate) and reconstruc
 
 ---
 
+## Versioned checkpoints
+
+Run `git lfs pull` after cloning if Git LFS did not download the weights.
+Each version keeps its promoted generator and matching `config.json` in
+`packages/model/checkpoints/vN/best/`. Future versions follow the same
+layout, for example `v3/best/`. Git ignores training output under `runs/`.
+
+| Model | Promoted checkpoint | Local training output |
+| --- | --- | --- |
+| V1 waveform U-Net | `v1/best/` | `v1/runs/` |
+| V2 Stage 2.6 Conformer | `v2/best/` | `v2/runs/conformer/` |
+
+V2's `generator.safetensors` contains the promoted EMA weights from
+`soup70-e2-b1`. See [blend provenance](checkpoints/v2/best/soup_provenance.json).
+Use a full training snapshot to resume optimizer state. The earlier v2
+waveform trainer uses `v2/runs/waveform/`. Colab backups use
+`v2/runs/<run-id>/`.
+
+Use a distinct `--checkpoint-dir` under `runs/` to keep multiple experiments.
+Training can replace its own best result. Promote weights and their config
+together only after evaluation. The V1 backend and ONNX exporter continue
+to read `v1/best/`.
+
 ## Prerequisites
 
 - Python >= 3.10
@@ -51,7 +74,7 @@ uv run --locked --package audioreconstruction-model mlflow ui --backend-store-ur
 Open http://127.0.0.1:5051 and select `audio-reconstruction-gan`. To track a training run in another terminal, use
 
 ```bash
-uv run --locked --package audioreconstruction-model python -m model.v1.train --track --checkpoint-dir packages/model/checkpoints/experiment
+uv run --locked --package audioreconstruction-model python -m model.v1.train --track --checkpoint-dir packages/model/checkpoints/v1/runs/experiment
 ```
 
 The separate checkpoint directory protects the original v1 weights. Runs record configuration, epoch losses, validation loss and failure tracebacks. On resume, `resumed_lr_*` records the rates restored from the optimizers. Without `--track`, training does not import MLflow.
@@ -88,21 +111,21 @@ uv run python -m model.v1.train
 | `--batch-size` | 4 | Batch size (safe up to ~16 on 12 GB) |
 | `--lr` | 1e-4 | Learning rate for both G and D |
 | `--resume` | — | Path to a checkpoint dir to resume from |
-| `--checkpoint-dir` | `packages/model/checkpoints` | Where to save checkpoints |
+| `--checkpoint-dir` | `packages/model/checkpoints/v1/runs` | Where to save checkpoints |
 | `--data-lossless` | `data/lossless` | Lossless FLAC directory |
 | `--data-lossy` | `data/lossy` | Lossy MP3 directory |
 
 Training automatically:
 - Mixes all three bitrates so the model generalizes to unknown compression
 - Splits files 80/20 into train/val sets
-- Saves the best checkpoint (lowest val spectral loss) to `checkpoints/best/`
+- Saves the best checkpoint (lowest val spectral loss) to `checkpoints/v1/runs/best/`
 - Saves periodic checkpoints every 10 epochs
 - Logs per-epoch metrics: G loss, D loss, spectral loss, feature matching loss, adversarial loss
 
 **Resume from a checkpoint:**
 
 ```bash
-uv run python -m model.v1.train --resume packages/model/checkpoints/epoch_50
+uv run python -m model.v1.train --resume packages/model/checkpoints/v1/runs/epoch_50
 ```
 
 ### 3. Evaluate / Infer
@@ -111,7 +134,7 @@ Reconstruct a single MP3 to FLAC:
 
 ```bash
 uv run python -m model.v1.evaluate \
-  --checkpoint packages/model/checkpoints/best \
+  --checkpoint packages/model/checkpoints/v1/best \
   --input song.mp3 \
   --output output/
 ```
@@ -120,7 +143,7 @@ Reconstruct an entire directory:
 
 ```bash
 uv run python -m model.v1.evaluate \
-  --checkpoint packages/model/checkpoints/best \
+  --checkpoint packages/model/checkpoints/v1/best \
   --input /path/to/mp3s/ \
   --output /path/to/output/
 ```
@@ -129,7 +152,7 @@ Evaluate against reference FLACs (computes PESQ and SNR):
 
 ```bash
 uv run python -m model.v1.evaluate \
-  --checkpoint packages/model/checkpoints/best \
+  --checkpoint packages/model/checkpoints/v1/best \
   --input data/lossy/128/ \
   --output output/ \
   --reference data/lossless/
@@ -138,7 +161,7 @@ uv run python -m model.v1.evaluate \
 ### 4. Export for HuggingFace
 
 ```bash
-uv run python -m model.v1.export --checkpoint packages/model/checkpoints/best
+uv run python -m model.v1.export --checkpoint packages/model/checkpoints/v1/best
 ```
 
 Produces `exported/model.safetensors` and `exported/config.json` — only the generator weights (discriminator is not needed at inference).
