@@ -39,4 +39,5 @@ audioreconstruction-onnx = { workspace = true }
 audioreconstructor = { workspace = true }
 
 [tool.pytest.ini_options]
+testpaths = ["packages", "crates"]
 addopts = ["--import-mode=importlib"]
