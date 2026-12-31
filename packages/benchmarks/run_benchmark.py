@@ -2,9 +2,13 @@
 
     uv run python -m benchmarks.run_benchmark --workdir /tmp/audio-bench
 
-What it does, for each rights-cleared source below:
+With --v2-onnx, the baseline and the model share one float decode.
+This mode needs torch and onnxruntime instead of the CLI. It always
+recomputes predictions and defaults to results/v2/.
+
+Default CLI workflow, for each rights-cleared source below:
   1. downloads the lossless source from Wikimedia Commons and verifies
-     its SHA-256 (skipped if already present in --workdir),
+     its SHA-256 even when cached in --workdir,
   2. cuts a fixed 30 s excerpt starting at 1:00, resampled to
      44.1 kHz stereo (the mono Palestrina recording is duplicated to
      both channels by ffmpeg's -ac 2),
@@ -25,7 +29,7 @@ CLI, exactly as a user would. (Before 2.0.2 the Linux wheel could not
 decode MP3, so older results fed the CLI a decoded WAV instead.)
 
 Requires: ffmpeg on PATH, numpy, soundfile, audioreconstructor CLI.
-No copyrighted audio is used. Sources span classical, jazz,
+Sources are licensed or public domain. Sources span classical, jazz,
 chiptune/electronic and modern orchestral; still no pop/rock vocals,
 stated in the README rather than hidden. Whether any source was in the
 model training set is unknown -- treat as not-held-out until proven.
@@ -49,7 +53,8 @@ except ImportError:
 
 SOURCES = [
     {
-        "id": "goldberg", "genre": "classical piano",
+        "id": "goldberg",
+        "genre": "classical piano",
         "title": "Bach — Goldberg Variations BWV 988, Aria (Kimiko Ishizaka, piano)",
         "licence": "CC0 1.0",
         "page": "https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_01_Aria.flac",
@@ -58,7 +63,8 @@ SOURCES = [
         "source_format": "96 kHz / 24-bit stereo FLAC",
     },
     {
-        "id": "mozart40", "genre": "classical orchestra",
+        "id": "mozart40",
+        "genre": "classical orchestra",
         "title": "Mozart — Symphony No. 40 in G minor K.550, I. Molto allegro (Musopen Symphony)",
         "licence": "Public domain (Musopen)",
         "page": "https://commons.wikimedia.org/wiki/File:Mozart_-_Symphony_No._40_in_G_minor,_K550_-_I._Molto_allegro_(Musopen_Symphony).flac",
@@ -67,7 +73,8 @@ SOURCES = [
         "source_format": "48 kHz / 24-bit stereo FLAC",
     },
     {
-        "id": "palestrina", "genre": "classical choir",
+        "id": "palestrina",
+        "genre": "classical choir",
         "title": "Palestrina — Missa Papae Marcelli, I. Kyrie (European Archive Music, choir)",
         "licence": "CC0 1.0",
         "page": "https://commons.wikimedia.org/wiki/File:Missa_Papae_Marcelli_-_I._Kyrie.flac",
@@ -76,7 +83,8 @@ SOURCES = [
         "source_format": "44.1 kHz / 16-bit mono FLAC (duplicated to stereo)",
     },
     {
-        "id": "speakeasy", "genre": "jazz",
+        "id": "speakeasy",
+        "genre": "jazz",
         "title": "Speakeasy (Peeeeet, jazz piano/bass/drums/horns)",
         "licence": "CC BY-SA 4.0",
         "page": "https://commons.wikimedia.org/wiki/File:Speakeasy.flac",
@@ -85,7 +93,8 @@ SOURCES = [
         "source_format": "48 kHz stereo FLAC",
     },
     {
-        "id": "drozerix", "genre": "chiptune/electronic",
+        "id": "drozerix",
+        "genre": "chiptune/electronic",
         "title": "Drozerix — 4 RNDD! (chiptune)",
         "licence": "CC0 1.0",
         "page": "https://commons.wikimedia.org/wiki/File:Drozerix_-_4_RNDD!.flac",
@@ -94,7 +103,8 @@ SOURCES = [
         "source_format": "44.1 kHz stereo FLAC",
     },
     {
-        "id": "forge", "genre": "modern orchestral",
+        "id": "forge",
+        "genre": "modern orchestral",
         "title": "Scott Buckley — Song Of The Forge (orchestra/choir)",
         "licence": "CC BY 4.0",
         "page": "https://commons.wikimedia.org/wiki/File:Scott_Buckley_-_Song_Of_The_Forge.oga",
@@ -153,12 +163,14 @@ def log_mlflow(payload: dict, args) -> None:
 
     mlflow.set_experiment(args.mlflow_experiment)
     with mlflow.start_run():
-        mlflow.log_params({
-            "reconstruction": payload["method"]["reconstruction"],
-            "encoder": payload["method"]["encoder"],
-            "excerpt": payload["method"]["excerpt"],
-            "tracks": ",".join(s["id"] for s in payload["sources"]),
-        })
+        mlflow.log_params(
+            {
+                "reconstruction": payload["method"]["reconstruction"],
+                "encoder": payload["method"]["encoder"],
+                "excerpt": payload["method"]["excerpt"],
+                "tracks": ",".join(s["id"] for s in payload["sources"]),
+            }
+        )
         for bitrate, d in payload["delta_vs_mp3_baseline"].items():
             for metric, vals in d.items():
                 mlflow.log_metric(f"delta_{metric}_{bitrate}k", vals["mean"])
@@ -169,12 +181,15 @@ def log_mlflow(payload: dict, args) -> None:
             )
         for row in payload["rows"]:
             tag = f"{row['track']}_{row['bitrate_kbps']}k"
-            mlflow.log_metric(f"residual_corr_{tag}",
-                              row["residual"]["residual_correlation"])
-            mlflow.log_metric(f"hf_coherence_{tag}",
-                              row["residual"]["hf_residual_coherence"])
-            mlflow.log_metric(f"quiet_delta_{tag}",
-                              row["reconstructed"]["quiet_rms_delta_db"])
+            mlflow.log_metric(
+                f"residual_corr_{tag}", row["residual"]["residual_correlation"]
+            )
+            mlflow.log_metric(
+                f"hf_coherence_{tag}", row["residual"]["hf_residual_coherence"]
+            )
+            mlflow.log_metric(
+                f"quiet_delta_{tag}", row["reconstructed"]["quiet_rms_delta_db"]
+            )
         mlflow.log_artifact(str(args.out / "results.json"))
         mlflow.log_artifact(str(args.out / "results.md"))
     print("Logged to MLflow experiment", args.mlflow_experiment)
@@ -183,26 +198,60 @@ def log_mlflow(payload: dict, args) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workdir", type=Path, default=Path("/tmp/audio-bench"))
-    parser.add_argument("--out", type=Path, default=Path(__file__).parent / "results")
-    parser.add_argument(
+    parser.add_argument("--out", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--v2-onnx", type=Path, help="Run promoted v2 on the baseline decode"
+    )
+    mode.add_argument(
         "--skip-reconstruct",
         action="store_true",
         help="Score existing *_recon.flac files in --workdir/excerpts instead "
         "of running the audioreconstructor CLI.",
     )
     parser.add_argument(
-        "--mlflow", action="store_true",
+        "--mlflow",
+        action="store_true",
         help="Log params/metrics/artifacts to local MLflow (needs mlflow installed).",
     )
     parser.add_argument("--mlflow-experiment", default="audioreconstruction-benchmark")
     args = parser.parse_args()
+    if args.out is None:
+        args.out = Path(__file__).parent / "results"
+        if args.v2_onnx:
+            args.out /= "v2"
     excerpts = args.workdir / "excerpts"
     excerpts.mkdir(parents=True, exist_ok=True)
     args.out.mkdir(parents=True, exist_ok=True)
 
-    cli_version = subprocess.run(
-        ["audioreconstructor", "--version"], check=False, capture_output=True, text=True
-    ).stdout.strip()
+    if args.v2_onnx:
+        import onnxruntime as ort
+        import soundfile as sf
+        import torch
+
+        if __package__:
+            from .v2 import reconstruct
+        else:
+            from v2 import reconstruct
+
+        digest = sha256(args.v2_onnx)
+        if digest != "aa7445034489b6572a005b1e9164c476e2f43eb3a08fca4edbaf74a8a22d35c2":
+            raise ValueError("Expected the promoted soup70-e2-b1 ONNX export")
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 4
+        session = ort.InferenceSession(
+            str(args.v2_onnx), options, providers=["CPUExecutionProvider"]
+        )
+        cli_version = (
+            f"v2 soup70-e2-b1 ONNX Runtime {ort.__version__} CPU, SHA-256 {digest}"
+        )
+    else:
+        cli_version = subprocess.run(
+            ["audioreconstructor", "--version"],
+            check=False,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
     ffmpeg_version = subprocess.run(
         ["ffmpeg", "-version"], check=False, capture_output=True, text=True
     ).stdout.splitlines()[0]
@@ -272,7 +321,12 @@ def main() -> None:
                     str(decoded),
                 ]
             )
-            if not args.skip_reconstruct and not recon.exists():
+            if args.v2_onnx:
+                recon = excerpts / f"{source['id']}_{bitrate}_v2.wav"
+                samples, rate = sf.read(decoded, dtype="float32")
+                prediction = reconstruct(torch.from_numpy(samples.T), session)
+                sf.write(recon, prediction.T.numpy(), rate, subtype="FLOAT")
+            elif not args.skip_reconstruct and not recon.exists():
                 run(
                     [
                         "audioreconstructor",
@@ -345,8 +399,7 @@ def main() -> None:
                     for r in subset
                 ),
                 "per_track": {
-                    r["track"]: r["reconstructed"][metric]
-                    - r["mp3_baseline"][metric]
+                    r["track"]: r["reconstructed"][metric] - r["mp3_baseline"][metric]
                     for r in subset
                 },
             }
@@ -354,9 +407,7 @@ def main() -> None:
         }
     # Acceptance gate (issue #191): at 256/320k the reconstruction must
     # not be worse than the MP3 baseline (mean SI-SDR delta >= 0).
-    gate = {
-        str(b): delta[str(b)]["si_sdr_db"]["mean"] >= 0 for b in (256, 320)
-    }
+    gate = {str(b): delta[str(b)]["si_sdr_db"]["mean"] >= 0 for b in (256, 320)}
 
     payload = {
         "generated": date.today().isoformat(),
@@ -364,7 +415,9 @@ def main() -> None:
             "excerpt": f"{EXCERPT_LEN_S}s starting at {EXCERPT_START_S}s, "
             "44.1 kHz stereo float WAV reference",
             "encoder": "ffmpeg libmp3lame CBR, 44.1 kHz stereo",
-            "mp3_decode": "baseline scored from ffmpeg decode; reconstruction fed the MP3 file directly",
+            "mp3_decode": "shared ffmpeg float decode, float WAV prediction"
+            if args.v2_onnx
+            else "baseline scored from ffmpeg decode; reconstruction fed the MP3 file directly",
             "reconstruction": cli_version or "audioreconstructor (version unknown)",
             "ffmpeg": ffmpeg_version,
             "alignment": "FFT cross-correlation, +/-100 ms, before all metrics",
@@ -380,7 +433,9 @@ def main() -> None:
     (args.out / "results.json").write_text(json.dumps(payload, indent=2) + "\n")
 
     lines = [
-        "# Benchmark results",
+        "# Benchmark results — v2 soup70-e2-b1"
+        if args.v2_onnx
+        else "# Benchmark results",
         "",
         (
             f"Generated {payload['generated']} by `benchmarks/run_benchmark.py`. "
