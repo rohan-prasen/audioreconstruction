@@ -119,13 +119,13 @@ Confirm the printed ID is your staging project before continuing. `gcloud auth l
 
 ### 5.3. Prepare the model
 
-The GPU image needs the trained generator exported as ONNX **before the image is built**. From the repository root, check that your trained checkpoint has `generator.safetensors` and `config.json` in `packages/model/checkpoints/best/`. If it is stored elsewhere, replace the checkpoint path in the export command with your actual path. The export runs on your computer; it does not train a model or require a GPU.
+The GPU image needs the trained generator exported as ONNX **before the image is built**. From the repository root, check that your trained checkpoint has `generator.safetensors` and `config.json` in `packages/model/checkpoints/v1/best/`. If it is stored elsewhere, replace the checkpoint path in the export command with your actual path. The export runs on your computer; it does not train a model or require a GPU.
 
 ```sh
 uv sync --locked --package audioreconstruction-onnx --extra export
-ls -lh packages/model/checkpoints/best/generator.safetensors packages/model/checkpoints/best/config.json
+ls -lh packages/model/checkpoints/v1/best/generator.safetensors packages/model/checkpoints/v1/best/config.json
 uv run --no-sync python -m audioreconstruction_onnx.export \
-  --checkpoint packages/model/checkpoints/best \
+  --checkpoint packages/model/checkpoints/v1/best \
   --output packages/gcp/model-assets
 ls -lh packages/gcp/model-assets/model.onnx packages/gcp/model-assets/config.json
 ```

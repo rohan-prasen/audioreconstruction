@@ -1,12 +1,9 @@
-"""Assert-based self-check for read_id3v1 (no framework). Run: python packages/onnx/test_metadata.py"""
+"""Assert-based self-check for read_id3v1 (no framework). Run: uv run python packages/onnx/tests/test_metadata.py"""
 
 import tempfile
 from pathlib import Path
 
-if __package__:
-    from audioreconstruction_onnx.inference import read_id3v1
-else:
-    from inference import read_id3v1
+from audioreconstruction_onnx.inference import read_id3v1
 
 
 def _make_id3v1_tag(

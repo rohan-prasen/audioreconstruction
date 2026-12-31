@@ -1,14 +1,10 @@
 """Assert-based self-check for level preservation in normalize_audio.
 
-Run: python packages/onnx/test_level.py
+Run: uv run python packages/onnx/tests/test_level.py
 """
 
 import numpy as np
-
-if __package__:
-    from audioreconstruction_onnx.inference import normalize_audio
-else:
-    from inference import normalize_audio
+from audioreconstruction_onnx.inference import normalize_audio
 
 
 def test_quiet_peak_returned_and_balance_kept():

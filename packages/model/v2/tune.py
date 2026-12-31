@@ -11,7 +11,12 @@ import click
 import optuna
 
 from model.tracking import gan_run
-from model.v2.config import DataV2Config, ModelV2Config, TrainV2Config
+from model.v2.config import (
+    CHECKPOINTS_V2_DIR,
+    DataV2Config,
+    ModelV2Config,
+    TrainV2Config,
+)
 from model.v2.train import run_training
 
 
@@ -156,7 +161,7 @@ def run_study(
 @click.option(
     "--output-json",
     type=click.Path(path_type=Path),
-    default=Path("packages/model/checkpoints/v2/optuna_best.json"),
+    default=CHECKPOINTS_V2_DIR / "runs" / "optuna_best.json",
 )
 @click.option(
     "--data-lossless",

@@ -9,7 +9,7 @@ From the repository root:
 ```sh
 uv sync --locked --package audioreconstruction-onnx --extra export
 uv run --no-sync python -m audioreconstruction_onnx.export \
-  --checkpoint packages/model/checkpoints/best --output packages/gcp/model-assets
+  --checkpoint packages/model/checkpoints/v1/best --output packages/gcp/model-assets
 uv sync --locked --package audioreconstruction-gcp
 cp packages/gcp/.env.example packages/gcp/.env
 # Edit packages/gcp/.env with your local values, then:

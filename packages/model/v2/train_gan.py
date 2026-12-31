@@ -18,6 +18,7 @@ from torch.utils.data import DataLoader
 
 from model.v1.utils import set_seed
 from model.v2.band_split import BandSplitConformerConfig, BandSplitConformerGenerator
+from model.v2.config import CHECKPOINTS_V2_DIR
 from model.v2.degradation import (
     DeterministicValDataset,
     OnTheFlyDegradationDataset,
@@ -953,7 +954,7 @@ def run_gan_training(
 @click.option(
     "--checkpoint-dir",
     type=click.Path(path_type=Path),
-    default=Path("packages/model/checkpoints/v2_conformer"),
+    default=CHECKPOINTS_V2_DIR / "runs" / "conformer",
 )
 @click.option(
     "--lossless-dir",

@@ -137,7 +137,7 @@ def validate(
 @click.option(
     "--checkpoint-dir",
     type=click.Path(path_type=Path),
-    default=CHECKPOINTS_DIR,
+    default=CHECKPOINTS_DIR / "runs",
 )
 @click.option(
     "--data-lossless",

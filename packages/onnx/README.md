@@ -56,12 +56,12 @@ From the repo root, install the ONNX export dependencies:
 
 ```bash
 uv sync --locked --package audioreconstruction-onnx --extra export
-uv run --no-sync python -m audioreconstruction_onnx.export --checkpoint packages/model/checkpoints/best
+uv run --no-sync python -m audioreconstruction_onnx.export --checkpoint packages/model/checkpoints/v1/best
 ```
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--checkpoint` | `packages/model/checkpoints/best` | Directory containing `generator.safetensors` + `config.json` |
+| `--checkpoint` | `packages/model/checkpoints/v1/best` | Directory containing `generator.safetensors` + `config.json` |
 | `--output` | `packages/onnx/exported` | Where to write `model.onnx` + `config.json` |
 | `--opset` | 18 | ONNX opset version |
 | `--skip-verify` | off | Skip the PyTorch-vs-ONNX parity check |

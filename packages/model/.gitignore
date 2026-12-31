@@ -1,7 +1,17 @@
 __pycache__/
+# Only promoted model files belong in Git.
 /checkpoints/*
-!/checkpoints/best/
-!/checkpoints/config.json
+!/checkpoints/v[0-9]*/
+/checkpoints/v*/*
+!/checkpoints/v*/best/
+/checkpoints/v*/best/*
+!/checkpoints/v*/best/config.json
+!/checkpoints/v*/best/generator.safetensors
+!/checkpoints/v*/best/soup_provenance.json
+!/checkpoints/v1/best/discriminator.safetensors
+!/checkpoints/v1/best/discriminator.pt
+!/checkpoints/v1/best/generator.pt
+!/checkpoints/v1/best/training_state.pt
 
 /.mlflow/
 mlruns/

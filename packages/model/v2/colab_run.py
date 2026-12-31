@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 
 import click
 
+from model.v2.config import CHECKPOINTS_V2_DIR
 from model.v2.mlflow_sync import execute_on_colab, sync_stream
 
 MAX_SINGLE_UPLOAD_BYTES = 18 * 1024 * 1024
@@ -315,9 +316,7 @@ def prepare_cmd(
 @click.option(
     "--backup-dir",
     type=click.Path(path_type=Path),
-    default=Path(
-        "/Users/rohanprasenkedari/Projects/audioreconstruction/data/v2_checkpoints"
-    ),
+    default=CHECKPOINTS_V2_DIR / "runs",
 )
 @click.argument("train_args", nargs=-1, type=click.UNPROCESSED)
 def train_cmd(session: str, backup_dir: Path, train_args: tuple[str, ...]) -> None:
