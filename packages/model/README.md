@@ -28,7 +28,7 @@ uv sync --locked
 Place your lossless FLAC files in root `data/lossless/`, then generate the lossy training pairs:
 
 ```bash
-uv run python -m model.prepare_data
+uv run python -m model.v1.prepare_data
 ```
 
 This transcodes every FLAC to MP3 at 128, 256, and 320 kbps into root `data/lossy/{128,256,320}/`. Existing files are skipped on re-runs.
@@ -36,7 +36,7 @@ This transcodes every FLAC to MP3 at 128, 256, and 320 kbps into root `data/loss
 **Custom paths:**
 
 ```bash
-uv run python -m model.prepare_data --input /path/to/flacs --output /path/to/lossy
+uv run python -m model.v1.prepare_data --input /path/to/flacs --output /path/to/lossy
 ```
 
 ### Local GAN tracking
@@ -51,7 +51,7 @@ uv run --locked --package audioreconstruction-model mlflow ui --backend-store-ur
 Open http://127.0.0.1:5051 and select `audio-reconstruction-gan`. To track a training run in another terminal, use
 
 ```bash
-uv run --locked --package audioreconstruction-model python -m model.train --track --checkpoint-dir packages/model/checkpoints/experiment
+uv run --locked --package audioreconstruction-model python -m model.v1.train --track --checkpoint-dir packages/model/checkpoints/experiment
 ```
 
 The separate checkpoint directory protects the original v1 weights. Runs record configuration, epoch losses, validation loss and failure tracebacks. On resume, `resumed_lr_*` records the rates restored from the optimizers. Without `--track`, training does not import MLflow.
@@ -63,14 +63,14 @@ Use `model.tracking.gan_run("v2", "train")` as a context manager for future v2 r
 Use an existing Colab session with this version of the model package installed, the training dependencies available and the paired data on the VM. From the local repository root, replace `trainer` with the session name and pass paths on the VM.
 
 ```bash
-uv run --locked --package audioreconstruction-model python -m model.colab_sync trainer model.train \
+uv run --locked --package audioreconstruction-model python -m model.colab_sync trainer model.v1.train \
   --epochs 10 --data-lossless /content/data/lossless --data-lossy /content/data/lossy \
   --checkpoint-dir /content/checkpoints/experiment
 ```
 
 The launcher adds `--track` and streams one `gan_run` over the authenticated Colab CLI connection. Parameters, epoch metrics and training errors appear in the local experiment with a `colab_session` tag. The VM needs no MLflow installation. Audio stays on the VM.
 
-The launcher automatically downloads snapshots from `model.utils.save_checkpoint` in the background. In the MLflow run, open **Artifacts → checkpoints**. Each run keeps at most one verified directory of each kind, named `best-<epoch>`, `latest-<epoch>` (periodic) and `final-<epoch>`. Each contains both networks, optimizer states, epoch and model config. Pass the printed local directory to `model.train --resume` to resume locally.
+The launcher automatically downloads snapshots from `model.v1.utils.save_checkpoint` in the background. In the MLflow run, open **Artifacts → checkpoints**. Each run keeps at most one verified directory of each kind, named `best-<epoch>`, `latest-<epoch>` (periodic) and `final-<epoch>`. Each contains both networks, optimizer states, epoch and model config. Pass the printed local directory to `model.v1.train --resume` to resume locally.
 
 The launcher verifies SHA-256 checksums before replacing the previous snapshot of the same kind. Wait for the local command to exit successfully before stopping the VM with `colab stop -s trainer`. A failed transfer marks the run failed when the launcher closes. The original remote checkpoint remains available.
 
@@ -79,7 +79,7 @@ Keep the launcher connected. A disconnect can leave training running remotely. M
 ### 2. Train
 
 ```bash
-uv run python -m model.train
+uv run python -m model.v1.train
 ```
 
 | Flag | Default | Description |
@@ -102,7 +102,7 @@ Training automatically:
 **Resume from a checkpoint:**
 
 ```bash
-uv run python -m model.train --resume packages/model/checkpoints/epoch_50
+uv run python -m model.v1.train --resume packages/model/checkpoints/epoch_50
 ```
 
 ### 3. Evaluate / Infer
@@ -110,7 +110,7 @@ uv run python -m model.train --resume packages/model/checkpoints/epoch_50
 Reconstruct a single MP3 to FLAC:
 
 ```bash
-uv run python -m model.evaluate \
+uv run python -m model.v1.evaluate \
   --checkpoint packages/model/checkpoints/best \
   --input song.mp3 \
   --output output/
@@ -119,7 +119,7 @@ uv run python -m model.evaluate \
 Reconstruct an entire directory:
 
 ```bash
-uv run python -m model.evaluate \
+uv run python -m model.v1.evaluate \
   --checkpoint packages/model/checkpoints/best \
   --input /path/to/mp3s/ \
   --output /path/to/output/
@@ -128,7 +128,7 @@ uv run python -m model.evaluate \
 Evaluate against reference FLACs (computes PESQ and SNR):
 
 ```bash
-uv run python -m model.evaluate \
+uv run python -m model.v1.evaluate \
   --checkpoint packages/model/checkpoints/best \
   --input data/lossy/128/ \
   --output output/ \
@@ -138,7 +138,7 @@ uv run python -m model.evaluate \
 ### 4. Export for HuggingFace
 
 ```bash
-uv run python -m model.export --checkpoint packages/model/checkpoints/best
+uv run python -m model.v1.export --checkpoint packages/model/checkpoints/best
 ```
 
 Produces `exported/model.safetensors` and `exported/config.json` — only the generator weights (discriminator is not needed at inference).
@@ -155,16 +155,16 @@ huggingface-cli upload your-username/audio-super-resolution exported/
 
 | File | Purpose |
 |------|---------|
-| `config.py` | `ModelConfig`, `TrainConfig`, `DataConfig` dataclasses |
-| `generator.py` | 1D U-Net with skip connections and gradient checkpointing |
-| `discriminator.py` | Multi-scale discriminator (3 scales) |
-| `losses.py` | LSGAN + multi-scale spectral + feature matching losses |
-| `dataset.py` | Stereo audio pair dataset with random bitrate sampling |
-| `train.py` | Training loop with mixed precision and rich progress |
-| `evaluate.py` | Inference (MP3 to FLAC) and metrics (PESQ, SNR) |
-| `export.py` | Export generator weights as safetensors for HuggingFace |
-| `prepare_data.py` | FFmpeg batch transcoder (FLAC to MP3 at 128/256/320) |
-| `utils.py` | Audio I/O, normalization, checkpoint save/load |
+| `v1/config.py` | `ModelConfig`, `TrainConfig`, `DataConfig` dataclasses |
+| `v1/generator.py` | 1D U-Net with skip connections and gradient checkpointing |
+| `v1/discriminator.py` | Multi-scale discriminator (3 scales) |
+| `v1/losses.py` | LSGAN + multi-scale spectral + feature matching losses |
+| `v1/dataset.py` | Stereo audio pair dataset with random bitrate sampling |
+| `v1/train.py` | Training loop with mixed precision and rich progress |
+| `v1/evaluate.py` | Inference (MP3 to FLAC) and metrics (PESQ, SNR) |
+| `v1/export.py` | Export generator weights as safetensors for HuggingFace |
+| `v1/prepare_data.py` | FFmpeg batch transcoder (FLAC to MP3 at 128/256/320) |
+| `v1/utils.py` | Audio I/O, normalization, checkpoint save/load |
 
 ## Training Loss Components
 

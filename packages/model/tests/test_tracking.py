@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from click.testing import CliRunner
-from model.train import main
+from model.v1.train import main
 
 
 class TrackingTest(unittest.TestCase):
@@ -19,7 +19,9 @@ class TrackingTest(unittest.TestCase):
         previous = mlflow.get_tracking_uri()
         self.addCleanup(mlflow.set_tracking_uri, previous)
         with TemporaryDirectory() as tmp, patch("model.tracking.STORE", Path(tmp)):
-            with patch("model.train.build_splits", side_effect=ValueError("bad pair")):
+            with patch(
+                "model.v1.train.build_splits", side_effect=ValueError("bad pair")
+            ):
                 result = CliRunner().invoke(
                     main,
                     [

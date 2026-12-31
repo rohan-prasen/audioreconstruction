@@ -16,7 +16,7 @@ import torch
 from safetensors.torch import load_file, save_file
 from torch.utils.data import DataLoader
 
-from model.utils import set_seed
+from model.v1.utils import set_seed
 from model.v2.band_split import BandSplitConformerConfig, BandSplitConformerGenerator
 from model.v2.degradation import (
     DeterministicValDataset,

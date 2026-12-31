@@ -6,7 +6,7 @@ import click
 from rich.console import Console
 from safetensors.torch import load_file, save_file
 
-from model.config import ModelConfig
+from model.v1.config import ModelConfig
 
 console = Console()
 
