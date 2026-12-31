@@ -334,18 +334,18 @@ See [`apps/web/CLAUDE.md`](apps/web/CLAUDE.md) for the frontend state model, ret
 
 ## Training Your Own Model
 
-The `packages/model/` pipeline runs as `python -m model.<module>`. CUDA is required for training.
+The `packages/model/v1/` pipeline runs as `python -m model.v1.<module>`. CUDA is required for training.
 
 ```bash
 # 1. Place source FLACs in data/lossless/, then transcode to MP3 (needs FFmpeg)
-uv run python -m model.prepare_data            # → data/lossy/{128,256,320}/*.mp3
+uv run python -m model.v1.prepare_data            # → data/lossy/{128,256,320}/*.mp3
 
 # 2. Train (defaults: 200 epochs, batch 4, lr 1e-4; saves best by val spectral loss)
-uv run python -m model.train
-uv run python -m model.train --resume packages/model/checkpoints/epoch_50
+uv run python -m model.v1.train
+uv run python -m model.v1.train --resume packages/model/checkpoints/epoch_50
 
 # 3. Export generator-only weights (strips discriminator) for distribution
-uv run python -m model.export --checkpoint packages/model/checkpoints/best
+uv run python -m model.v1.export --checkpoint packages/model/checkpoints/best
 ```
 
 **Data layout:**
@@ -367,8 +367,8 @@ Weights use **safetensors exclusively** (never `.pt` for model weights).
 
 ```bash
 # Reconstruct and (optionally) score against reference FLACs — single file or directory
-uv run python -m model.evaluate --checkpoint packages/model/checkpoints/best --input song.mp3 --output output/
-uv run python -m model.evaluate --checkpoint packages/model/checkpoints/best \
+uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/best --input song.mp3 --output output/
+uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/best \
   --input data/lossy/128/ --output output/ --reference data/lossless/
 ```
 

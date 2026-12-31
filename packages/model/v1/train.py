@@ -15,17 +15,17 @@ from rich.progress import (
 )
 from torch.utils.data import DataLoader
 
-from model.config import CHECKPOINTS_DIR, DataConfig, ModelConfig, TrainConfig
-from model.dataset import build_splits
-from model.discriminator import MultiScaleDiscriminator
-from model.generator import Generator
-from model.losses import (
+from model.v1.config import CHECKPOINTS_DIR, DataConfig, ModelConfig, TrainConfig
+from model.v1.dataset import build_splits
+from model.v1.discriminator import MultiScaleDiscriminator
+from model.v1.generator import Generator
+from model.v1.losses import (
     SpectralLoss,
     discriminator_loss,
     feature_matching_loss,
     generator_adversarial_loss,
 )
-from model.utils import load_checkpoint, save_checkpoint, set_seed
+from model.v1.utils import load_checkpoint, save_checkpoint, set_seed
 
 console = Console()
 

@@ -21,18 +21,18 @@ uv run ruff check .
 uv run pytest
 
 # Prepare training data (requires FFmpeg; transcodes FLAC→MP3 at 128/256/320k)
-uv run python -m model.prepare_data
+uv run python -m model.v1.prepare_data
 
 # Train
-uv run python -m model.train              # defaults: 200 epochs, batch 4, lr 1e-4
-uv run python -m model.train --resume packages/model/checkpoints/epoch_50
+uv run python -m model.v1.train              # defaults: 200 epochs, batch 4, lr 1e-4
+uv run python -m model.v1.train --resume packages/model/checkpoints/epoch_50
 
 # Evaluate / infer (single file or directory)
-uv run python -m model.evaluate --checkpoint packages/model/checkpoints/best --input song.mp3 --output output/
-uv run python -m model.evaluate --checkpoint packages/model/checkpoints/best --input data/lossy/128/ --output output/ --reference data/lossless/
+uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/best --input song.mp3 --output output/
+uv run python -m model.v1.evaluate --checkpoint packages/model/checkpoints/best --input data/lossy/128/ --output output/ --reference data/lossless/
 
 # Export generator weights for HuggingFace
-uv run python -m model.export --checkpoint packages/model/checkpoints/best
+uv run python -m model.v1.export --checkpoint packages/model/checkpoints/best
 
 # Audio similarity evaluation (standalone CLIs, not pytest)
 uv run python -m benchmarks.eval_flac "original.flac" "reconstructed.flac"
@@ -72,9 +72,9 @@ cargo test --workspace --locked
 
 ## Architecture
 
-### Model pipeline (`packages/model/`)
+### V1 model pipeline (`packages/model/v1/`)
 
-All modules are run as `python -m model.<module>`. The pipeline flows:
+All modules are run as `python -m model.v1.<module>`. The pipeline flows:
 
 1. **prepare_data.py** — FFmpeg batch transcoder. Creates `data/lossy/{128,256,320}/*.mp3` from `data/lossless/*.flac`. Files paired by stem name.
 2. **dataset.py** — `AudioPairDataset` loads (lossy, lossless) pairs, randomly sampling one bitrate per item. `build_splits()` creates train/val sets (80/20).
@@ -84,7 +84,7 @@ All modules are run as `python -m model.<module>`. The pipeline flows:
 
 Key design: the generator uses a **residual connection** — output = generator(input) + input — so it learns to predict the *difference* between lossy and lossless, not the full waveform.
 
-### Config system (`packages/model/config.py`)
+### Config system (`packages/model/v1/config.py`)
 
 Three dataclasses: `ModelConfig` (architecture), `TrainConfig` (hyperparameters), `DataConfig` (paths). `ModelConfig` serializes to/from JSON for checkpoint portability.
 
@@ -107,7 +107,7 @@ Each checkpoint directory contains:
 
 `packages/backend/` exposes three routes (`GET /`, `GET /health-check`, `POST /model-serve` as multipart upload). `packages/api/` exposes four, and its `/model-serve` takes a blob name rather than a file — see **Pre-signed uploads** below. They differ in maturity and deployment target:
 
-- **`packages/backend/main.py`** — simple local dev server. Imports `packages/model/` directly (`from model.evaluate import load_generator`), processes one request at a time with no batching or rate limiting, permissive CORS (`*`). Checkpoint path from `CHECKPOINT_DIR` env var (see `packages/backend/.env.example`), default `packages/model/checkpoints/best/`.
+- **`packages/backend/main.py`** — simple local dev server. Imports `packages/model/` directly (`from model.v1.evaluate import load_generator`), processes one request at a time with no batching or rate limiting, permissive CORS (`*`). Checkpoint path from `CHECKPOINT_DIR` env var (see `packages/backend/.env.example`), default `packages/model/checkpoints/best/`.
 - **`packages/api/`** — production ONNX Runtime server for Cloud Run. It loads the dynamic-batch ONNX model and its audio config from the image. Adds:
   - `batcher.py` — `InferenceBatcher` dynamically batches concurrent segment requests (up to `MAX_BATCH_SIZE=8`, `MAX_WAIT_S=0.25`) on a dedicated single-thread executor so GPU inference isn't serialized per-request.
   - `audio_io.py` — soundfile-based audio load/write + ID3→Vorbis metadata copying (FLAC tags carried over from the source MP3).

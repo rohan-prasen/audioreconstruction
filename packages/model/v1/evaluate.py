@@ -12,9 +12,9 @@ from rich.table import Table
 from safetensors.torch import load_file
 from torchaudio.functional import resample
 
-from model.config import ModelConfig
-from model.generator import Generator
-from model.utils import copy_metadata, load_audio, normalize_audio
+from model.v1.config import ModelConfig
+from model.v1.generator import Generator
+from model.v1.utils import copy_metadata, load_audio, normalize_audio
 
 console = Console()
 
