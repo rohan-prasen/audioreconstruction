@@ -522,7 +522,7 @@ def run_training(
 @click.option(
     "--checkpoint-dir",
     type=click.Path(path_type=Path),
-    default=CHECKPOINTS_V2_DIR,
+    default=CHECKPOINTS_V2_DIR / "runs" / "waveform",
 )
 @click.option(
     "--data-lossless",

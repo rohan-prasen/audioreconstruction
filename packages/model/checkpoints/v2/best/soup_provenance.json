@@ -1,0 +1,8 @@
+{
+  "formula": "0.70 * stage26/latest-2 + 0.30 * stage25/best-1",
+  "stage26_run_id": "3321f59c58d44adfa07a00bf42209fd7",
+  "stage26_ckpt": "checkpoints/latest-2",
+  "stage25_run_id": "86a391717fab468db87fde50002ee7ca",
+  "stage25_ckpt": "best-1",
+  "alpha": 0.7
+}

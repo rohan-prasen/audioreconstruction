@@ -41,18 +41,6 @@ optuna*.db
 # outputfiles
 output/
 
-# model checkpoints
-/packages/model/checkpoints/*
-!/packages/model/checkpoints/best/
-/packages/model/checkpoints/best/*
-!/packages/model/checkpoints/best/generator.pt
-!/packages/model/checkpoints/best/generator.safetensors
-!/packages/model/checkpoints/best/discriminator.pt
-!/packages/model/checkpoints/best/discriminator.safetensors
-!/packages/model/checkpoints/best/training_state.pt
-!/packages/model/checkpoints/config.json
-
-
 media/recordings/*
 !media/recordings/*.gif
 

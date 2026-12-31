@@ -19,6 +19,8 @@ from uuid import uuid4
 
 import click
 
+from model.v2.config import CHECKPOINTS_V2_DIR
+
 os.environ["MLFLOW_DISABLE_AGENT_HINT"] = "1"
 
 EXPERIMENT_NAME = "audio-reconstruction-gan"
@@ -304,9 +306,7 @@ with subprocess.Popen(
 @click.option(
     "--backup-dir",
     type=click.Path(path_type=Path),
-    default=Path(
-        "/Users/rohanprasenkedari/Projects/audioreconstruction/data/v2_checkpoints"
-    ),
+    default=CHECKPOINTS_V2_DIR / "runs",
 )
 @click.option("--remote-cwd", default="/content/repo", type=str)
 @click.argument("session")

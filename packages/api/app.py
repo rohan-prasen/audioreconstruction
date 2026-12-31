@@ -66,7 +66,7 @@ MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 UPLOAD_CHUNK = 1024 * 1024
 MODEL_CHECKPOINT_DIR = Path(
     os.getenv("CHECKPOINT_DIR")
-    or Path(__file__).resolve().parents[1] / "model" / "checkpoints" / "best"
+    or Path(__file__).resolve().parents[1] / "model" / "checkpoints" / "v1" / "best"
 )
 TEMP_DIR = Path(tempfile.gettempdir()) / "audioreconstruction"
 INFERENCE_TIMEOUT = 180

@@ -3,7 +3,7 @@ from pathlib import Path
 import modal
 
 _API_DIR = Path(__file__).resolve().parent
-_CHECKPOINTS_DIR = _API_DIR.parent / "model" / "checkpoints"
+_CHECKPOINTS_DIR = _API_DIR.parent / "model" / "checkpoints" / "v1"
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
@@ -25,8 +25,8 @@ image = (
         remote_path="/checkpoints/best/generator.safetensors",
     )
     .add_local_file(
-        _CHECKPOINTS_DIR / "config.json",
-        remote_path="/checkpoints/config.json",
+        _CHECKPOINTS_DIR / "best" / "config.json",
+        remote_path="/checkpoints/best/config.json",
     )
 )
 
