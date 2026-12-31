@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -51,6 +52,7 @@ def test_fallback_and_override(monkeypatch, cutoff, rate):
         evaluate.resolve_bitrate(Path("test.mp3"), x, cfg, 192)
 
 
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="requires ffmpeg")
 def test_file_roundtrip(tmp_path, monkeypatch):
     source = tmp_path / "source.mp3"
     target = tmp_path / "output.flac"
