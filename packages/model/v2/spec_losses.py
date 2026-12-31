@@ -66,6 +66,7 @@ class V2CompositeLoss(nn.Module):
         inband_sisdr_weight: float = 1.5,
         identity_weight: float = 25.0,
         rel_inband_weight: float = 0.0,
+        band_rel_weight: float = 0.0,
         full_sisdr_weight: float = 0.0,
         full_sisdr_margin_db: float = 0.05,
         quiet_reg_weight: float = 0.0,
@@ -73,6 +74,7 @@ class V2CompositeLoss(nn.Module):
         hf_window_sec: float = 0.25,
         hf_overshoot_deadzone_db: float = 0.0,
         hf_crop_anchor: bool = False,
+        hf_19_weight: float = 0.0,
         si_sdr_margin_db: float = 2.0,
         regression_penalty: float = 3.0,
     ) -> None:
@@ -89,6 +91,7 @@ class V2CompositeLoss(nn.Module):
         self.inband_sisdr_weight = inband_sisdr_weight
         self.identity_weight = identity_weight
         self.rel_inband_weight = rel_inband_weight
+        self.band_rel_weight = band_rel_weight
         self.full_sisdr_weight = full_sisdr_weight
         self.full_sisdr_margin_db = full_sisdr_margin_db
         self.quiet_reg_weight = quiet_reg_weight
@@ -96,6 +99,7 @@ class V2CompositeLoss(nn.Module):
         self.hf_window_sec = hf_window_sec
         self.hf_overshoot_deadzone_db = hf_overshoot_deadzone_db
         self.hf_crop_anchor = hf_crop_anchor
+        self.hf_19_weight = hf_19_weight
         self.si_sdr_margin_db = si_sdr_margin_db
         self.regression_penalty = regression_penalty
 
@@ -163,12 +167,18 @@ class V2CompositeLoss(nn.Module):
                     n_chunks = max(1, n_frames // win_frames)
                     usable = n_chunks * win_frames
                     band_err = p.new_tensor(0.0)
+                    w19 = (
+                        self.hf_19_weight
+                        if self.hf_19_weight > 0.0
+                        else (1.3 if self.hf_crop_anchor else 1.0)
+                    )
                     band_specs = (
                         (16000.0, 19500.0, 1.0),
-                        (19500.0, 22050.0, 1.3 if self.hf_crop_anchor else 1.0),
+                        (19500.0, 22050.0, w19),
                     )
                     w_sum = 0.0
                     dz = self.hf_overshoot_deadzone_db
+                    crop_dz = min(dz, 1.0)
                     for lo_hz, hi_hz, b_w in band_specs:
                         mask = (freqs >= lo_hz) & (freqs < hi_hz)
                         if not mask.any():
@@ -198,7 +208,9 @@ class V2CompositeLoss(nn.Module):
                             cdiff = 10.0 * torch.log10(
                                 p_crop.clamp(min=1e-10)
                             ) - 10.0 * torch.log10(t_crop.clamp(min=1e-10))
-                            crop_err = (cdiff.abs() + 3.0 * F.relu(cdiff - dz)).mean()
+                            crop_err = (
+                                cdiff.abs() + 3.0 * F.relu(cdiff - crop_dz)
+                            ).mean()
                             win_err = 0.5 * win_err + 0.5 * crop_err
                         band_err = band_err + b_w * win_err
                         w_sum += b_w
@@ -244,6 +256,7 @@ class V2CompositeLoss(nn.Module):
         inband_l1 = F.l1_loss(p_in, t_in)
 
         rel_inband = pred_wave.new_tensor(0.0)
+        band_rel = pred_wave.new_tensor(0.0)
         full_sisdr = pred_wave.new_tensor(0.0)
         quiet_reg = pred_wave.new_tensor(0.0)
 
@@ -275,7 +288,7 @@ class V2CompositeLoss(nn.Module):
                     + self.regression_penalty * F.relu(-delta)
                 ).mean()
 
-                # Error-normalized relative in-band L1 so 256k/320k carry equal gradient weight to 128k
+                # Error-normalized relative in-band L1 so 256k/320k and quiet crops carry sharp gradient weight
                 if self.rel_inband_weight > 0.0:
                     p_err = (
                         (p_in[active_mask] - t_in[active_mask]).abs().mean(dim=(1, 2))
@@ -286,8 +299,49 @@ class V2CompositeLoss(nn.Module):
                         .mean(dim=(1, 2))
                         .detach()
                     )
-                    ratio = p_err / (b_err + 1e-4)
+                    ratio = ((p_err + 1e-7) / (b_err + 1e-6)).clamp(max=10.0)
                     rel_inband = (ratio + 3.0 * F.relu(ratio - 1.0)).mean()
+
+                # Per-octave in-band relative MSE regression guard (prevents 4-16k / 15-19k regressions on 256/320k)
+                if self.band_rel_weight > 0.0:
+                    with torch.amp.autocast(pred_wave.device.type, enabled=False):
+                        pf = pred_wave[active_mask].float()
+                        tf = targ_wave[active_mask].float()
+                        bf = input_wave[active_mask].float()
+                        cuts = cutoff_hz[active_mask].float().to(pf.device)
+                        n_s = pf.shape[-1]
+                        freqs_b = torch.fft.rfftfreq(
+                            n_s, d=1.0 / self.sample_rate, device=pf.device
+                        )
+                        p_fft = torch.fft.rfft(pf, dim=-1)
+                        t_fft = torch.fft.rfft(tf, dim=-1)
+                        b_fft = torch.fft.rfft(bf, dim=-1)
+                        p_diff2 = (p_fft - t_fft).abs().square()
+                        b_diff2 = (b_fft - t_fft).abs().square().detach()
+                        b_terms: list[torch.Tensor] = []
+                        for lo_hz, hi_hz in (
+                            (0.0, 4000.0),
+                            (4000.0, 8000.0),
+                            (8000.0, 15000.0),
+                            (15000.0, 19000.0),
+                        ):
+                            f_msk = (freqs_b >= lo_hz) & (freqs_b < hi_hz)
+                            item_ok = cuts >= hi_hz
+                            if not (f_msk.any() and item_ok.any()):
+                                continue
+                            pm = p_diff2[item_ok][:, :, f_msk].mean(dim=(1, 2))
+                            bm = b_diff2[item_ok][:, :, f_msk].mean(dim=(1, 2))
+                            valid = bm > 1e-11
+                            if valid.any():
+                                reg_db = (
+                                    10.0
+                                    * torch.log10(
+                                        (pm[valid] + 1e-11) / (bm[valid] + 1e-11)
+                                    )
+                                ).clamp(-10.0, 20.0)
+                                b_terms.append(F.relu(reg_db).mean())
+                        if b_terms:
+                            band_rel = torch.stack(b_terms).mean()
 
                 # Full-band SI-SDR regression guard so 256k/320k strictly beat MP3 full-band
                 if self.full_sisdr_weight > 0.0:
@@ -369,6 +423,7 @@ class V2CompositeLoss(nn.Module):
             + self.inband_sisdr_weight * inband_sisdr
             + self.identity_weight * identity_loss
             + self.rel_inband_weight * rel_inband
+            + self.band_rel_weight * band_rel
             + self.full_sisdr_weight * full_sisdr
             + self.quiet_reg_weight * quiet_reg
         )
@@ -381,6 +436,7 @@ class V2CompositeLoss(nn.Module):
             "inband_sisdr": inband_sisdr,
             "identity": identity_loss,
             "rel_inband": rel_inband,
+            "band_rel": band_rel,
             "full_sisdr": full_sisdr,
             "quiet_reg": quiet_reg,
         }

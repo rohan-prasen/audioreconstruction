@@ -330,12 +330,12 @@ def _sample_gain_linear(rng: random.Random, *, quiet_boost: bool = False) -> flo
     """Sample realistic dynamic-range gain so quiet passages stay genuinely quiet."""
     u = rng.random()
     if quiet_boost:
-        if u < 0.68:
+        if u < 0.65:
             gain_db = rng.uniform(-12.0, 0.0)
-        elif u < 0.88:
-            gain_db = rng.uniform(-25.0, -12.0)
+        elif u < 0.85:
+            gain_db = rng.uniform(-26.0, -12.0)
         else:
-            gain_db = rng.uniform(-45.0, -25.0)
+            gain_db = rng.uniform(-62.0, -26.0)
     else:
         if u < 0.75:
             gain_db = rng.uniform(-12.0, 0.0)
@@ -360,6 +360,7 @@ class OnTheFlyDegradationDataset(Dataset):
         bandlimit_prob: float = 0.0,
         high_bitrate_focus: bool = False,
         quiet_boost: bool = False,
+        mono_narrow_prob: float = 0.0,
         profiles: tuple[CodecProfile, ...] = TRAINING_PROFILES,
         gain_augment: bool = True,
     ) -> None:
@@ -373,6 +374,7 @@ class OnTheFlyDegradationDataset(Dataset):
         self.bandlimit_prob = bandlimit_prob
         self.high_bitrate_focus = high_bitrate_focus
         self.quiet_boost = quiet_boost
+        self.mono_narrow_prob = mono_narrow_prob
         self.profiles = profiles
         self.profile_weights: list[float] | None = (
             [HIGH_BITRATE_PROFILE_WEIGHTS.get(p.name, 0.05) for p in profiles]
@@ -408,6 +410,15 @@ class OnTheFlyDegradationDataset(Dataset):
         clean = clean / max(rec.peak, 1e-6)
         if self.gain_augment:
             clean = clean * _sample_gain_linear(rng, quiet_boost=self.quiet_boost)
+        if self.mono_narrow_prob > 0.0:
+            u_st = rng.random()
+            if u_st < self.mono_narrow_prob:
+                mid = 0.5 * (clean[0] + clean[1])
+                if u_st < self.mono_narrow_prob * (2.0 / 3.0):
+                    clean = torch.stack((mid, mid), dim=0)
+                else:
+                    side = 0.5 * (clean[0] - clean[1]) * rng.uniform(0.05, 0.30)
+                    clean = torch.stack((mid + side, mid - side), dim=0)
         clean = clean.clamp(-1.0, 1.0)
 
         u = rng.random()

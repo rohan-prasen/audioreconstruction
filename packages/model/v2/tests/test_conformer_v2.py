@@ -612,3 +612,132 @@ def test_stage2_high_bitrate_losses_hf_weights_and_d_warmup(tmp_path: Path):
         disc_periods=(2, 3),
     )
     assert len(hist25) == 1 and hist25[0]["d_loss"] > 0.0 and hist25[0]["adv"] > 0.0
+
+
+def test_stage26_physics_gates_band_rel_guard_and_onnx_parity(tmp_path: Path):
+    # 1. Backward-compatible config load (older config.json lacking gate keys defaults to 0.0)
+    legacy_cfg = _tiny_cfg()
+    legacy_path = tmp_path / "legacy_config.json"
+    legacy_cfg.save(legacy_path)
+    raw = json.loads(legacy_path.read_text())
+    raw.pop("frame_gate_power", None)
+    raw.pop("side_gate_ratio", None)
+    legacy_path.write_text(json.dumps(raw))
+    loaded_legacy = BandSplitConformerConfig.load(legacy_path)
+    assert loaded_legacy.frame_gate_power == 0.0
+    assert loaded_legacy.side_gate_ratio == 0.0
+
+    # 2. Physics frame_gate + side_gate: exact mono preservation, silence suppression, ONNX opset 18 parity
+    gated_cfg = BandSplitConformerConfig(
+        n_fft=256,
+        hop_length=64,
+        num_frames=32,
+        dim=24,
+        depth=2,
+        heads=4,
+        ffn_mult=2,
+        conv_kernel_size=3,
+        band_widths=(32, 32, 32, 33),
+        frame_gate_power=1.2e-3,
+        side_gate_ratio=1e-6,
+    )
+    gen = BandSplitConformerGenerator(gated_cfg).eval()
+    for dec in gen.decoders:
+        torch.nn.init.normal_(dec.mlp[-1].weight, std=0.05)
+        torch.nn.init.normal_(dec.mlp[-1].bias, std=0.05)
+
+    # Pure mono input (Side == 0): Side output must stay strictly zero!
+    torch.manual_seed(11)
+    mono_spec = torch.randn(1, 4, gated_cfg.n_freqs, gated_cfg.num_frames)
+    mono_spec[:, 2:4] = 0.0
+    with torch.no_grad():
+        mono_out = gen(mono_spec)
+    assert mono_out[:, 2:4].abs().max().item() < 1e-7
+    assert (mono_out[:, 0:2] - mono_spec[:, 0:2]).abs().max().item() > 1e-4
+
+    # Near-silent frames (-80 dBFS) must have residual heavily suppressed relative to loud frames
+    quiet_spec = torch.randn(1, 4, gated_cfg.n_freqs, gated_cfg.num_frames) * 1e-4
+    with torch.no_grad():
+        quiet_out = gen(quiet_spec)
+    assert (quiet_out - quiet_spec).abs().max().item() < 1e-5
+
+    # Exact zero input produces exact zero output (no NaN)
+    zero_out = gen(torch.zeros(1, 4, gated_cfg.n_freqs, gated_cfg.num_frames))
+    assert torch.isfinite(zero_out).all() and zero_out.abs().max().item() == 0.0
+
+    # ONNX opset 18 export + ORT CPU parity across batches (1, 3, 8)
+    onnx_path = export_v2_onnx(
+        gen, tmp_path / "onnx_gated", verify=True, verify_batches=(1, 3, 8), atol=1e-4
+    )
+    assert onnx_path.is_file()
+    reloaded = BandSplitConformerConfig.load(tmp_path / "onnx_gated" / "config.json")
+    assert reloaded.frame_gate_power == pytest.approx(1.2e-3)
+    assert reloaded.side_gate_ratio == pytest.approx(1e-6)
+
+    # 3. Per-octave band_rel_weight guard catches 8-15 kHz regression even when 0-4 kHz improves
+    sr = 44100
+    t = torch.linspace(0, 0.5, sr // 2)
+    ref = torch.stack(
+        [
+            0.3 * torch.sin(2 * np.pi * 440 * t)
+            + 0.03 * torch.sin(2 * np.pi * 11000 * t),
+            0.3 * torch.sin(2 * np.pi * 660 * t)
+            + 0.03 * torch.sin(2 * np.pi * 11000 * t),
+        ]
+    ).unsqueeze(0)
+    mp3 = ref + 0.002 * torch.sin(2 * np.pi * 11000 * t).view(1, 1, -1)
+    bad_pred = ref + 0.012 * torch.sin(2 * np.pi * 11000 * t).view(1, 1, -1)
+    good_pred = ref + 0.0005 * torch.sin(2 * np.pi * 11000 * t).view(1, 1, -1)
+    loss_fn = V2CompositeLoss(
+        mr_fft_sizes=(256, 512),
+        n_fft=512,
+        hop_length=128,
+        rel_inband_weight=2.5,
+        band_rel_weight=1.5,
+        hf_overshoot_deadzone_db=1.8,
+        hf_crop_anchor=True,
+        hf_19_weight=1.6,
+    )
+    bad_res = loss_fn(bad_pred, ref, input_wave=mp3, cutoff_hz=torch.tensor([19500.0]))
+    good_res = loss_fn(
+        good_pred, ref, input_wave=mp3, cutoff_hz=torch.tensor([19500.0])
+    )
+    assert bad_res["band_rel"].item() > 5.0
+    assert good_res["band_rel"].item() == pytest.approx(0.0, abs=1e-6)
+    assert bad_res["rel_inband"].item() > good_res["rel_inband"].item()
+
+    # 4. Verify mono_narrow_prob augmentation produces exact mono crops cleanly
+    from model.v2.degradation import OnTheFlyDegradationDataset, TrackRecord
+
+    lossless_dir = tmp_path / "mono_ds"
+    lossless_dir.mkdir()
+    ts = np.arange(sr * 2, dtype=np.float32) / sr
+    stereo = 0.4 * np.stack(
+        [np.sin(2 * np.pi * 440 * ts), np.sin(2 * np.pi * 990 * ts)], axis=1
+    )
+    flac_path = lossless_dir / "stereo_test.flac"
+    sf.write(flac_path, stereo, sr, subtype="PCM_16")
+    rec = TrackRecord(
+        stem="stereo_test",
+        path=flac_path,
+        artist="Test",
+        genre="pop",
+        source="test",
+        frames=len(ts),
+        peak=0.4,
+    )
+    ds = OnTheFlyDegradationDataset(
+        [rec],
+        segment_length=sr,
+        crops_per_track=1,
+        clean_prob=1.0,
+        mono_narrow_prob=1.0,
+        gain_augment=False,
+    )
+    saw_mono = False
+    for _ in range(12):
+        _, clean_crop, _, _ = ds[0]
+        if (clean_crop[0] - clean_crop[1]).abs().max().item() < 1e-6:
+            saw_mono = True
+            break
+    assert saw_mono

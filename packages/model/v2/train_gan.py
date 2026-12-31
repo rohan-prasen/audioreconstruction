@@ -46,6 +46,7 @@ class TrainGANConfig:
     bandlimit_prob: float = 0.0
     high_bitrate_focus: bool = False
     quiet_boost: bool = False
+    mono_narrow_prob: float = 0.0
     lr_generator: float = 3e-4
     lr_min: float = 1e-5
     lr_discriminator: float = 1e-4
@@ -61,6 +62,7 @@ class TrainGANConfig:
     inband_sisdr_weight: float = 1.5
     identity_weight: float = 25.0
     rel_inband_weight: float = 0.0
+    band_rel_weight: float = 0.0
     full_sisdr_weight: float = 0.0
     full_sisdr_margin_db: float = 0.05
     quiet_reg_weight: float = 0.0
@@ -68,6 +70,7 @@ class TrainGANConfig:
     hf_window_sec: float = 0.25
     hf_overshoot_deadzone_db: float = 0.0
     hf_crop_anchor: bool = False
+    hf_19_weight: float = 0.0
     adversarial: bool = False
     d_warmup_epochs: int = 0
     adv_warmup_epochs: int = 0
@@ -644,6 +647,7 @@ def run_gan_training(
         bandlimit_prob=train_cfg.bandlimit_prob,
         high_bitrate_focus=train_cfg.high_bitrate_focus,
         quiet_boost=train_cfg.quiet_boost,
+        mono_narrow_prob=train_cfg.mono_narrow_prob,
     )
     val_ds = DeterministicValDataset(
         val_recs,
@@ -724,6 +728,7 @@ def run_gan_training(
         inband_sisdr_weight=train_cfg.inband_sisdr_weight,
         identity_weight=train_cfg.identity_weight,
         rel_inband_weight=train_cfg.rel_inband_weight,
+        band_rel_weight=train_cfg.band_rel_weight,
         full_sisdr_weight=train_cfg.full_sisdr_weight,
         full_sisdr_margin_db=train_cfg.full_sisdr_margin_db,
         quiet_reg_weight=train_cfg.quiet_reg_weight,
@@ -731,6 +736,7 @@ def run_gan_training(
         hf_window_sec=train_cfg.hf_window_sec,
         hf_overshoot_deadzone_db=train_cfg.hf_overshoot_deadzone_db,
         hf_crop_anchor=train_cfg.hf_crop_anchor,
+        hf_19_weight=train_cfg.hf_19_weight,
     ).to(device)
 
     start_epoch, global_step = 0, 0
@@ -902,9 +908,12 @@ def run_gan_training(
 @click.option("--dim", default=192, type=int)
 @click.option("--depth", default=8, type=int)
 @click.option("--heads", default=6, type=int)
+@click.option("--frame-gate-power", default=0.0, type=float)
+@click.option("--side-gate-ratio", default=0.0, type=float)
 @click.option("--lr", default=3e-4, type=float)
 @click.option("--lr-min", default=1e-5, type=float)
 @click.option("--lr-d", default=1e-4, type=float)
+@click.option("--ema-decay", default=0.999, type=float)
 @click.option("--warmup-steps", default=200, type=int)
 @click.option("--adversarial", is_flag=True)
 @click.option("--d-warmup-epochs", default=0, type=int)
@@ -917,11 +926,14 @@ def run_gan_training(
 @click.option("--min-clean-snr", default=0.0, type=float)
 @click.option("--high-bitrate-focus", is_flag=True)
 @click.option("--quiet-boost", is_flag=True)
+@click.option("--mono-narrow-prob", default=0.0, type=float)
 @click.option("--bandlimit-prob", default=0.0, type=float)
 @click.option("--hf-energy-weight", default=1.0, type=float)
 @click.option("--hf-overshoot-deadzone", default=0.0, type=float)
 @click.option("--hf-crop-anchor", is_flag=True)
+@click.option("--hf-19-weight", default=0.0, type=float)
 @click.option("--rel-inband-weight", default=0.0, type=float)
+@click.option("--band-rel-weight", default=0.0, type=float)
 @click.option("--full-sisdr-weight", default=0.0, type=float)
 @click.option("--full-sisdr-margin", default=0.05, type=float)
 @click.option("--quiet-reg-weight", default=0.0, type=float)
@@ -966,9 +978,12 @@ def main(
     dim: int,
     depth: int,
     heads: int,
+    frame_gate_power: float,
+    side_gate_ratio: float,
     lr: float,
     lr_min: float,
     lr_d: float,
+    ema_decay: float,
     warmup_steps: int,
     adversarial: bool,
     d_warmup_epochs: int,
@@ -981,11 +996,14 @@ def main(
     min_clean_snr: float,
     high_bitrate_focus: bool,
     quiet_boost: bool,
+    mono_narrow_prob: float,
     bandlimit_prob: float,
     hf_energy_weight: float,
     hf_overshoot_deadzone: float,
     hf_crop_anchor: bool,
+    hf_19_weight: float,
     rel_inband_weight: float,
+    band_rel_weight: float,
     full_sisdr_weight: float,
     full_sisdr_margin: float,
     quiet_reg_weight: float,
@@ -1003,7 +1021,13 @@ def main(
     metadata_paths: tuple[Path, ...],
     val_cache_dir: Path | None,
 ) -> None:
-    model_cfg = BandSplitConformerConfig(dim=dim, depth=depth, heads=heads)
+    model_cfg = BandSplitConformerConfig(
+        dim=dim,
+        depth=depth,
+        heads=heads,
+        frame_gate_power=frame_gate_power,
+        side_gate_ratio=side_gate_ratio,
+    )
     train_cfg = TrainGANConfig(
         epochs=epochs,
         batch_size=batch_size,
@@ -1011,6 +1035,7 @@ def main(
         lr_generator=lr,
         lr_min=lr_min,
         lr_discriminator=lr_d,
+        ema_decay=ema_decay,
         warmup_steps=warmup_steps,
         adversarial=adversarial,
         d_warmup_epochs=d_warmup_epochs,
@@ -1023,11 +1048,14 @@ def main(
         min_clean_snr_db=min_clean_snr,
         high_bitrate_focus=high_bitrate_focus,
         quiet_boost=quiet_boost,
+        mono_narrow_prob=mono_narrow_prob,
         bandlimit_prob=bandlimit_prob,
         hf_energy_weight=hf_energy_weight,
         hf_overshoot_deadzone_db=hf_overshoot_deadzone,
         hf_crop_anchor=hf_crop_anchor,
+        hf_19_weight=hf_19_weight,
         rel_inband_weight=rel_inband_weight,
+        band_rel_weight=band_rel_weight,
         full_sisdr_weight=full_sisdr_weight,
         full_sisdr_margin_db=full_sisdr_margin,
         quiet_reg_weight=quiet_reg_weight,
