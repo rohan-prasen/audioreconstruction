@@ -1,0 +1,63 @@
+[
+  {
+    "id": "goldberg",
+    "genre": "classical piano",
+    "title": "Bach \u2014 Goldberg Variations BWV 988, Aria (Kimiko Ishizaka, piano)",
+    "licence": "CC0 1.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_01_Aria.flac",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/7d/Goldberg_Variations_BWV_988_01_Aria.flac",
+    "sha256": "9f09f3add96b887b890d896c188b336db0aad30a3c7820de8913f1ce2aaf644d",
+    "source_format": "96 kHz / 24-bit stereo FLAC"
+  },
+  {
+    "id": "mozart40",
+    "genre": "classical orchestra",
+    "title": "Mozart \u2014 Symphony No. 40 in G minor K.550, I. Molto allegro (Musopen Symphony)",
+    "licence": "Public domain (Musopen)",
+    "page": "https://commons.wikimedia.org/wiki/File:Mozart_-_Symphony_No._40_in_G_minor,_K550_-_I._Molto_allegro_(Musopen_Symphony).flac",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a8/Mozart_-_Symphony_No._40_in_G_minor%2C_K550_-_I._Molto_allegro_%28Musopen_Symphony%29.flac",
+    "sha256": "e291748465d6a8972b79ea60e075bab56dc845eca48d6abcdc3d49f87144f005",
+    "source_format": "48 kHz / 24-bit stereo FLAC"
+  },
+  {
+    "id": "palestrina",
+    "genre": "classical choir",
+    "title": "Palestrina \u2014 Missa Papae Marcelli, I. Kyrie (European Archive Music, choir)",
+    "licence": "CC0 1.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Missa_Papae_Marcelli_-_I._Kyrie.flac",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Missa_Papae_Marcelli_-_I._Kyrie.flac",
+    "sha256": "9701182b8ddcd6172c00a5c67f5866ee3e5e5866298000a8241d815a0daf7380",
+    "source_format": "44.1 kHz / 16-bit mono FLAC (duplicated to stereo)"
+  },
+  {
+    "id": "speakeasy",
+    "genre": "jazz",
+    "title": "Speakeasy (Peeeeet, jazz piano/bass/drums/horns)",
+    "licence": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Speakeasy.flac",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Speakeasy.flac",
+    "sha256": "35c339a64930f03168068b01332cd78cf41f88f2f2368640fe838817936be0f1",
+    "source_format": "48 kHz stereo FLAC"
+  },
+  {
+    "id": "drozerix",
+    "genre": "chiptune/electronic",
+    "title": "Drozerix \u2014 4 RNDD! (chiptune)",
+    "licence": "CC0 1.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Drozerix_-_4_RNDD!.flac",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Drozerix_-_4_RNDD%21.flac",
+    "sha256": "35134532e4bc260d2461c60ed7cdac23cb9a68fc127b844226e2b310138175cc",
+    "source_format": "44.1 kHz stereo FLAC"
+  },
+  {
+    "id": "forge",
+    "genre": "modern orchestral",
+    "title": "Scott Buckley \u2014 Song Of The Forge (orchestra/choir)",
+    "licence": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Scott_Buckley_-_Song_Of_The_Forge.oga",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/f/f6/Scott_Buckley_-_Song_Of_The_Forge.oga",
+    "sha256": "512d888235382823318e22d0ead17c4d5b827377b77ab3b1ee28bf627dbde3ee",
+    "source_format": "44.1 kHz stereo FLAC (Ogg container)",
+    "filename": "forge.oga"
+  }
+]

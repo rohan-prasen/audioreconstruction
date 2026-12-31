@@ -39,6 +39,43 @@ This transcodes every FLAC to MP3 at 128, 256, and 320 kbps into root `data/loss
 uv run python -m model.v1.prepare_data --input /path/to/flacs --output /path/to/lossy
 ```
 
+### Local GAN tracking
+
+From the repository root, install the model dev group and start the local dashboard.
+
+```bash
+uv sync --locked --package audioreconstruction-model
+uv run --locked --package audioreconstruction-model mlflow ui --backend-store-uri "sqlite:///$PWD/packages/model/.mlflow/runs.db" --port 5051
+```
+
+Open http://127.0.0.1:5051 and select `audio-reconstruction-gan`. To track a training run in another terminal, use
+
+```bash
+uv run --locked --package audioreconstruction-model python -m model.v1.train --track --checkpoint-dir packages/model/checkpoints/experiment
+```
+
+The separate checkpoint directory protects the original v1 weights. Runs record configuration, epoch losses, validation loss and failure tracebacks. On resume, `resumed_lr_*` records the rates restored from the optimizers. Without `--track`, training does not import MLflow.
+
+Use `model.tracking.gan_run("v2", "train")` as a context manager for future v2 runs. Both versions share the local SQLite database and artifacts under `packages/model/.mlflow/`. This directory is ignored by Git and specific to this checkout. Copy it before deleting the worktree.
+
+### Live tracking from Colab
+
+Use an existing Colab session with this version of the model package installed, the training dependencies available and the paired data on the VM. From the local repository root, replace `trainer` with the session name and pass paths on the VM.
+
+```bash
+uv run --locked --package audioreconstruction-model python -m model.colab_sync trainer model.v1.train \
+  --epochs 10 --data-lossless /content/data/lossless --data-lossy /content/data/lossy \
+  --checkpoint-dir /content/checkpoints/experiment
+```
+
+The launcher adds `--track` and streams one `gan_run` over the authenticated Colab CLI connection. Parameters, epoch metrics and training errors appear in the local experiment with a `colab_session` tag. The VM needs no MLflow installation. Audio stays on the VM.
+
+The launcher automatically downloads snapshots from `model.v1.utils.save_checkpoint` in the background. In the MLflow run, open **Artifacts → checkpoints**. Each run keeps at most one verified directory of each kind, named `best-<epoch>`, `latest-<epoch>` (periodic) and `final-<epoch>`. Each contains both networks, optimizer states, epoch and model config. Pass the printed local directory to `model.v1.train --resume` to resume locally.
+
+The launcher verifies SHA-256 checksums before replacing the previous snapshot of the same kind. Wait for the local command to exit successfully before stopping the VM with `colab stop -s trainer`. A failed transfer marks the run failed when the launcher closes. The original remote checkpoint remains available.
+
+Keep the launcher connected. A disconnect can leave training running remotely. Missed events are not replayed. Check `colab status -s trainer` before restarting. Pending transfers use extra space under `/content` until verified and cleaned up. If space runs low, staging stops with an error after saving the remote checkpoint. Recover any unsynced checkpoints before releasing the VM.
+
 ### 2. Train
 
 ```bash
@@ -149,3 +186,41 @@ data/
 ```
 
 Files are paired by filename: `data/lossless/track.flac` matches `data/lossy/128/track.mp3`.
+
+---
+
+## Model v2 (`packages/model/v2/`)
+
+`model.v2` is an isolated successor to v1 built to address the fidelity regressions identified in issue #191:
+
+- **Shared-gain pair normalization:** scales both MP3 and FLAC by the same lossy peak so the target residual is preserved.
+- **Bitrate conditioning (FiLM):** conditions bottleneck and decoder blocks on the source bitrate (`128`/`256`/`320` kbps, with dropout to an `unknown` token for unlabelled inference).
+- **GroupNorm + zero-initialized linear residual head:** eliminates BatchNorm train/eval drift and starts at exact MP3-identity (`SI-SDR delta = 0 dB`).
+- **Fidelity-first training by default:** waveform L1 + multi-resolution STFT (`512/1024/2048/4096`) + dedicated `>= 12 kHz` high-frequency STFT loss, with optional `--adversarial` GAN training enabled after `--adv-warmup-epochs`.
+- **Artist-level splits & per-bitrate metrics:** prevents artist leakage when `moisesdb_metadata.json` is present and tracks per-bitrate `val_si_sdr_delta_*` and `val_lsd_delta_*` against the MP3 baseline in MLflow.
+
+```bash
+# Local or Colab tracked training (fidelity-first default)
+uv run --locked --package audioreconstruction-model python -m model.v2.train \
+  --track --data-lossless /path/to/data/lossless --data-lossy /path/to/data/lossy
+
+# Optional adversarial comparison after warmup
+uv run --locked --package audioreconstruction-model python -m model.v2.train \
+  --track --adversarial --adv-warmup-epochs 15 \
+  --data-lossless /path/to/data/lossless --data-lossy /path/to/data/lossy
+```
+
+### Training Dataset & Citation
+
+Model v2 is trained on **MoisesDB** (non-commercial research use only, `CC BY-NC-SA 4.0`). Raw dataset audio is never redistributed in this repository; v2 weights trained on MoisesDB are restricted to non-commercial research use.
+
+```bibtex
+@misc{pereira2023moisesdb,
+  title={Moisesdb: A dataset for source separation beyond 4-stems},
+  author={Igor Pereira and Felipe Ara{\'u}jo and Filip Korzeniowski and Richard Vogl},
+  year={2023},
+  eprint={2307.15913},
+  archivePrefix={arXiv},
+  primaryClass={cs.SD}
+}
+```

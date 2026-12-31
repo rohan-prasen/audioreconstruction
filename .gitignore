@@ -12,11 +12,24 @@ dist/
 wheels/
 *.egg-info
 
-# Environment variables
+# Environment variables and local credentials/secrets
 .env
 .env.*
 !.env.example
 !.env.*.example
+*.pem
+*.key
+*client_secret*.json
+credentials.json
+
+# Local caches, MLflow, Optuna, and agent runtime state
+.ruff_cache/
+.mlflow/
+mlruns/
+mlflow.db
+optuna*.db
+.swarm/
+.claude-flow/
 
 # Virtual environments
 .venv

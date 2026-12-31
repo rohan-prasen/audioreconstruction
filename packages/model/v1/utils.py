@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 
 import torch
@@ -8,6 +9,9 @@ import torchaudio
 from mutagen.flac import FLAC, Picture
 from mutagen.id3 import ID3
 from safetensors.torch import load_file, save_file
+
+from model.checkpoint_sync import stage
+from model.tracking import emit
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +68,11 @@ def save_checkpoint(
         path / "training_state.pt",
     )
 
+    if os.environ.get("GAN_COLAB_STREAM") == "1":
+        generator.cfg.save(path / "config.json")
+        kind = "latest" if path.name.startswith("epoch_") else path.name
+        emit("checkpoint", **stage(path, kind, epoch))
+
 
 def load_checkpoint(
     path: Path,
@@ -77,7 +86,7 @@ def load_checkpoint(
     epoch = 0
     training_state_path = path / "training_state.pt"
     if training_state_path.exists():
-        state = torch.load(training_state_path, weights_only=True)
+        state = torch.load(training_state_path, map_location="cpu", weights_only=True)
         epoch = state["epoch"]
         if optimizer_g is not None:
             optimizer_g.load_state_dict(state["optimizer_g"])

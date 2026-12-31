@@ -2,3 +2,11 @@ __pycache__/
 /checkpoints/*
 !/checkpoints/best/
 !/checkpoints/config.json
+
+/.mlflow/
+mlruns/
+mlflow.db
+optuna*.db
+.ruff_cache/
+.swarm/
+.claude-flow/

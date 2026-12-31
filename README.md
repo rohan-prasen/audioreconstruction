@@ -460,6 +460,21 @@ See [CONTRIBUTING.md](docs/CONTRIBUTING.md) for guidelines and [CODE_OF_CONDUCT.
 
 To report a vulnerability, see [SECURITY.md](docs/SECURITY.md).
 
+## Training Datasets & Citations
+
+Model v2 training uses **MoisesDB** (offered free of charge for **non-commercial research use only** under `CC BY-NC-SA 4.0`). No dataset audio is redistributed in this repository, and any v2 model weights trained on MoisesDB are restricted to non-commercial research use.
+
+```bibtex
+@misc{pereira2023moisesdb,
+  title={Moisesdb: A dataset for source separation beyond 4-stems},
+  author={Igor Pereira and Felipe Ara{\'u}jo and Filip Korzeniowski and Richard Vogl},
+  year={2023},
+  eprint={2307.15913},
+  archivePrefix={arXiv},
+  primaryClass={cs.SD}
+}
+```
+
 ## License
 
 [MIT](LICENSE) — Rohan Prasen Kedari
