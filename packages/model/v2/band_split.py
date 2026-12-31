@@ -66,6 +66,8 @@ class BandSplitConformerConfig:
     conv_kernel_size: int = 7
     compression_eps: float = 1e-6
     band_widths: tuple[int, ...] = DEFAULT_BAND_WIDTHS
+    frame_gate_power: float = 0.0
+    side_gate_ratio: float = 0.0
 
     def __post_init__(self) -> None:
         if sum(self.band_widths) != self.n_freqs:
@@ -342,6 +344,21 @@ class BandSplitConformerGenerator(nn.Module):
         h = self.final_norm(h)
         deltas = [dec(h[:, idx, :, :]) for idx, dec in enumerate(self.decoders)]
         delta_comp = torch.cat(deltas, dim=2).float()
+        if self.cfg.frame_gate_power > 0.0 or self.cfg.side_gate_ratio > 0.0:
+            with torch.amp.autocast(spec.device.type, enabled=False):
+                s_f = spec.float()
+                if self.cfg.frame_gate_power > 0.0:
+                    frame_pwr = s_f.square().mean(dim=(1, 2), keepdim=True)
+                    frame_gate = frame_pwr / (frame_pwr + self.cfg.frame_gate_power)
+                    delta_comp = delta_comp * frame_gate
+                if self.cfg.side_gate_ratio > 0.0:
+                    mid_pwr = s_f[:, 0:2].square().mean(dim=(1, 2, 3), keepdim=True)
+                    side_pwr = s_f[:, 2:4].square().mean(dim=(1, 2, 3), keepdim=True)
+                    side_ratio = side_pwr / (mid_pwr + 1e-12)
+                    side_gate = side_ratio / (side_ratio + self.cfg.side_gate_ratio)
+                    delta_comp = torch.cat(
+                        (delta_comp[:, 0:2], delta_comp[:, 2:4] * side_gate), dim=1
+                    )
         comp_out = comp_in + delta_comp
         return decompress_ms_spec(comp_out, eps=self.cfg.compression_eps)
 
